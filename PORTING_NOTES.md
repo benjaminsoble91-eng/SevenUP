@@ -1068,3 +1068,17 @@ retained chain is valid and reusable).
   Captures now record `ticket_sha256`; the "Captured device IM4M changed" checks in kernel_image use it (legacy
   iPhone 7 captures fall back to SHA-384 == preboot_hash). install.py's Preboot-hash checks accept 40 or 96.
   Tests +3 (hash lengths, 40-hex select_sep incl. ambiguity, personalization ignores only srvn). 161 pass.
+- 2026-11-29 (session 4): **First n66 `capture` succeeded** (phone still in the stock SSHRD, `--already-mounted`).
+  2nd attempt got further and stopped at `SSH.download`'s allow-list ("Unexpected SSHRD collection source path"):
+  only SystemVersion.plist and SEP paths could be pulled. Added exactly one pattern,
+  `/mnt6/<40-hex>/System/Library/Caches/apticket.der` (A9 only; test: 96-hex dirs, `..` traversal and other
+  files stay refused). 3rd attempt: SEP reused and re-verified, apticket SHA-1 == directory, the two tickets
+  identical minus `srvn`, then all **214 N66 hardware resources** pulled and verified (size + SHA-256 vs
+  `stock-resources.json`). Recorded `capture` at 22:35:28 UTC: ecid 0x28ccd1e6e9c, preboot_hash `C9BBCE14…2872`
+  (SHA-1), SEP `sepi` 3,221,734 B, device.im4m (= the SEP's ticket) sha256 `ff4a3c5c…`, preboot-apticket.der
+  sha256 `face141d…`, stock 19H422; `stock-rootfs-resources` 214 files. Private artifacts stay in
+  `work/targets/n66ap-20B82/devices/` (git-ignored, checked). Reboot declined, phone left in SSHRD. Cosmetic:
+  capture_stock's messages still say "D10" (it collects N66 files). 162 tests pass.
+  **Next (phone-free):** generalise `build_ios16` for n66: iPad 5 (J71s) 16.1 RestoreRamDisk/RestoreTrustCache,
+  the NT6 kernel, the phone's own 15.8.8 iBSS/iBEC/devicetree (from stock-sshrd-chain + bundle), the captured
+  SEP unchanged, every other image re-ticketed with device.im4m.

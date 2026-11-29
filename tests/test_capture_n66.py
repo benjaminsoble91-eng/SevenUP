@@ -102,5 +102,14 @@ class A9PrebootHashTests(unittest.TestCase):
         self.assertNotEqual(tp(base), tp(base.replace('ae42', '0000')))   # a different image digest is refused
 
 
+    def test_download_allows_only_the_a9_apticket_beyond_existing_paths(self):
+        from iphone7_port.device import SSH
+        ssh = SSH.__new__(SSH)
+        for bad in ('/mnt6/' + 'A' * 96 + '/System/Library/Caches/apticket.der',   # only 40-hex dirs
+                    '/mnt6/' + 'A' * 40 + '/System/Library/Caches/../../../etc/passwd',
+                    '/mnt1/private/var/mobile/Library/SMS/sms.db'):
+            with self.assertRaisesRegex(PortError, 'Unexpected SSHRD collection source path'):
+                ssh.download(bad, Path('/nonexistent'))
+
 if __name__ == '__main__':
     unittest.main()

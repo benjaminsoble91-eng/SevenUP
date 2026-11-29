@@ -20,6 +20,8 @@ from .img4 import PREBOOT_HASH_RE, im4p_type, split_image, ticket_hash
 
 STOCK_VERSION_PATH = "/mnt1/System/Library/CoreServices/SystemVersion.plist"
 SEP_PATH_PATTERN = r"/mnt6/(" + PREBOOT_HASH_RE + r")/usr/standalone/firmware/sep-firmware\.img4"
+# A9 only: Preboot's ApTicket, whose SHA-1 names the 40-hex boot directory (session 4).
+APTICKET_PATH_PATTERN = r"/mnt6/([0-9A-Fa-f]{40})/System/Library/Caches/apticket\.der"
 
 
 def parse_query(text: str) -> dict:
@@ -133,7 +135,8 @@ class SSH:
         return result.returncode if result.returncode >= 0 else 128 - result.returncode
 
     def download(self, source: str, destination: Path):
-        require(source == STOCK_VERSION_PATH or re.fullmatch(SEP_PATH_PATTERN, source) is not None,
+        require(source == STOCK_VERSION_PATH or re.fullmatch(SEP_PATH_PATTERN, source) is not None
+                or re.fullmatch(APTICKET_PATH_PATTERN, source) is not None,
                 "Unexpected SSHRD collection source path.")
         require(not destination.exists(), f"Refusing to overwrite collected file: {destination}")
         self.transfer('root@127.0.0.1:' + shlex.quote(source), destination)
