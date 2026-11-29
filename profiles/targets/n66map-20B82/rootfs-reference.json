@@ -5682,8 +5682,8 @@
   {
    "path": "System/Library/PrivateFrameworks/CMCapture.framework/N66m/AVCaptureSession.plist",
    "source": "System/Library/PrivateFrameworks/CMCapture.framework/N66m/AVCaptureSession.plist",
-   "sha256": "7f6e53a454899f16a5adb8c7c80e55790bbaf17395d154636ec345ca75198b8a",
-   "size": 6864,
+   "sha256": "b6ec718a4c82714d5ebc8c4a668e207373aea06a676ee451eddc9d408fca8cc5",
+   "size": 6662,
    "mode": 420,
    "component": "SC2_CAMERA",
    "ssh_only": false

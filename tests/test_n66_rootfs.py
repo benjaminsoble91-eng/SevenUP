@@ -23,6 +23,8 @@ class N66RootfsTests(unittest.TestCase):
             self.assertIn(f'System/Library/PrivateFrameworks/CMCapture.framework/{board}/CameraSetup.plist', paths)
             # The kristoff-specific dext binary and seal deltas are not carried over.
             self.assertNotIn(f'{DEXT}/com.apple.DriverKit-AppleBCMWLAN', paths)
+            camera = next(r for r in rows if r['path'].endswith(f'{board}/AVCaptureSession.plist'))
+            self.assertEqual(camera['method'], 'delta')
 
     def test_iphone7_recipe_untouched(self):
         self.assertEqual(len(recipes(Project(ROOT))), 667)

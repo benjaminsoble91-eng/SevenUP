@@ -6930,10 +6930,12 @@
    "source_sha256": "7f6e53a454899f16a5adb8c7c80e55790bbaf17395d154636ec345ca75198b8a",
    "source_size": 6864,
    "path": "System/Library/PrivateFrameworks/CMCapture.framework/N66/AVCaptureSession.plist",
-   "method": "copy",
-   "sha256": "7f6e53a454899f16a5adb8c7c80e55790bbaf17395d154636ec345ca75198b8a",
-   "size": 6864,
-   "mode": 420
+   "method": "delta",
+   "sha256": "b6ec718a4c82714d5ebc8c4a668e207373aea06a676ee451eddc9d408fca8cc5",
+   "size": 6662,
+   "mode": 420,
+   "delta": "resources/rootfs/deltas/9c504de015bb909931887beb.json.bz2",
+   "delta_sha256": "9c504de015bb909931887beb279cdc3cf38b526ad54b62e35af89f4b2dd278f5"
   },
   {
    "origin": "stock-d10",

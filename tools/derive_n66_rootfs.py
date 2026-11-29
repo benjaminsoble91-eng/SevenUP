@@ -11,7 +11,8 @@ phone's own stock files and two Wi-Fi pieces are device-specific. This:
 * replaces kristoff-PlatformConfig.plist with pinotnoir (copy of figaroa)
 * drops the kristoff dext binary + CodeResources deltas (they whitelist and seal
   the iPhone 7's firmware). Held: see PORTING_NOTES.md, Wi-Fi
-* copies the board's AVCaptureSession.plist unmodified (the D10 rewrite isn't ported)
+* copies the board's AVCaptureSession.plist; run tools/n66_camera_delta.py afterwards
+  to apply the A9 iOS 16 camera key (it turns that row into a delta)
 
 Origin 'stock-d10' is kept as the engine's name for "this phone's captured stock
 files" (like the inherited iphone7_* role names).

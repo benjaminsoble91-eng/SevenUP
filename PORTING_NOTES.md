@@ -282,8 +282,16 @@ end to end, to save disk (its recipe differs in 4 files whose stock hashes are v
 
 **Still open in the rootfs:** the Wi-Fi dext seal (CodeResources and an ad-hoc signature
 for the added firmware; C5 also needs 3 allowlist slots), the camera
-`AVCaptureSession.plist` tweak (the D10 change isn't decoded yet), and @3x/5.5" UI
+`AVCaptureSession.plist` tweak (done, see below), and @3x/5.5" UI
 assets (the iPhone 8 donor is 4.7" @2x).
+
+**Camera (done).** The D10 delta, decoded against the iPhone 7 15.8.8 IPSW (both
+hashes match), adds only `stillImageNoiseReductionAndFusionScheme = 2` to both cameras;
+the 15.8.8 plists predate the iOS 16 key. In 16.1 the A10/A11 devices (J71b, D20) use 2
+on both cameras, but **the A9 iPad 5 (J71s) uses 1 on the back camera and leaves the
+front without the key**. N66/N66m get the A9 values (`tools/n66_camera_delta.py`; one
+delta, since the two boards' files are identical). The rebuild + import + verify ran
+clean again.
 
 ---
 
@@ -477,3 +485,5 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: N66 rootfs recipe for both boards (631 files). On n66ap the engine's
   reconstruct + import + verify ran clean end to end. Fixed rootfs_patches writing into the
   iPhone 7 workspace, and exempted jetsam from the launchd job check.
+- 2026-11-29: Camera: decoded the iPhone 7 AVCaptureSession change (fusion scheme 2)
+  and applied the A9 iPad 5 values to N66 (back camera 1, front without the key).
