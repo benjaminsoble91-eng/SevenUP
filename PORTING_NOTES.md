@@ -1024,3 +1024,23 @@ retained chain is valid and reusable).
   (The user power-cycled the phone back to DFU shortly after, during the lingering run wrapper; harmless,
   the SSH verification had already completed.) **Milestone reached: stock SSHRD boots with SSH.** Next:
   the ported 16.1 SSHRD boot (SEP extraction), then the NT1-NT6 kernel boot test.
+
+- 2026-11-29 (session 4): **Ported the SEP/IM4M capture path to n66** (phone-free; toward the 16.1 SSHRD).
+  `device.collect()` was pinned to the iPhone 7 flow: it required the `boot-bootstrap` stage and hard-checked
+  `sw_vers == "15.6"`. n66 boots via `boot-stock-sshrd` (stock 15.8.8 line), so capture could never start.
+  Fix: `collect()` now picks the bootstrap stage by what was actually booted — `boot-stock-sshrd` on the n66
+  research targets (where only that stage is recorded), `boot-bootstrap` otherwise (iPhone 7 unchanged). On the
+  stock-SSHRD path it (a) uses one typed `CAPTURE STOCK SEP` confirmation covering the whole RAM-only capture
+  instead of the 24 h install attestation (mirrors `boot-stock-sshrd`; user chose this), (b) skips the separate
+  `MOUNT FILESYSTEMS` prompt since the capture token already authorises the mount, and (c) relaxes the SSHRD
+  `sw_vers` guard to "must not be the full-iOS target version" (16.1) — the exact restore-ramdisk version string
+  is not pinned for n66, and the authoritative guarantee is the mounted `/mnt6` build == 15.8.8/19H422 check,
+  which is unchanged. The SEP find/select_sep/ECID+CPID(img4tool)/ticket-hash logic is already target-agnostic
+  and reused as-is. `capture_stock` already has a real 214-file N66 `stock-resources.json`, so one `capture`
+  run collects SEP + IM4M + the N66 hardware resources together. Tests: `tests/test_capture_n66.py` (typed token
+  not attestation; any 15.x ramdisk string accepted; full-iOS 16.1 refused before any mount). iPhone 7 collect
+  tests unchanged. 158 pass. **Unverified until the phone:** the exact `sw_vers` string the n66 stock SSHRD
+  reports (the relaxed guard tolerates any 15.x and leans on the /mnt6 check, so a mismatch won't waste the run).
+  Next phone step (ask first): boot the stock SSHRD, then `./run.sh --target n66ap-20B82 capture` to get SEP+IM4M.
+  Then (phone-free) generalise `build_ios16` into the n66 16.1 SSHRD builder (iPad 5 J71s resources + NT6 kernel
+  + captured SEP).

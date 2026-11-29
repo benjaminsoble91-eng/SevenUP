@@ -170,13 +170,33 @@ def select_sep(candidates: list[str], active: str, requested: str | None) -> str
 
 
 def collect(project: Project, port=2222, preboot_hash=None, already_mounted=False):
-    require_confirmed(project)
-    project.stage("boot-bootstrap")
+    # The n66 research targets capture from the stock-15.8.8 SSHRD (boot-stock-sshrd); the iPhone 7
+    # path captures from the 15.6 bootstrap SSHRD (boot-bootstrap). Pick by what was actually booted.
+    stages = project.read_state().get("stages", {})
+    stock_sshrd = "boot-stock-sshrd" in stages and "boot-bootstrap" not in stages
+    if stock_sshrd:
+        bootstrap_stage = "boot-stock-sshrd"
+        # One typed token covers the whole RAM-only capture, including the mount. Nothing is written
+        # to the phone's storage. This mirrors boot-stock-sshrd rather than the 24 h install attestation.
+        confirm_action("Collect the stock SEP image and device IM4M from the booted 15.8.8 SSHRD. This "
+                       "mounts stock volumes to read SEP and writes nothing to the phone's storage.", "CAPTURE STOCK SEP")
+    else:
+        bootstrap_stage = "boot-bootstrap"
+        require_confirmed(project)
+    project.stage(bootstrap_stage)
     ssh = SSH(project, port)
     version = ssh.run("/usr/bin/sw_vers -productVersion").strip()
-    require(version == "15.6", f"Expected the 15.6 bootstrap SSHRD, received {version!r}. Do not collect from full iOS.")
+    if stock_sshrd:
+        # The exact restore-ramdisk sw_vers string is not pinned for n66; the authoritative guarantee
+        # that we are on the right stock system is the mounted /mnt6 build check below. Here we only
+        # refuse to collect from full iOS (the port target version, e.g. 16.1).
+        require(version != project.profile["target"]["version"],
+                f"sw_vers reports {version!r}, the full-iOS target version. Collect from the stock SSHRD, not full iOS.")
+    else:
+        require(version == "15.6", f"Expected the 15.6 bootstrap SSHRD, received {version!r}. Do not collect from full iOS.")
     if not already_mounted:
-        confirm_action("Run SSHRD /usr/bin/mount_filesystems. This mounts stock volumes and may initialize SEP/xART state.", "MOUNT FILESYSTEMS")
+        if not stock_sshrd:
+            confirm_action("Run SSHRD /usr/bin/mount_filesystems. This mounts stock volumes and may initialize SEP/xART state.", "MOUNT FILESYSTEMS")
         ssh.run("/usr/bin/mount_filesystems", timeout=240)
     mount = ssh.run("/sbin/mount")
     require(bool(re.search(r" on /mnt6(?: |\()", mount)), "Preboot is not mounted on /mnt6. Mount it manually and use --already-mounted.")
