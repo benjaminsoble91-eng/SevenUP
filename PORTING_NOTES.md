@@ -1082,3 +1082,24 @@ retained chain is valid and reusable).
   **Next (phone-free):** generalise `build_ios16` for n66: iPad 5 (J71s) 16.1 RestoreRamDisk/RestoreTrustCache,
   the NT6 kernel, the phone's own 15.8.8 iBSS/iBEC/devicetree (from stock-sshrd-chain + bundle), the captured
   SEP unchanged, every other image re-ticketed with device.im4m.
+
+- 2026-11-29 (session 4): **n66 iOS 16.1 SSHRD built (phone-free) and its A9 boot step written; not booted yet.**
+  Kernel: re-ran `kernel-build --through NT6 --package`; all 12 checkpoints cached+verified, and because a
+  `capture` now exists the A9 packager wrapped the same IM4P `39b9438f…` (raw NT6 `f920be44…`) with the captured
+  device ticket (`ticket_kind: captured-device`). The A9 LZSS record lacked `clean_rebuild_complete`, which
+  `reference()` requires; added (same meaning as the A10 `package()`).
+  Builder: `build ios16-sshrd` dispatches to `build_ios16_a9` on 0x8000/0x8003 research targets: the phone's
+  15.8.8 iBSS/iBEC (verified `stock-sshrd-chain`) + 15.8.8 devicetree (verified stock bundle), the iPad 5 J71s
+  16.1 RestoreRamDisk + SSH payload and RestoreTrustCache, the NT6 kernel, the captured SEP byte-for-byte;
+  everything but the SEP re-ticketed with device.im4m; kernel IM4P sha256 and decoded raw sha256 re-checked
+  after wrapping. No 24 h attestation (phone-free). Built `output/targets/n66ap-20B82/ios16-sshrd/` (ramdisk
+  203 MB, kernelcache 21.4 MB, SEP 3.2 MB, devicetree 32 KB); user approved the admin dialog; `check_images`
+  passes on the real bundle.
+  Boot: the D10 `boot()` sends `-c go` after iBEC unconditionally (wrong for A9, see session 3/4) and needs the
+  attestation, so `boot ios16-sshrd` on A9 goes to `boot_ios16_sshrd_a9`: the proven stock-SSHRD sequence
+  (now `a9_boot_sequence`, shared) plus `sep.img4` + `rsepfirmware` after the devicetree (D10 order), typed
+  `BOOT IOS16 RAMDISK`, ECID must match the bundle, then iproxy + SSH wait. `--plan`/`--port`/`--no-ssh-wait`
+  added to `boot`. `--plan` on the real bundle printed all 20 steps, sent nothing. Tests +5. 167 pass.
+  **Open question for the first ported boot:** whether 15.8.8 iBEC's `rsepfirmware` with the 15.8.8 SEP is fine
+  under the 16.1 kernel on A9 (the iPhone 7 path did the equivalent). If the kernel panics in SEP code, retry
+  without the SEP step (`sep=False`) as the one-variable fallback.

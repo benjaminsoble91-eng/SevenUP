@@ -327,7 +327,10 @@ def build_system(project: Project):
     say('Full iOS 16.1 boot bundle built: disk1s8, unchanged HC3 kernel, no AVE and no ramdisk.', 'success')
 
 
-def boot(project: Project, stage: str):
+def boot(project: Project, stage: str, *, port=2222, plan=False, wait_ssh=True):
+    if stage == 'ios16-sshrd' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
+        return boot_ios16_sshrd_a9(project, port=port, plan=plan, wait_ssh=wait_ssh)
+    require(not plan, '--plan is only implemented for the A9 research boots.')
     require_confirmed(project)
     state_name = 'build-' + stage
     folder = Path(project.stage(state_name)["folder"])
@@ -541,24 +544,30 @@ def check_stock_chain(project: Project, ticket: bytes) -> Path | None:
     return folder
 
 
-def stock_boot_sequence(bundle: Path, chain: Path, cpid: str) -> list[tuple]:
-    """The exact device steps after 'gaster pwn' + 'gaster reset', as data (tested without a phone)."""
+def a9_boot_sequence(bootchain: Path, images: Path, cpid: str, *, sep: bool) -> list[tuple]:
+    """Device steps after 'gaster pwn' + 'gaster reset' for an A9-style chain, as data (tested without a phone)."""
     # After iBSS there is NO Recovery mode to wait for: on checkm8 the pwned bootrom jumps to iBSS,
     # which re-presents a DFU/upload interface and takes iBEC via 'irecovery -f' (SSHRD_Script d99ec4a
     # just does `-f iBSS; sleep 2; -f iBEC`). Recovery mode only appears once iBEC runs, so the wait
-    # belongs after iBEC, not after iBSS. A post-iBSS 'wait Recovery' can never be satisfied and stalls
-    # the boot in DFU (session 3 first on-phone run: iBSS reached 100%, then timed out waiting for a
-    # Recovery that iBSS does not produce; iBEC was never sent). See PORTING_NOTES session 4.
-    steps = [('send', chain / 'iBSS.img4'), ('sleep', 2),
-             ('send', chain / 'iBEC.img4')]
+    # belongs after iBEC, not after iBSS (session 3 stall, fixed session 4; see PORTING_NOTES).
+    steps = [('send', bootchain / 'iBSS.img4'), ('sleep', 2),
+             ('send', bootchain / 'iBEC.img4')]
     if cpid in GO_AFTER_IBEC_CPIDS:
         steps.append(('command', 'go'))
     steps += [('sleep', 2), ('wait', 'Recovery'),
-              ('send', bundle / 'ramdisk.img4'), ('command', 'ramdisk'),
-              ('send', bundle / 'devicetree.img4'), ('command', 'devicetree'),
-              ('send', bundle / 'trustcache.img4'), ('command', 'firmware'),
-              ('send', bundle / 'kernelcache.img4'), ('command', 'bootx')]
+              ('send', images / 'ramdisk.img4'), ('command', 'ramdisk'),
+              ('send', images / 'devicetree.img4'), ('command', 'devicetree')]
+    if sep:
+        # Same place as the iPhone 7 16.1 SSHRD boot: after the devicetree, before trustcache and kernel.
+        steps += [('send', images / 'sep.img4'), ('command', 'rsepfirmware')]
+    steps += [('send', images / 'trustcache.img4'), ('command', 'firmware'),
+              ('send', images / 'kernelcache.img4'), ('command', 'bootx')]
     return steps
+
+
+def stock_boot_sequence(bundle: Path, chain: Path, cpid: str) -> list[tuple]:
+    """The exact device steps after 'gaster pwn' + 'gaster reset', as data (tested without a phone)."""
+    return a9_boot_sequence(chain, bundle, cpid, sep=False)
 
 
 def describe_stock_boot(project: Project, bundle: Path, chain: Path | None, port: int) -> list[str]:
@@ -645,6 +654,63 @@ def wait_for_ssh(project: Project, port: int, timeout=180) -> str:
         time.sleep(3)
 
 
+def run_boot_steps(project: Project, ecid: str, steps: list[tuple]):
+    for kind, value in steps:
+        if kind == 'send':
+            project.run([project.tool('irecovery'), '-i', ecid, '-f', value], private=True, timeout=180, live=True)
+        elif kind == 'command':
+            project.run([project.tool('irecovery'), '-i', ecid, '-c', value], private=True, timeout=120, live=True)
+        elif kind == 'sleep':
+            time.sleep(value)
+        else:
+            wait_for_mode(project, ecid, value)
+
+
+def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=True):
+    """Boot the n66 16.1 SSHRD (NT6 ported kernel, captured SEP) and verify SSH over USB. RAM only."""
+    require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This boot is for the A9 research targets.')
+    folder = Path(project.stage('build-ios16-sshrd')['folder'])
+    record = check_images(folder)
+    require(record['stage'] == 'ios16-sshrd' and record['cpid'] == project.profile['device']['cpid'],
+            'Boot bundle stage or chip mismatch.')
+    for name in STOCK_SSHRD_TOOLS:
+        project.tool(name)
+    cpid = project.profile['device']['cpid']
+    steps = [f"irecovery -q: require ECID {record['ecid']} ({project.profile['device']['product']} / "
+             f"{project.profile['device']['model']} / CPID {cpid}) in DFU mode",
+             'gaster pwn  (checkm8; bootrom exploit in RAM only, nothing is written to the phone)', 'gaster reset']
+    for kind, value in a9_boot_sequence(folder, folder, cpid, sep=True):
+        steps.append({'send': lambda v: f'irecovery -f {v}', 'command': lambda v: f'irecovery -c {v}',
+                      'sleep': lambda v: f'wait {v} s', 'wait': lambda v: f'wait until the phone shows up in {v} mode'}[kind](value))
+    steps += [f'iproxy {port} 22, then SSH root@127.0.0.1:{port} (password alpine) until it answers, up to 180 s',
+              'nothing is mounted, formatted or written; a normal reboot returns to stock iOS 15.8.8']
+    say('n66 iOS 16.1 SSHRD boot plan (NT6 ported kernel, iPad 5 16.1 ramdisk, captured SEP; RESEARCH):', 'title')
+    for number, line in enumerate(steps, 1):
+        say(f'  {number:2}. {line}', 'info')
+    if plan:
+        say('Plan only: the bundle and tools are verified. Nothing was sent to the phone.', 'success')
+        return steps
+    confirm_action('Boot the ported iOS 16.1 SSH ramdisk (first boot of the NT6 kernel) on the connected iPhone in DFU '
+                   'mode. RAM only; it does not restore, format or write storage. A panic stays on screen.',
+                   'BOOT IOS16 RAMDISK')
+    identity = query_device(project, require_dfu=True)
+    require(identity['ECID'] == record['ecid'], 'Boot artifacts were created for another phone.')
+    ecid = identity['ECID']
+    project.run([project.tool('gaster'), 'pwn'], private=True, timeout=90)
+    project.run([project.tool('gaster'), 'reset'], private=True)
+    run_boot_steps(project, ecid, a9_boot_sequence(folder, folder, cpid, sep=True))
+    project.record('boot-ios16-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False})
+    say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')
+    if not wait_ssh:
+        return steps
+    with forward(project, port):
+        output = wait_for_ssh(project, port)
+    project.record('boot-ios16-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': True,
+                                        'ssh_banner': output.strip()[-400:]})
+    say(f'SSH over USB works on the ported kernel: {output.strip()}', 'success')
+    return steps
+
+
 def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True):
     """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
     bundle, record, ticket = check_stock_sshrd(project)
@@ -674,15 +740,7 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True):
     if chain is None:
         chain = build_stock_chain(project, ticket)
     project.run([project.tool('gaster'), 'reset'], private=True)
-    for kind, value in stock_boot_sequence(bundle, chain, identity['CPID']):
-        if kind == 'send':
-            project.run([project.tool('irecovery'), '-i', ecid, '-f', value], private=True, timeout=180, live=True)
-        elif kind == 'command':
-            project.run([project.tool('irecovery'), '-i', ecid, '-c', value], private=True, timeout=120, live=True)
-        elif kind == 'sleep':
-            time.sleep(value)
-        else:
-            wait_for_mode(project, ecid, value)
+    run_boot_steps(project, ecid, stock_boot_sequence(bundle, chain, identity['CPID']))
     project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False,
                                         'bundle_ticket_sha256': record['ticket_sha256']})
     say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')

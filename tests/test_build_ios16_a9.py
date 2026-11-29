@@ -138,5 +138,29 @@ class BuildIOS16A9Tests(unittest.TestCase):
         self.p.record('capture', {**self.p.stage('capture'), 'sep_hashes': digest_file(sep)})
 
 
+    def test_a9_ios16_sequence_loads_sep_after_devicetree_and_sends_no_go(self):
+        from iphone7_port.sshrd import a9_boot_sequence
+        f = Path('b')
+        seq = a9_boot_sequence(f, f, '0x8000', sep=True)
+        sent = [(k, v) for k, v in seq if k in ('send', 'command')]
+        self.assertEqual(sent, [('send', f / 'iBSS.img4'), ('send', f / 'iBEC.img4'),
+                                ('send', f / 'ramdisk.img4'), ('command', 'ramdisk'),
+                                ('send', f / 'devicetree.img4'), ('command', 'devicetree'),
+                                ('send', f / 'sep.img4'), ('command', 'rsepfirmware'),
+                                ('send', f / 'trustcache.img4'), ('command', 'firmware'),
+                                ('send', f / 'kernelcache.img4'), ('command', 'bootx')])
+        self.assertEqual([v for k, v in seq if k == 'wait'], ['Recovery'])
+        self.assertLess(seq.index(('send', f / 'iBEC.img4')), seq.index(('wait', 'Recovery')))
+
+    def test_boot_plan_verifies_the_bundle_and_never_touches_usb(self):
+        from iphone7_port.sshrd import boot
+        build_ios16(self.p)
+        self.p.run.reset_mock()
+        steps = boot(self.p, 'ios16-sshrd', plan=True)
+        self.p.run.assert_not_called()
+        self.assertTrue(any('rsepfirmware' in line for line in steps))
+        self.assertFalse(any(line.endswith('-c go') for line in steps))
+        self.assertNotIn('boot-ios16-sshrd', self.p.read_state()['stages'])
+
 if __name__ == '__main__':
     unittest.main()

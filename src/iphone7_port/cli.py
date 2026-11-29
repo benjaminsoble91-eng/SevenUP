@@ -60,6 +60,9 @@ def parser():
     build.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16"])
     start = commands.add_parser("boot", help="Explicitly boot an SSHRD or full iOS on its verified device")
     start.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16"])
+    start.add_argument('--plan', action='store_true', help='A9 research: verify the bundle and print every device step; never touches USB')
+    start.add_argument('--port', type=int, default=2222, help='A9 research: local forwarded SSH port (default: 2222)')
+    start.add_argument('--no-ssh-wait', action='store_true', help='A9 research: send the boot commands but do not wait for SSH')
     capture = commands.add_parser("capture", help="Run mount_filesystems and collect stock SEP/IM4M and D10 hardware resources")
     capture.add_argument("--port", type=int, default=2222)
     capture.add_argument("--preboot-hash")
@@ -167,7 +170,7 @@ def main(argv=None):
         elif args.command == "build":
             {'bootstrap': build_bootstrap, 'ios16-sshrd': build_ios16, 'ios16': build_system}[args.stage](project)
         elif args.command == "boot":
-            boot(project, args.stage)
+            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait)
         elif args.command == "capture":
             # collect() picks the booted SSHRD stage (boot-bootstrap or n66 boot-stock-sshrd) and its gate.
             with forward(project, args.port, use_existing=args.existing_forward):
