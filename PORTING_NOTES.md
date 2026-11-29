@@ -222,6 +222,14 @@ to disable codesigning) — which is exactly what trips KPP and why checkra1n/po
 skip the monitor. **Static patches alone should not trip KPP, on a short SSHRD boot or a full
 one.** (This refines the earlier conservative "long boot may panic" note.)
 
+**Caveat (counter-evidence, 2026-11-29):** this is a hypothesis, not a result. yigitzra1n, the
+closest real A9 iOS 16 port (see CLAUDE.md "Prior art"), ships a **"KPP extra"** and boots through
+PongoOS. That suggests KPP did need handling there: either the snapshot model above is wrong for
+iOS 16 (for example, the monitor verifying against hashes iBoot hands it), or their patches write
+at runtime. Next step before any full boot: read yigitzra1n's KPP extra and see what it changes in
+the 0xC000 trailer. Its README also says it blocks the Samsung 6s (N71AP) by default "to avoid boot
+loops", and our phone is Samsung (N66AP). Find out why before the first full boot.
+
 **So the real failure mode to watch for** is a *runtime* divergence in `__TEXT`/`__DATA.__const`
 after KPP's snapshot:
 - a transplanted driver (Apple's own 15.x/16.1 code) that writes to its own `__const` at
