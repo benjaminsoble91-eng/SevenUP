@@ -967,3 +967,13 @@ its path is literally unchanged and the 20B82 inputs aren't the focus. 155 tests
   so it isn't counter-evidence. Its Samsung block is now only a warning, with no technical cause given.
   Fixed the bootstrap-donor / NT1 path clash (own folder + own research key); donor equals the stock
   SSHRD kernel; NT6 reproduces. 155 tests pass.
+- 2026-11-29 (session 3): **First on-phone run of `boot-stock-sshrd` (user approved, phone in DFU).**
+  `irecovery -q` matched iPhone8,2 / n66ap / 0x8000 (BDID 0x06). `gaster pwn` succeeded ("Now you can
+  boot untrusted images"). Both `gaster decrypt` runs succeeded, and iBoot64Patcher recognized the
+  plaintext as an iOS 15 iBoot (iBSS: sigcheck patches; iBEC: boot args written). The chain was wrapped
+  and kept in `output/targets/n66ap-20B82/stock-sshrd-chain/`. `gaster reset` was fine and the iBSS upload
+  reached 100%, but **the phone stayed in DFU**: every Recovery-mode poll for 30 s still reported
+  `MODE: DFU`, so the step stopped with its timeout error. Nothing booted and nothing was written to the
+  phone. Cause not diagnosed (the session ended before that). Per-command logs: `logs/command-*.json`
+  around 21:47 UTC. Before the next attempt, consider moving `stock-sshrd-chain/` aside so iBSS/iBEC
+  are decrypted fresh.
