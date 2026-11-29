@@ -12,7 +12,12 @@ from .core import Project, digest_file, load_json, require, save_json
 from .firmware import resource
 from .sshrd import attached
 
-MEDIA = 'work/install-media'
+MEDIA = 'work/install-media'   # default (iPhone 7) location; research targets use media_folder()
+
+
+def media_folder(project) -> 'Path':
+    """Per-target install media (same as clean.py); equals root/MEDIA for the default target."""
+    return project.work / 'install-media'
 
 
 def apfs_size(path):
@@ -99,7 +104,7 @@ def raw_container(project: Project, source: Path, target: Path):
 
 def prepare_install(project: Project):
     project.initialize()
-    folder = project.root / MEDIA
+    folder = media_folder(project)
     receipt = folder / 'media.json'
     if receipt.exists():
         record = verify_media(project)
@@ -145,7 +150,7 @@ def prepare_install(project: Project):
 
 
 def read_media_receipt(project: Project):
-    folder = project.root / MEDIA
+    folder = media_folder(project)
     require((folder / 'media.json').is_file(), "Run './run.sh prepare-install' first.")
     record = load_json(folder / 'media.json')
     require(record.get('schema') == 1 and record.get('build') == project.profile['target']['build'] and record.get('role') == 'ipad_target',
@@ -156,7 +161,7 @@ def read_media_receipt(project: Project):
 
 
 def verify_media(project: Project):
-    folder = project.root / MEDIA
+    folder = media_folder(project)
     record = read_media_receipt(project)
     for key, filename in [('root', 'root.dmg'), ('system', 'cryptex-system.tar.gz'), ('app', 'cryptex-app.tar.gz')]:
         item = record['artifacts'][key]

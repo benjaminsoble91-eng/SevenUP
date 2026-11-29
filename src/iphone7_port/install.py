@@ -15,7 +15,7 @@ from .console import say
 from .core import PortError, Project, require
 from .img4 import PREBOOT_HASH_RE
 from .device import SSH
-from .install_media import MEDIA
+from .install_media import media_folder
 from .registry import read_registry
 
 TARGET = '/mnt8'
@@ -219,7 +219,7 @@ def install_rootfs(project, ssh, media):
     require(created['uuid'] == info['uuid'] and set(created['volumes']) == set(range(1, 9)), 'Volume creation did not produce exactly disk1s8.')
     require(created['volumes'][8]['role'] == 4 and created['volumes'][8]['name'] == 'Xystem', 'New disk1s8 has an unexpected name or role.')
     mount_target(ssh)
-    root = project.root / MEDIA / 'root.dmg'
+    root = media_folder(project) / 'root.dmg'
     ssh.upload(root, TARGET + '/root.dmg')
     ssh.run('/bin/sync')
     unmount_container(ssh)
@@ -286,7 +286,7 @@ def install_cryptex(project, ssh, media):
         if present == 'PRESENT':
             say(f'Using the already uploaded archive: {path}')
         else:
-            ssh.upload(project.root / MEDIA / item['filename'], path)
+            ssh.upload(media_folder(project) / item['filename'], path)
         say(f'Extracting {key} Cryptex files into /mnt8.')
         ssh.script(cryptex_extract_script(item['entries'], path), timeout=1800,
                    label=f'ssh: prepare Cryptex directories; tar -zxpf {path} -C /mnt8', live=True)
