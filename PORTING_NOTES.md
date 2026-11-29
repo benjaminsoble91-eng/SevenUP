@@ -465,6 +465,25 @@ insertion offset from MC1's field patches, confirm the slot remap on the I2C vta
 find every `this`-relative field access and virtual call in CS35L19 with real data-flow
 analysis (no pattern guessing) and review each one.
 
+*Root field check.* AppleEmbeddedAudio's own virtuals were paired 15 ↔ 16 through its
+vtable (D10/A10 families are proven identical to N66/A9) with the `slot()` remap: 173
+compared, 165 the same length, 160 masked-identical, and **no field-offset change in
+any of them**. So iOS 16 moved none of the root's own fields; the 8 bytes come after
+them. MC1's patches move subclass offsets from 448 up (+8) and virtual offsets by +24
+(main class: +3 slots) or +16 (Mikey: +2 slots), while some accesses at 440 and 444 stay
+put. That's consistent with subclass fields packed into the base's tail padding
+(Itanium ABI), so each subclass's start offset has to be measured, not assumed.
+
+*Analyzer, attempt 1 (`tools/this_access.py`), failed validation.* A linear `this`
+tracker over the driver's vtable methods covers only **130 of MC1's 990** reviewed
+field/virtual patches. It also reports `this`-relative offsets MC1 deliberately left
+unpatched (440, 444, 984–1016…): the methods belong to 8 classes with different parents
+(MikeyBus classes sit on the unchanged IOMikeyBusController), so no single rule applies.
+Not used for CS35L19. Requirements for attempt 2: per-class attribution (vtable →
+class → parent chain → that class's rule), a CFG walk into BL-reached helpers and
+branches, and the same bar: reproduce MC1's 990 patches with no extras before touching
+CS35L19.
+
 ### n66map (TSMC) kernel (2026-11-29)
 
 Both iPad 5 boards (J71s/J71t) use `kernelcache.release.ipad6f` and both 6s Plus boards
