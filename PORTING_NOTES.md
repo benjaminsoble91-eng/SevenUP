@@ -1147,3 +1147,30 @@ retained chain is valid and reusable).
   - **Fix options (decide later):** (A) transplant the 15.8.8 AppleSynopsysOTG3 device driver as a new NT stage, the
     same way as NT1-NT6 (run `survey` driver diff first); (B) find how the iPad 5 charges with the OTG driver (its
     devicetree/charger props) and give the phone's DT/charger the same path. A is closer to what has worked.
+
+- 2026-11-29 (session 4): **Correction + root-cause narrowing for "ported kernel does not charge".**
+  **Correction:** the earlier note "the iPad 16.1 kernel lacks the OTG3 USB driver" is wrong. Both kernels ship
+  `com.apple.driver.AppleSynopsysOTGDevice`; 15.8.8 has two classes (AppleNubSynopsysOTG3Device on
+  `usb-device,t7000` probe 10000, plus a legacy OTG2 class on `usb-device,s5l8900x`), and 16.1 has one,
+  AppleNubSynopsysOTGDevice, on the **same `usb-device,t7000`, probe 10000**: the OTG3 class was renamed, not
+  removed (the string search only looked for the old name). The controller nub state is identical (DeviceState 4
+  configured, high speed, configuration 1). Transplanting the 15.8.8 OTG driver (option A as first stated) is
+  therefore not the fix and is dropped.
+  **Where it actually breaks:** on the power-source path. AppleTriStarBuiltIn `IOAccessoryUSBCurrentLimit` 2100
+  (stock) vs 0 (NT6). AppleARMPMUAccessoryPS "Power Source Items": stock has 6 contributors, NT6 has 5; the missing
+  one is `IOAccessoryPowerSourceItemUSBHost` (owner IOAccessoryUSBConnectShim, "usb host", 2100 mA, family
+  0xE0004000). On NT6 the USB2 port transport (IOPortTransportStateUSB2) reports DriverStatus "Not Ready" (stock:
+  "Not Monitored"), and the 16.1 accessory stack adds UserAuthorizationStatus/AuthorizationRequired/ConnectionUUID
+  (authorization "Not Required", so that is not the block). All the strings and classes involved (setDriverStatus,
+  IOAccessoryPowerSourceItemUSBHost, IOPortTransportStateUSB2) exist in both kernels.
+  **Devicetree diff (phone 15.8.8 vs iPad 5 16.1, decoded with a scratch parser):** `usb-device` is identical apart
+  from IDs/strings, plus the iPad's `ncm-interrupt-ep-disabled`. The `tristar` node: the iPad has
+  `function-power_supply_change` = <phandle 0x85 = /device-tree/charger (charger,k48), 'pmuI', 0>; **the phone has
+  none** (its charger node is /device-tree/charger, charger,n88, phandle 0x96). The phone instead carries the
+  acc-ld-thres-* liquid-detection thresholds (irrelevant here). Both kernels reference "power_supply_change".
+  **Hypothesis H-PSC:** 16.1's accessory stack needs the TriStar→charger power-supply-change hook to finish the
+  USB-host evaluation. One-variable test: phone DT + exactly `tristar/function-power_supply_change =
+  <0x96, 'pmuI', 0>`, everything else unchanged. Consistent with yigitzra1n's hybrid DT (iPad props merged where
+  the phone lacks them), whose charging claim is unverified. Safety: it only notifies the charger; current limits
+  stay with the same drivers. Ramdisk caveat: no accessoryd/powerd run in the SSHRD, so a userland dependency
+  can't be ruled out yet.
