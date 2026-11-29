@@ -1011,3 +1011,16 @@ Pinned by `test_stock_sshrd_boot.py` (no `wait` step may precede the iBEC send; 
 wait, after iBEC). 155 tests pass. Not yet re-run on the phone — next step is another `boot-stock-sshrd`
 attempt (ask the user first; move `stock-sshrd-chain/` aside only if a fresh decrypt is wanted — the
 retained chain is valid and reusable).
+
+- 2026-11-29 (session 4): **First successful stock-15.8.8 SSHRD boot on the 6s Plus — SSH over USB works.**
+  Re-ran `boot-stock-sshrd` with the post-iBSS Recovery wait removed. Full chain ran clean: `gaster pwn`
+  → `gaster reset` → `-f iBSS` → `-f iBEC` → **Recovery mode appeared after a single poll** (confirming
+  Recovery follows iBEC, not iBSS) → ramdisk → devicetree → trustcache (firmware) → kernelcache → bootx
+  → SSH answered on the 3rd attempt. Banner: `SEVENUP_SSH_OK / Darwin localhost 21.6.0 ... xnu-8020.241.44~1/
+  RELEASE_ARM64_S8000 iPhone8,2` — stock iOS 15.8.8 kernel on the Samsung A9 (S8000), root shell over USB.
+  State `boot-stock-sshrd`: `ssh_verified: true` at 22:15:01 UTC. Reused the retained `stock-sshrd-chain/`
+  (generic 0x8000 ticket; no re-decrypt). RAM-only: nothing mounted or written. The diagnosis in the
+  session-4 block above is confirmed by this boot — the only bug was the post-iBSS Recovery gate.
+  (The user power-cycled the phone back to DFU shortly after, during the lingering run wrapper; harmless,
+  the SSH verification had already completed.) **Milestone reached: stock SSHRD boots with SSH.** Next:
+  the ported 16.1 SSHRD boot (SEP extraction), then the NT1-NT6 kernel boot test.

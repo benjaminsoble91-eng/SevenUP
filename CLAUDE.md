@@ -48,8 +48,9 @@ KPP plan is a hypothesis. yigitzra1n's "KPP extra" turned out to be the same unc
 keep, and it boots via PongoOS (monitor skipped), so it isn't counter-evidence (PORTING_NOTES).
 First boot (user chose stock 15.8.8 first): `prepare-stock-sshrd` built the phone-free bundle in
 `output/targets/n66ap-20B82/stock-sshrd/` (it needs an interactive admin-password approval for
-the ramdisk step). The on-phone step is written: `boot-stock-sshrd` (`--plan` checks everything
-without USB; A9 sends no `go`). **Not run on the phone yet. Ask the user before running it.**
+the ramdisk step). The on-phone step `boot-stock-sshrd` (`--plan` checks everything without USB; A9 sends no `go`)
+**booted successfully on 2026-11-29 (session 4): stock 15.8.8 SSHRD up with SSH over USB, `ssh_verified`;
+xnu-8020 S8000 iPhone8,2.** The only bug was a wrong post-iBSS Recovery wait (now fixed). Ask before any phone run.
 The bootstrap-donor / NT1 path clash is fixed. 155 tests pass.
 Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; NT7 (yigitzra1n's
 `relink_cs35l19.py` is the reference). With the phone (ask first): every boot, capture, restore.
