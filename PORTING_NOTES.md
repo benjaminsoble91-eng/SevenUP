@@ -452,6 +452,19 @@ covers mic and receiver paths). Plan: derive the CS35L19 class graph, diff the
 AppleEmbeddedAudio parent vtables 15.8.8 vs 16.1 (MC1's `slot()` remap is the starting
 hypothesis), then resolve the 28 by reading call sites.
 
+*Research so far.* The driver is stripped and has one class. Its lineage comes from the
+OSMetaClass constructor calls: `AppleCS35L19Amp` (632 B) → `AppleCSI2CMultipleAudio` →
+`AppleI2CMultipleAudio` → `AppleEmbeddedAudio`, all in the AppleEmbeddedAudio kext.
+Class sizes 15.8.8 → 16.1: AppleEmbeddedAudio 440 → 448, AppleI2CMultipleAudio and
+AppleCSI2CMultipleAudio 472 → 480, AppleCSSPIAudio 456 → 464, AppleCSSPIv2Audio
+824 → 832. No class was added or removed. **The whole layout delta is a single +8
+insertion in the AppleEmbeddedAudio root**, the same +8 MC1 accounts for on the codec.
+So NT7's ABI work should be (1) +8 on field offsets past the root's insertion point and
+(2) the root's vtable remap (MC1's `slot()`: +3 at 180, removed at 331–332). Next: pin the
+insertion offset from MC1's field patches, confirm the slot remap on the I2C vtables, then
+find every `this`-relative field access and virtual call in CS35L19 with real data-flow
+analysis (no pattern guessing) and review each one.
+
 ### n66map (TSMC) kernel (2026-11-29)
 
 Both iPad 5 boards (J71s/J71t) use `kernelcache.release.ipad6f` and both 6s Plus boards
