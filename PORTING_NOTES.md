@@ -438,6 +438,20 @@ tables/overrides, typed signatures, 1,009 ABI patches and veneer bytes. It match
 `/device-tree/arm-io/spi1/audio-codec`. It carries MC1's "DRAFT" review status and 156
 unresolved foreign dispatches, the same as the working iPhone 7.
 
+### NT7 CS35L19 amp + Taptic: scoped, deferred (2026-11-29)
+
+No upstream precedent (the iPhone 7 used CS35L26 from the iPhone 8), and no 16.x kernel
+ships CS35L19. 188 private targets. A direct 15.8.8 → 16.1 `chain_map` pass places 160
+(151 unique, 8 anchored, 1 data); **28 have no 16.1 counterpart** (27 AppleEmbeddedAudio,
+1 AppleIISController). None of its parent families is the same build across 15.8.8 and
+16.1, so there's no identical-kext proof. Like MC1, its classes sit on AppleEmbeddedAudio
+parents whose vtables and object layouts changed in 16, so it needs real ABI research
+(class-table rebuild plus field-offset rewrites), not a translation. The boot doesn't
+depend on it; without it, the loudspeaker and Taptic Engine don't work (the codec, NT6,
+covers mic and receiver paths). Plan: derive the CS35L19 class graph, diff the
+AppleEmbeddedAudio parent vtables 15.8.8 vs 16.1 (MC1's `slot()` remap is the starting
+hypothesis), then resolve the 28 by reading call sites.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global

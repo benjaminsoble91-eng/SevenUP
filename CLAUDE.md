@@ -35,18 +35,17 @@ check.
 
 ## Immediate next step
 
-The survey doesn't touch the phone. On the Mac mini:
+Status (2026-11-29, details and evidence in `PORTING_NOTES.md`): the phone is **N66AP**,
+so the target is `n66ap-20B82`. Survey done. Kernel: NB1–NB6 (base patches, ported by
+pattern) and NT1–NT6 (PMU, Chestnut, Pinot, touch, charger, codec) build through
+`./run.sh --target n66ap-20B82 kernel-build --through NT6` with every upstream-grade check;
+none boot-tested. NB7 (firmware validation off) is held; NT7 (CS35L19 amp/Taptic) is scoped
+and deferred. Rootfs: a 633-file recipe for both boards reconstructs and verifies end
+to end. 140+ tests pass.
 
-1. Read `HardwareModel` and choose the n66 target.
-2. Pin the byte size and URL for `iPhone_5.5_15.8.8_19H422_Restore.ipsw` in that
-   target's `sources.lock.json` (MD5/SHA1/SHA256 are already pinned).
-3. Download that IPSW, `iPad_64bit_TouchID_ASTC_16.1_20B82_Restore.ipsw` (the
-   same file covers iPad 5 and iPad 6), and `iPhone_4.7_P3_16.1_20B82_Restore.ipsw`
-   into `inputs/ipsw/`.
-4. `./run.sh --target <t> prepare`, then `./run.sh --target <t> survey --json survey-<t>.json`.
-5. Report the kernel formats, XNU versions, and the **phone-only kexts** grouped
-   by hardware. Those drive the 6s Plus kernel recipe (`kernel-stages.json` is
-   empty for n66 on purpose).
+Next, without the phone: kernel packaging for the A9 container (LZSS, keep the 0xC000
+trailer; see the notes), the n66map (TSMC) pass, NT7 research. With the phone (ask the
+user first): capture, then the first SSHRD boot under the NT1 boot checklist.
 
 ## Engine changes on this branch (see the git log)
 
