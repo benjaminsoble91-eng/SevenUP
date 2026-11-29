@@ -20,6 +20,10 @@ def asset(project, name):
 
 
 def bootstrap_ticket(project):
-    ticket = plistlib.loads(asset(project, '0x8010.shsh').read_bytes()).get('ApImg4Ticket')
+    # The bundled preset ticket is per chip (CPID). Other chips must capture their own device IM4M first.
+    name = project.profile['device']['cpid'] + '.shsh'
+    require(name in ASSETS, f"No bundled bootstrap ticket for CPID {project.profile['device']['cpid']}. "
+                            "Run capture on this phone first so its own IM4M is used.")
+    ticket = plistlib.loads(asset(project, name).read_bytes()).get('ApImg4Ticket')
     require(isinstance(ticket, bytes), 'Bundled bootstrap preset does not contain ApImg4Ticket.')
     return ticket

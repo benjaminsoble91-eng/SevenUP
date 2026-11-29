@@ -19,10 +19,10 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 
 | Screen | What it does | Engine command it will call |
 | --- | --- | --- |
-| Boot | Device status, target picker (16.1 / 17.0 / 18), one-click tethered boot | `boot ios16` |
-| DFU guide | iPhone 7 timing (Side + Vol Down 8 s, then Vol Down 5 s) with countdown; stops when DFU is detected | `irecovery -m` polling |
+| Boot | Device status, target (iPhone 6s Plus · iOS 16.1), one-click tethered boot | `boot ios16` |
+| DFU guide | iPhone 6s Plus timing (Side + Home 8 s, then Home 5 s) with countdown; stops when DFU is detected | `irecovery -m` polling |
 | Install | The 10-step pipeline with per-step run/retry | `start` … `install finalize` |
-| Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (checkm8, coming soon), Home button fix (coming soon) | `assistive-touch`, `install trollstore`, … |
+| Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (checkm8, coming soon) | `assistive-touch`, `install trollstore`, … |
 | Research | Kernel stage progress and the transplant survey table | `survey`, `work/targets/<build>/survey.json` |
 | Log | Every command and its output, copyable | — |
 
@@ -35,10 +35,12 @@ in `SevenUPApp.swift`. Nothing else has to change.
 - Run `./run.sh --target <build> <command>` with `Process`, and stream stdout/stderr
   into `log`. Map the engine's `say()` tones (success/warning/error) to `LogLine.Tone`.
 - `deviceState()`: poll `irecovery -q` for DFU/recovery and `ideviceinfo` for normal mode.
-  Only accept ProductType `iPhone9,1`.
+  Only accept ProductType `iPhone8,2`, and read `HardwareModel` (N66AP = Samsung, N66mAP = TSMC) to pick the
+  engine target: `PortTarget.engineTarget(board:)` gives `n66ap-20B82` or `n66map-20B82`.
 - `survey()`: read `work/targets/<build>/survey.json`.
 - `kernelProgress()`: count `"ported": true` in
-  `profiles/targets/<build>/kernel-stages.json` (16.1 is 28/28).
+  `profiles/targets/<target>/kernel-stages.json`.
+- `survey()`: show `driver_diff.phone_only` (the 6s Plus drivers the iPad 5 kernel lacks).
 - Typed confirmations (`INSTALL DISK1S8` and the like) must stay. Show them in a
   sheet where the user types the phrase. Never auto-answer them.
 - Interactive prompts: the engine asks yes/no questions on stdin. Pipe the

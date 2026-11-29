@@ -7,6 +7,14 @@ from .core import PortError, Project, require
 from .console import paint, say
 
 
+def checks(project: Project):
+    device, stock = project.profile["device"], project.profile["stock"]
+    return [
+        ("model", f"Confirm the phone is an {project.device_label}.", device["product"]),
+        ("version", f"Confirm it has just been fully restored to iOS {stock['version']} ({stock['build']}).", stock["version"]),
+    ] + CHECKS[2:]
+
+
 CHECKS = [
     ("model", "Confirm the phone is an iPhone 7 GLOBAL (iPhone9,1 / D10AP).", "iPhone9,1"),
     ("version", "Confirm it has just been fully restored to iOS 15.8.8 (19H422).", "15.8.8"),
@@ -24,7 +32,7 @@ def confirm_preconditions(project: Project, ask=input):
     for item in project.profile["known_limitations"]:
         say(f"  - {item}", 'warning')
     answers = {}
-    for key, question, expected in CHECKS:
+    for key, question, expected in checks(project):
         say(f"\n{question}", 'warning')
         answer = ask(paint(f"Type exactly '{expected}' to continue: ", 'warning')).strip()
         if answer != expected:

@@ -2,7 +2,7 @@ import Foundation
 
 /// A SevenUP port target. Mirrors profiles/targets/<build>/ in the Python engine.
 struct PortTarget: Identifiable, Hashable {
-    let id: String          // build, passed as --target
+    let id: String          // passed as --target; the A9 board suffix is picked from the detected phone
     let version: String
     let donor: String
     let status: Status
@@ -13,11 +13,13 @@ struct PortTarget: Identifiable, Hashable {
         case planned = "Planned"
     }
 
+    /// iPhone 6s Plus. iOS 16 is the ceiling: the A9 iPad 5 never got iPadOS 17.
     static let all: [PortTarget] = [
-        PortTarget(id: "20B82", version: "iOS 16.1", donor: "iPad 6 (iPad7,5)", status: .working),
-        PortTarget(id: "21A329", version: "iOS 17.0", donor: "iPad 6 (iPad7,5)", status: .research),
-        PortTarget(id: "18", version: "iOS 18", donor: "iPad 7 (iPad7,11)", status: .planned),
+        PortTarget(id: "20B82", version: "iOS 16.1", donor: "iPad 5 (iPad6,11)", status: .research),
     ]
+
+    /// Engine target folder for the detected board: n66ap-20B82 (Samsung) or n66map-20B82 (TSMC).
+    func engineTarget(board: String) -> String { "\(board.lowercased())-\(id)" }
 }
 
 /// What the Mac can currently see over USB.
@@ -40,10 +42,10 @@ enum DeviceState: Equatable {
 
     var detail: String {
         switch self {
-        case .none: return "Plug in your iPhone 7 (A1660 · iPhone9,1)"
+        case .none: return "Plug in your iPhone 6s Plus (A1634 · iPhone8,2)"
         case .normal(_, let version): return "Running \(version) · put it in DFU to boot"
         case .recovery: return "Enter DFU mode to continue"
-        case .dfu: return "checkm8-ready · iPhone9,1 / D10AP"
+        case .dfu: return "checkm8-ready · iPhone8,2 / N66AP"
         case .booting(let step): return step
         }
     }
@@ -77,12 +79,12 @@ struct InstallStep: Identifiable, Hashable {
 
 extension InstallStep {
     static let pipeline: [InstallStep] = [
-        InstallStep(id: "start", title: "Check prerequisites", detail: "Confirm iPhone9,1, fresh 15.8.8, activated, no passcode", needsPhone: false),
+        InstallStep(id: "start", title: "Check prerequisites", detail: "Confirm iPhone8,2, fresh 15.8.8, activated, no passcode", needsPhone: false),
         InstallStep(id: "prepare", title: "Prepare firmware", detail: "Verify and extract the pinned IPSWs", needsPhone: false),
         InstallStep(id: "kernel-build", title: "Build kernel", detail: "Rebuild the ported kernel stage by stage", needsPhone: false),
-        InstallStep(id: "boot bootstrap", title: "Boot bootstrap ramdisk", detail: "15.6 SSH ramdisk over DFU", needsPhone: true),
-        InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and D10 hardware resources", needsPhone: true),
-        InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "Target SSH ramdisk with D10 bootloaders", needsPhone: true),
+        InstallStep(id: "boot bootstrap", title: "Boot bootstrap ramdisk", detail: "iOS 15 SSH ramdisk over DFU", needsPhone: true),
+        InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and N66 hardware resources", needsPhone: true),
+        InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16 SSH ramdisk with the phone's own bootloaders", needsPhone: true),
         InstallStep(id: "prepare-install", title: "Prepare system image", detail: "Root filesystem, Cryptexes and patches", needsPhone: false),
         InstallStep(id: "install", title: "Install to disk1s8", detail: "Writes the new system volume", needsPhone: true),
         InstallStep(id: "install finalize", title: "Finalize", detail: "Preboot and kernelcache backups", needsPhone: true),
@@ -102,10 +104,9 @@ struct Extra: Identifiable, Hashable {
 
 extension Extra {
     static let all: [Extra] = [
-        Extra(id: "assistive-touch", title: "AssistiveTouch", detail: "Floating Home button while the physical one isn't working.", symbol: "circle.circle", available: true),
+        Extra(id: "assistive-touch", title: "AssistiveTouch", detail: "Floating Home button, handy if the physical one acts up on the port.", symbol: "circle.circle", available: true),
         Extra(id: "trollstore", title: "TrollStore helper", detail: "Persistence helper installed into Tips. Original kept as Tips.bak.", symbol: "shippingbox", available: true),
         Extra(id: "jailbreak", title: "Jailbreak (checkm8)", detail: "Rootful Procursus bootstrap, Sileo and ElleKit on the port's system volume. Backed up first; uninstall removes it.", symbol: "lock.open", available: false),
-        Extra(id: "home-button", title: "Home button fix", detail: "Experimental. Modifies system files with full backups; uninstall restores them.", symbol: "button.programmable", available: false),
         Extra(id: "ssh", title: "Full-system SSH", detail: "Keep root SSH over USB enabled after install.", symbol: "terminal", available: true),
     ]
 }

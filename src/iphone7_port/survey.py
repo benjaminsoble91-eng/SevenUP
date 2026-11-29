@@ -106,6 +106,18 @@ def classify(stage, donor_role, donor, slot, kernels):
     return row
 
 
+def driver_diff(phone: dict, ipad: dict) -> dict:
+    """Kexts only the phone has are transplant candidates; iPad-only kexts are possible slots."""
+    phone_names, ipad_names = set(phone['kexts']), set(ipad['kexts'])
+    def kind(name):
+        return 'driver' if '.driver.' in name else 'family' if '.iokit.' in name else 'other'
+    return {
+        'phone_only': [{'kext': n, 'kind': kind(n), 'version': phone['kexts'][n].get('version')} for n in sorted(phone_names - ipad_names)],
+        'ipad_only': [{'kext': n, 'kind': kind(n), 'version': ipad['kexts'][n].get('version')} for n in sorted(ipad_names - phone_names)],
+        'shared': len(phone_names & ipad_names),
+    }
+
+
 def run_survey(project: Project, output: Path | None = None) -> dict:
     project.initialize()
     kernels = {}
@@ -122,14 +134,24 @@ def run_survey(project: Project, output: Path | None = None) -> dict:
     if kernels['ipad_target']['format'] != 'legacy-prelinked':
         say('Target kernel is a FILESET kernelcache. kc.KC and the transplant engine only read legacy prelinked '
             'kernels; a fileset reader must be written before any stage can run.', 'error')
-    rows = [classify(*entry, kernels) for entry in TRANSPLANTS]
+    # The known transplant recipe is the iPhone 7 one; other phones start from the driver diff.
+    recipe = TRANSPLANTS if project.profile['device']['product'] == 'iPhone9,1' else []
+    rows = [classify(*entry, kernels) for entry in recipe]
+    diff = driver_diff(kernels['iphone7_bootstrap'], kernels['ipad_target']) if 'iphone7_bootstrap' in kernels else None
+    if diff:
+        say(f"Driver diff vs {project.device_label}: {len(diff['phone_only'])} phone-only kexts (transplant candidates), "
+            f"{len(diff['ipad_only'])} iPad-only kexts (possible slots), {diff['shared']} shared.", 'info')
+        for row in diff['phone_only']:
+            say(f"  PHONE-ONLY {row['kind']:<6} {row['kext']}", 'warning' if row['kind'] == 'driver' else 'info')
     for row in rows:
         tone = 'success' if row['verdict'].startswith(('PORTABLE', 'NATIVE')) else 'warning'
         say(f"{row['stage']:>4}  {row['donor'].split('.')[-1]:<26} -> slot {str(row['slot']).split('.')[-1]:<22} {row['verdict']}", tone)
     report = {'schema': 1, 'at': utc_now(), 'target': project.target,
               'kernels': {role: {k: v for k, v in info.items() if k != 'kexts'} for role, info in kernels.items()},
+              'device': project.profile['device'],
               'transplants': rows,
-              'target_only_kexts': sorted(set(kernels['ipad_target']['kexts']) - set(kernels.get('iphone7_bootstrap', {}).get('kexts', {})))}
+              'driver_diff': diff,
+              }
     save_json(project.work / 'survey.json', report)
     if output:
         output.write_text(json.dumps(report, indent=2) + '\n')

@@ -87,11 +87,12 @@ def load_json(path: Path, default=None):
 
 DEFAULT_TARGET = "20B82"
 
-# Profiles that describe the iPhone 7 stock/bootstrap side or host tooling and
-# are therefore valid for every target. Everything else is build-specific: a
-# non-default target must ship its own copy, so 16.1 hashes and addresses are
-# never silently applied to a different iPad build.
-SHARED_PROFILES = {"stock-resources.json", "dependencies.lock.json", "toolchain-reference.json"}
+# Host tooling profiles are valid for every target. Everything else is
+# device- or build-specific: a non-default target must ship its own copy, or
+# list a default profile in target.json "shared_profiles" (for example an
+# iPhone 7 target reusing the iPhone 7 stock-resources list). 16.1 hashes,
+# addresses and D10 hardware files are never silently applied elsewhere.
+SHARED_PROFILES = {"dependencies.lock.json", "toolchain-reference.json"}
 
 
 def selected_target(explicit=None) -> str:
@@ -116,9 +117,11 @@ class Project:
             self.work = self.root / "work/targets" / self.target
             self.output = self.root / "output/targets" / self.target
         self.host_arch = host_arch()
+        self.shared_profiles = set(SHARED_PROFILES)
         self.profile = load_json(self.profile_path("target.json" if not self.default_target else "d10-20b82.json"))
         # A research target has unverified checkpoints that are recorded instead of enforced.
         self.research = bool(self.profile.get("research", False))
+        self.shared_profiles |= set(self.profile.get("shared_profiles", []))
         self.sources = load_json(self.profile_path("sources.lock.json"))["sources"]
         # Configuration is fixed by the bundled profiles. Legacy local.json
         # files are deliberately not read.
@@ -126,12 +129,18 @@ class Project:
     def profile_path(self, name: str) -> Path:
         """Resolve a profile for the selected target without cross-target fallback."""
         require(Path(name).name == name, f"Unexpected profile name: {name}")
-        if self.default_target or name in SHARED_PROFILES:
+        if self.default_target or name in self.shared_profiles:
             return self.root / "profiles" / name
         path = self.target_dir / name
         require(path.is_file(), f"Target {self.target} has no {name} yet. This stage has not been ported to "
                                 f"{self.target}; see PORTING_NOTES.md.")
         return path
+
+    @property
+    def device_label(self) -> str:
+        d = self.profile["device"]
+        name = d.get('name') or ('iPhone 7 Global' if d['product'] == 'iPhone9,1' else d['product'])
+        return f"{name} ({d['product']} / {d['model'].upper()})"
 
     def research_record(self, key: str, value) -> None:
         """Remember a hash observed in research mode so it can be reviewed and pinned later."""

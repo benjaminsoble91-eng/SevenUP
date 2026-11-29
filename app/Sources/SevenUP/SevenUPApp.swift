@@ -66,7 +66,7 @@ struct SidebarFooter: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "7.circle.fill")
+            Image(systemName: "arrow.up.circle.fill")
                 .font(.title)
                 .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {

@@ -30,7 +30,7 @@ struct InstallView: View {
             }
 
             Card {
-                Label("Requirements: iPhone 7 Global (A1660 · iPhone9,1) on a fresh, activated iOS 15.8.8 with no passcode. Your saved blobs are never touched.",
+                Label("Requirements: iPhone 6s Plus (A1634 · iPhone8,2) on a fresh, activated iOS 15.8.8 with no passcode. Your saved blobs are never touched.",
                       systemImage: "checklist")
                     .font(.callout).foregroundStyle(.secondary)
             }

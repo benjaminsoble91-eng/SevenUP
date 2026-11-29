@@ -40,7 +40,7 @@ def parse_query(text: str) -> dict:
 def validate_device(project: Project, identity: dict, *, require_dfu=False):
     expected = project.profile["device"]
     require(identity["PRODUCT"] == expected["product"] and identity["MODEL"].lower() == expected["model"],
-            "Only a real iPhone9,1 / D10AP is accepted. Build-time iPad overrides cannot be used for device queries.")
+            f"Only a real {project.device_label} is accepted for this target. Build-time iPad overrides cannot be used for device queries.")
     require(identity["CPID"] == expected["cpid"], "Unexpected device CPID.")
     if require_dfu:
         require(identity["MODE"].upper() == "DFU", "Put the same phone in DFU mode, then rerun this command.")

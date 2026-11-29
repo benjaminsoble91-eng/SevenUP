@@ -34,30 +34,34 @@ def prepare_bootstrap_donor(project: Project) -> dict:
         for name, hashes in record["files"].items():
             require(Path(name).name == name, "Unexpected donor artifact path.")
             require(digest_file(destination / name, ("sha256",)) == hashes, f"Bootstrap donor artifact changed: {name}")
-        require(record["patched_sha256"] == expected, "Cached patched donor is not the historical 15.6 donor.")
+        require(record["patched_sha256"] == (expected if expected is not None else record["patched_sha256"]) and
+                (expected is not None or project.research), "Cached patched donor is not the historical bootstrap donor.")
         return record
     destination.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".donor-", dir=destination.parent))
     try:
         raw, patched, patch = work / "kernel.source.raw", work / "kernel.sshrd.raw", work / "kernel.bpatch"
         project.run([project.tool("img4"), "-i", source, "-o", raw])
-        require(digest_file(raw, ("sha256",))["sha256"] == lock["input_recipes"]["iphone7_bootstrap"]["pristine_raw_sha256"],
-                "The pristine 15.6 kernel does not match the pinned input.")
+        pinned(project, lock["input_recipes"]["iphone7_bootstrap"]["pristine_raw_sha256"], digest_file(raw, ("sha256",))["sha256"],
+               "kernel-input/iphone7_bootstrap/pristine_raw_sha256", "The pristine bootstrap kernel does not match the pinned input.")
         project.run([project.tool("KPlooshFinder"), raw, patched])
         actual = digest_file(patched, ("sha256",))["sha256"]
-        require(actual == expected, "The 15.6 SSHRD-patched donor differs from the historical donor. Stop before transplanting drivers.")
+        matched = pinned(project, expected, actual, "kernel-input/iphone7_bootstrap/research_input_raw_sha256",
+                         "The SSHRD-patched bootstrap donor differs from the historical donor. Stop before transplanting drivers.")
         project.run([project.tool("kerneldiff"), raw, patched, patch])
-        record = {"kind": "sshrd-patched-donor", "version": "15.6", "build": "19G71",
+        source_info = next(s for s in project.sources if s["role"] == "iphone7_bootstrap")
+        record = {"kind": "sshrd-patched-donor", "version": source_info["version"], "build": source_info["build"],
                   "source_sha256": digest_file(source, ("sha256",))["sha256"],
                   "pristine_raw_sha256": digest_file(raw, ("sha256",))["sha256"],
-                  "patched_sha256": actual, "historical_donor_match": True,
+                  "patched_sha256": actual, "historical_donor_match": matched,
                   "patcher_sha256": digest_file(Path(project.tool("KPlooshFinder")), ("sha256",))["sha256"],
                   "files": {path.name: digest_file(path, ("sha256",)) for path in [raw, patched, patch]}}
         save_json(work / "receipt.json", record)
         publish_directory(work, destination)
         project.record("bootstrap-donor", {"folder": str(destination), "patched_sha256": actual,
-                                           "historical_donor_match": True})
-        say("15.6 SSHRD-patched donor rebuilt; byte-identical to the historical research input.", 'success')
+                                           "historical_donor_match": matched})
+        say(f"{source_info['version']} SSHRD-patched donor " + ("rebuilt; byte-identical to the historical research input." if matched
+            else "prepared (unpinned research input)."), 'success')
         return record
     except BaseException:
         shutil.rmtree(work, ignore_errors=True)

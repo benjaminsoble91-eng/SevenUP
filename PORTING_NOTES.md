@@ -1,4 +1,65 @@
-# SevenUP-17: porting notes (iOS 17 on iPhone 7 Global)
+# SevenUP fork: porting notes
+
+## Current focus: iPhone 6s Plus → iOS 16.1 (iPhone 7 dropped)
+
+The development iPhone 7 has hardware problems, so the iPhone 7 work (16.1
+baseline, the 21A329 iOS 17 research target) is kept but paused. The active
+device is an **iPhone 6s Plus, A1634 (iPhone8,2)**.
+
+**Why iOS 16 is the ceiling.** The donor has to be an iPad with the same chip.
+The A9 iPad 5 (iPad6,11) got iPadOS 16 and stopped, so no A9 system newer than
+16 exists.
+
+**Donor firmware.** The iPad 5's iPadOS 16.1 (20B82) is the *same IPSW file* the
+iPhone 7 port already pins: `iPad_64bit_TouchID_ASTC_16.1_20B82_Restore.ipsw`
+covers iPad 5 (J71sAP / J71tAP) and iPad 6.
+
+**A9 has two chip makers, so there are two targets.** The board, CPID and the
+matching iPad 5 variant all have to agree:
+
+| Target | Phone board | CPID | iPad 5 donor board |
+| --- | --- | --- | --- |
+| `n66ap-20B82` | N66AP (Samsung S8000) | 0x8000 | J71sAP |
+| `n66map-20B82` | N66mAP (TSMC S8003) | 0x8003 | J71tAP |
+
+To find out which one you have: `ideviceinfo -k HardwareModel`.
+
+**Firmware.** The phone's stock and bootstrap firmware is iPhone8,2 iOS 15.8.8
+(19H422), `iPhone_5.5_15.8.8_19H422_Restore.ipsw`, pinned with MD5/SHA1/SHA256
+from ipsw.me. It's still signed. The iPhone 8 16.1 donor stays for phone-only
+userland pieces.
+
+**What's different from the iPhone 7**
+- The Home button is mechanical, like the iPad 5's, so the iPhone 7's
+  Home-button problem most likely doesn't exist here.
+- RAM matches: both have 2GB.
+- None of the 28 iPhone 7 kernel stages apply. The A9 needs its own recipe. Start
+  from `survey`, which compares the 6s Plus 15.8.8 kernel to the iPad 5 16.1
+  kernel and lists the **phone-only kexts** (transplant candidates) and the
+  **iPad-only kexts** (possible slots).
+- No bundled bootstrap ticket exists for CPID 0x8000/0x8003. Run `capture` on
+  the phone first so its own IM4M is used.
+- `stock-resources.json` (the D10 hardware-file list) doesn't apply. The 6s Plus
+  needs its own N66 list (multitouch, audio tunings, camera, wireless), built
+  from the 15.8.8 IPSW plus a capture.
+- Engine role names are inherited: `iphone7_bootstrap` / `iphone7_restore` mean
+  "this phone's own stock firmware" on the n66 targets.
+
+**6s Plus roadmap**
+1. `ideviceinfo -k HardwareModel` to pick the target.
+2. Fresh restore to 15.8.8, activate, no passcode. This wipes the phone's current
+   setup, so back up anything wanted first.
+3. `./run.sh --target <n66…>-20B82 prepare`, then `survey`. Record the driver diff
+   here.
+4. Design `kernel-stages.json`: base patches first, then one transplant stage per
+   needed phone-only driver (PMU, display, touch, audio, Touch ID, battery,
+   baseband-related, …).
+5. Build the N66 stock-resources list, then capture.
+6. First milestone: the 16.1 SSHRD boots on the 6s Plus with SSH.
+
+---
+
+# iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
 
 The lab notebook for the `sevenup-17` branch. Every change, boot attempt,
 panic and next idea goes here, newest entries at the bottom of the log.
@@ -158,3 +219,8 @@ Each is tested on 16.1 first and then carried to 17.
   scaffold. Upstream tests: 118 pass; 3 macOS-only tool tests fail on Linux
   (same as unmodified upstream). Next: survey on the Mac mini once the 17.0
   IPSW is downloaded.
+- 2026-11-29: iPhone 7 dropped (hardware fault). The active device is now the
+  iPhone 6s Plus A1634. Removed iPhone 7 assumptions from the engine (device
+  checks, confirmations, per-CPID bootstrap ticket, per-target stock-resources),
+  added the `n66ap-20B82` / `n66map-20B82` research targets and the survey
+  driver diff, and switched the app to the 6s Plus (Home + Side DFU timing).

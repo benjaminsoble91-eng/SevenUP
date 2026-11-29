@@ -5,7 +5,7 @@ from pathlib import Path
 
 from iphone7_port.core import PortError, Project
 from iphone7_port.kernel import pinned
-from iphone7_port.survey import classify
+from iphone7_port.survey import classify, driver_diff
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -56,6 +56,37 @@ class TargetSelectionTests(unittest.TestCase):
         self.assertTrue(stages and all(s['ported'] is False and s['output_raw_sha256'] is None for s in stages))
 
 
+class IPhone6sPlusTargetTests(unittest.TestCase):
+    def test_both_a9_variants_pair_with_the_matching_ipad5_board(self):
+        for target, board, cpid, ipad in [('n66ap-20B82', 'n66ap', '0x8000', 'j71sap'),
+                                          ('n66map-20B82', 'n66map', '0x8003', 'j71tap')]:
+            project = Project(ROOT, target)
+            self.assertTrue(project.research)
+            self.assertEqual(project.profile['device'], {**project.profile['device'], 'product': 'iPhone8,2', 'model': board, 'cpid': cpid})
+            self.assertEqual(project.profile['target']['resource_model'], ipad)
+            roles = {s['role']: s for s in project.sources}
+            self.assertEqual(roles['ipad_target']['sha1'], '29fdeb88ac7affd5b0d7883c7810f422938a4e21')
+            self.assertEqual((roles['iphone7_bootstrap']['product'], roles['iphone7_bootstrap']['build']), ('iPhone8,2', '19H422'))
+
+    def test_iphone7_hardware_lists_do_not_leak_into_the_6s_plus(self):
+        project = Project(ROOT, 'n66ap-20B82')
+        with self.assertRaisesRegex(PortError, 'has not been ported'):
+            project.profile_path('stock-resources.json')
+        self.assertEqual(Project(ROOT, '21A329').profile_path('stock-resources.json'), ROOT / 'profiles/stock-resources.json')
+
+    def test_bootstrap_ticket_is_per_chip(self):
+        from iphone7_port.assets import bootstrap_ticket
+        with self.assertRaisesRegex(PortError, 'CPID 0x8000'):
+            bootstrap_ticket(Project(ROOT, 'n66ap-20B82'))
+
+    def test_device_label_and_confirmations_follow_the_target(self):
+        from iphone7_port.confirm import checks
+        project = Project(ROOT, 'n66map-20B82')
+        self.assertIn('iPhone8,2 / N66MAP', project.device_label)
+        self.assertEqual(checks(project)[0][2], 'iPhone8,2')
+        self.assertEqual(checks(Project(ROOT))[0][2], 'iPhone9,1')
+
+
 class ResearchHashTests(unittest.TestCase):
     def project(self, temp, target):
         project = Project(ROOT, target)
@@ -90,6 +121,17 @@ class SurveyTests(unittest.TestCase):
         for (target, donor), verdict in cases:
             row = classify('AU3', 'iphone8_donor', amp, slot, self.kernels(target, donor))
             self.assertTrue(row['verdict'].startswith(verdict), row)
+
+
+class DriverDiffTests(unittest.TestCase):
+    def test_phone_only_drivers_are_candidates_and_ipad_only_are_slots(self):
+        phone = {'kexts': {'com.apple.driver.AppleTouchIDSensor': {}, 'com.apple.iokit.IOSurface': {}}}
+        ipad = {'kexts': {'com.apple.iokit.IOSurface': {}, 'com.apple.driver.AppleUSBCardReader': {}}}
+        diff = driver_diff(phone, ipad)
+        self.assertEqual([r['kext'] for r in diff['phone_only']], ['com.apple.driver.AppleTouchIDSensor'])
+        self.assertEqual(diff['phone_only'][0]['kind'], 'driver')
+        self.assertEqual([r['kext'] for r in diff['ipad_only']], ['com.apple.driver.AppleUSBCardReader'])
+        self.assertEqual(diff['shared'], 1)
 
 
 if __name__ == '__main__':

@@ -54,6 +54,8 @@ def _rebuild(project, through, attempt_unported=False):
     project.initialize()
     lock = load_json(project.profile_path('kernel-stages.json'))
     stages = lock['stages']
+    require(stages, f"No kernel stages are defined for {project.target} yet. Run survey, then design this device's "
+                    "transplant recipe in kernel-stages.json (see PORTING_NOTES.md).")
     require(through in {s['id'] for s in stages}, f'Unknown kernel stage {through}.')
     prepare_research_input(project, 'ipad_target')
     source = project.work / 'kernel-inputs/ipad_target/kernel.research.raw'

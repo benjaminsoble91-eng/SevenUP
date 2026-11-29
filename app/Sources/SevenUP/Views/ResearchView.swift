@@ -7,20 +7,25 @@ struct ResearchView: View {
         Screen(title: "Research", subtitle: "Porting progress for \(model.target.version) (\(model.target.id)).") {
             HStack(spacing: 12) {
                 stat("Kernel stages", "\(model.kernel.ported)/\(model.kernel.total)",
-                     model.kernel.ported == model.kernel.total ? Theme.good : Theme.warn)
-                stat("Transplants surveyed", "\(model.survey.filter { $0.verdict != .unknown }.count)/\(model.survey.count)", Theme.accent)
+                     model.kernel.total > 0 && model.kernel.ported == model.kernel.total ? Theme.good : Theme.warn)
+                stat("Drivers to transplant", model.survey.isEmpty ? "—" : "\(model.survey.count)", Theme.accent)
                 stat("Donor", model.target.donor, .secondary)
             }
 
             Card(padding: 0) {
                 VStack(spacing: 0) {
                     HStack {
-                        Text("Driver transplants").font(.headline)
+                        Text("Phone-only drivers").font(.headline)
                         Spacer()
                         Button("Run survey", action: model.runSurvey).disabled(model.busy)
                     }
                     .padding(16)
                     Divider()
+                    if model.survey.isEmpty {
+                        Text("Run the survey to list the 6s Plus drivers the iPad 5 kernel doesn't have. Each one becomes a transplant stage.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .padding(16)
+                    }
                     ForEach(model.survey) { row in
                         HStack {
                             Text(row.stage).font(.callout.monospaced()).frame(width: 44, alignment: .leading)

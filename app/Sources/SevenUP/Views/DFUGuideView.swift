@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// iPhone 7 DFU timing: Side + Volume Down for 8 s, then Volume Down only for 5 s.
+/// iPhone 6s Plus DFU timing: Side + Home for 8 s, then Home only for 5 s.
 struct DFUGuideView: View {
     @EnvironmentObject var model: AppModel
 
@@ -13,12 +13,12 @@ struct DFUGuideView: View {
         let buttons: Set<PhoneButton>
     }
 
-    enum PhoneButton { case side, volumeDown }
+    enum PhoneButton { case side, home }
 
     let phases: [Phase] = [
-        Phase(id: 0, title: "Get ready", instruction: "Plug the iPhone in. Rest your fingers on Side and Volume Down.", seconds: 3, buttons: []),
-        Phase(id: 1, title: "Hold both", instruction: "Hold Side + Volume Down together.", seconds: 8, buttons: [.side, .volumeDown]),
-        Phase(id: 2, title: "Release Side", instruction: "Let go of Side. Keep holding Volume Down.", seconds: 5, buttons: [.volumeDown]),
+        Phase(id: 0, title: "Get ready", instruction: "Plug the iPhone in. Rest your fingers on Side and Home.", seconds: 3, buttons: []),
+        Phase(id: 1, title: "Hold both", instruction: "Hold Side + Home together.", seconds: 8, buttons: [.side, .home]),
+        Phase(id: 2, title: "Release Side", instruction: "Let go of Side. Keep holding Home.", seconds: 5, buttons: [.home]),
         Phase(id: 3, title: "Let go", instruction: "Release everything. The screen should stay black.", seconds: 0, buttons: []),
     ]
 
@@ -137,7 +137,7 @@ struct CountdownRing: View {
     }
 }
 
-/// Simple iPhone 7 outline with the two DFU buttons lit when they should be held.
+/// Simple iPhone 6s Plus outline with the two DFU buttons lit when they should be held.
 struct PhoneDiagram: View {
     let pressed: Set<DFUGuideView.PhoneButton>
 
@@ -147,10 +147,14 @@ struct PhoneDiagram: View {
                 .frame(width: 120, height: 240)
             RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.85))
                 .frame(width: 100, height: 176)
-            Circle().strokeBorder(.secondary, lineWidth: 2).frame(width: 24, height: 24).offset(y: 102)
-            // Volume down: left edge
-            button(lit: pressed.contains(.volumeDown)).frame(width: 6, height: 30).offset(x: -63, y: -36)
-            // Volume up (never pressed) and mute switch, for orientation
+            // Home button
+            Circle()
+                .fill(pressed.contains(.home) ? Theme.accent.opacity(0.35) : Color.clear)
+                .overlay(Circle().strokeBorder(pressed.contains(.home) ? Theme.accent : Color.secondary, lineWidth: 2))
+                .shadow(color: pressed.contains(.home) ? Theme.accent.opacity(0.8) : .clear, radius: 6)
+                .frame(width: 24, height: 24).offset(y: 102)
+            // Volume buttons and mute switch (never pressed), for orientation
+            RoundedRectangle(cornerRadius: 3).fill(.secondary.opacity(0.4)).frame(width: 6, height: 30).offset(x: -63, y: -36)
             RoundedRectangle(cornerRadius: 3).fill(.secondary.opacity(0.4)).frame(width: 6, height: 30).offset(x: -63, y: -72)
             RoundedRectangle(cornerRadius: 3).fill(.secondary.opacity(0.4)).frame(width: 6, height: 14).offset(x: -63, y: -100)
             // Side button: right edge

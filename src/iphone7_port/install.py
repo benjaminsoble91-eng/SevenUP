@@ -154,7 +154,7 @@ def verify_ramdisk(project, ssh):
             elif isinstance(value, int):
                 values.add(value)
     require(int(identity['ECID'], 16) in values, 'The SSH-connected phone ECID does not match this project.')
-    require(ssh.run('/usr/sbin/sysctl -n hw.machine').strip() == 'iPhone9,1', 'Unsupported SSH-connected device model.')
+    require(ssh.run('/usr/sbin/sysctl -n hw.machine').strip() == project.profile['device']['product'], 'Unsupported SSH-connected device model.')
     say('Checking the APFS container and volume layout.')
     return inspect(ssh)
 

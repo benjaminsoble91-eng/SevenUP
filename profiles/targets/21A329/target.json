@@ -4,7 +4,8 @@
   "device": {
     "product": "iPhone9,1",
     "model": "d10ap",
-    "cpid": "0x8010"
+    "cpid": "0x8010",
+    "name": "iPhone 7 Global"
   },
   "stock": {
     "version": "15.8.8",
@@ -44,5 +45,8 @@
   "research": true,
   "donors": {
     "iphone8_donor": "iPhone 8 iOS 16.1 20B82 (unchanged: iPhone 8 never received iOS 17; transplants are re-aimed at the 17.0 iPad kernel)"
-  }
+  },
+  "shared_profiles": [
+    "stock-resources.json"
+  ]
 }
