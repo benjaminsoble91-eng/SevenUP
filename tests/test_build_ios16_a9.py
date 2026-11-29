@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -13,6 +14,7 @@ from iphone7_port.core import PortError, Project, digest_file, load_json, save_j
 from iphone7_port.img4 import split_image, wrap
 from iphone7_port.sshrd import STOCK_SSHRD_IMAGES, build_ios16, build_stock_chain
 from test_stock_sshrd_boot import TICKET, im4p
+from test_devicetree import sample_tree
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = b'NT6 raw kernel'
@@ -88,7 +90,9 @@ class BuildIOS16A9Tests(unittest.TestCase):
             ticket = Path(args[args.index('-M') + 1]).read_bytes()
             Path(args[4]).write_bytes(wrap(im4p(args[args.index('-T') + 1].encode(), Path(args[2]).read_bytes(), kbag=False), ticket))
         elif args[0] == 'img4' and '-o' in args:
-            Path(args[args.index('-o') + 1]).write_bytes(RAW)     # decoded kernel payload
+            source = Path(args[args.index('-i') + 1])
+            # decoded payloads: the phone devicetree for the DT patch, else the kernel
+            Path(args[args.index('-o') + 1]).write_bytes(sample_tree() if source.name == 'devicetree.img4' else RAW)
         return SimpleNamespace(stdout='')
 
     def fake_ramdisk(self, project, role, work, output, ticket):
@@ -110,11 +114,27 @@ class BuildIOS16A9Tests(unittest.TestCase):
         chain = self.p.output / 'stock-sshrd-chain'
         for name in ('iBSS.img4', 'iBEC.img4'):
             self.assertEqual(split_image((folder / name).read_bytes())[0], split_image((chain / name).read_bytes())[0])
-        self.assertEqual(split_image((folder / 'devicetree.img4').read_bytes())[0],
-                         split_image((self.p.output / 'stock-sshrd/devicetree.img4').read_bytes())[0])
+        self.assertEqual(record['devicetree_patches'], ['DT1_tristar_power_supply_change'])
+        from iphone7_port.devicetree import apply_patches
+        dt_payload = split_image((folder / 'devicetree.img4').read_bytes())[0]
+        self.assertIn(apply_patches(sample_tree(), json.loads(self.p.profile_path('devicetree-patches.json').read_text())['patches']),
+                      dt_payload)                  # img4 -A wrapped the patched tree (fake wrapper embeds raw)
         from iphone7_port.sshrd import check_images
         check_images(folder)                       # the generic bundle verifier accepts it
         self.assertIn('build-ios16-sshrd', self.p.read_state()['stages'])
+
+    def test_replace_keeps_the_old_bundle_and_reuses_its_verified_ramdisk(self):
+        build_ios16(self.p)
+        with self.assertRaisesRegex(PortError, 'already exists'):
+            build_ios16(self.p)
+        ramdisk_builds = []
+        with patch('iphone7_port.sshrd.build_ramdisk', side_effect=lambda *a: ramdisk_builds.append(a)):
+            build_ios16(self.p, replace=True)
+        self.assertEqual(ramdisk_builds, [])                       # reused, no second admin dialog
+        old, new = self.p.output / 'ios16-sshrd.prev-1', self.p.output / 'ios16-sshrd'
+        self.assertTrue(old.is_dir() and new.is_dir())
+        self.assertEqual((old / 'ramdisk.img4').read_bytes(), (new / 'ramdisk.img4').read_bytes())
+        self.assertEqual(load_json(new / 'receipt.json')['ramdisk_reused_from'], str(old / 'ramdisk.img4'))
 
     def test_kernel_packaged_before_capture_is_refused(self):
         self.p.record('kernel', {**self.p.stage('kernel'), 'ticket_kind': None})

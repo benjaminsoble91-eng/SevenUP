@@ -149,7 +149,7 @@ def build_bootstrap(project: Project):
 A9_CPIDS = frozenset({'0x8000', '0x8003'})
 
 
-def build_ios16_a9(project: Project):
+def build_ios16_a9(project: Project, *, replace=False):
     """n66 16.1 SSHRD: the phone's own 15.8.8 iBSS/iBEC/devicetree (as booted by boot-stock-sshrd), the iPad 5
     16.1 restore ramdisk + trustcache, the NT6 research kernel, and the captured SEP. Phone-free; every image but
     the untouched SEP is re-ticketed with the captured device IM4M."""
@@ -172,7 +172,20 @@ def build_ios16_a9(project: Project):
     for name in ('RestoreRamDisk', 'RestoreTrustCache'):
         resource(project, 'ipad_target', name)
     destination = project.output / 'ios16-sshrd'
-    require(not destination.exists(), f'Output already exists: {destination}')
+    previous = None
+    if destination.exists():
+        require(replace, f'Output already exists: {destination}. Use --replace to keep it aside and rebuild.')
+        number = 1
+        while (project.output / f'ios16-sshrd.prev-{number}').exists():
+            number += 1
+        previous = project.output / f'ios16-sshrd.prev-{number}'
+        destination.rename(previous)
+        say(f'Previous bundle kept aside (not deleted): {previous}', 'info')
+    dt_patches = []
+    if project.profile_path('devicetree-patches.json').is_file():
+        spec = load_json(project.profile_path('devicetree-patches.json'))
+        require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
+        dt_patches = spec['patches']
     parent = project.work / 'build'
     parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix='ios16-a9-', dir=parent))
@@ -182,11 +195,30 @@ def build_ios16_a9(project: Project):
         # The phone's own 15.8.8 bootchain and devicetree (patched/verified for the stock SSHRD), now device-ticketed.
         for name in ('iBSS.img4', 'iBEC.img4'):
             (images / name).write_bytes(reticket((chain / name).read_bytes(), ticket))
-        (images / 'devicetree.img4').write_bytes(reticket((bundle / 'devicetree.img4').read_bytes(), ticket))
+        if dt_patches:
+            from .devicetree import apply_patches
+            stock_dt = work / 'devicetree.stock.dtb'
+            project.run([project.tool('img4'), '-i', bundle / 'devicetree.img4', '-o', stock_dt])
+            patched_dt = work / 'devicetree.patched.dtb'
+            patched_dt.write_bytes(apply_patches(stock_dt.read_bytes(), dt_patches))
+            make_image(project, patched_dt, images / 'devicetree.img4', ticket, 'rdtr', raw=True)
+        else:
+            (images / 'devicetree.img4').write_bytes(reticket((bundle / 'devicetree.img4').read_bytes(), ticket))
         (images / 'sep.img4').write_bytes(original_sep.read_bytes())
         (images / 'kernelcache.img4').write_bytes(reticket(kernel.read_bytes(), ticket))
         make_image(project, resource(project, 'ipad_target', 'RestoreTrustCache'), images / 'trustcache.img4', ticket, 'rtsc')
-        build_ramdisk(project, 'ipad_target', work, images / 'ramdisk.img4', ticket)
+        reused = None
+        if previous is not None:
+            try:
+                old = check_images(previous)
+            except PortError:
+                old = None
+            if old and old.get('stage') == 'ios16-sshrd' and old.get('ticket_sha256') == hashlib.sha256(ticket).hexdigest():
+                shutil.copyfile(previous / 'ramdisk.img4', images / 'ramdisk.img4')   # verified by check_images above
+                reused = str(previous / 'ramdisk.img4')
+                say('Reusing the verified ramdisk from the previous bundle (no admin dialog needed).', 'info')
+        if reused is None:
+            build_ramdisk(project, 'ipad_target', work, images / 'ramdisk.img4', ticket)
         payload = split_image((images / 'kernelcache.img4').read_bytes())[0]
         require(hashlib.sha256(payload).hexdigest() == kstage['im4p_sha256'], 'The NT6 kernel IM4P changed during wrapping.')
         raw = work / 'final-kernel.raw'
@@ -199,7 +231,8 @@ def build_ios16_a9(project: Project):
                           'resource_model': project.profile['target']['resource_model'],
                           'bootchain': 'phone 15.8.8 iBSS/iBEC (stock-sshrd-chain) + phone 15.8.8 devicetree',
                           'kernel_raw_sha256': kstage['raw_sha256'], 'kernel_im4p_sha256': kstage['im4p_sha256'],
-                          'research_unverified': True, 'device_preboot_hash': capture['preboot_hash']})
+                          'research_unverified': True, 'device_preboot_hash': capture['preboot_hash'],
+                          'devicetree_patches': [p['id'] for p in dt_patches], 'ramdisk_reused_from': reused})
         publish_directory(images, destination)
     except BaseException:
         say(f'Build workspace retained: {work}', 'info')
@@ -209,9 +242,10 @@ def build_ios16_a9(project: Project):
         'RESEARCH, never boot-tested.', 'success')
 
 
-def build_ios16(project: Project):
+def build_ios16(project: Project, *, replace=False):
     if project.research and project.profile['device']['cpid'] in A9_CPIDS:
-        return build_ios16_a9(project)
+        return build_ios16_a9(project, replace=replace)
+    require(not replace, '--replace is only implemented for the A9 research builder.')
     require_confirmed(project)
     require(platform.system() == "Darwin", "The initial release builds ramdisks on macOS only.")
     capture = project.stage("capture")
