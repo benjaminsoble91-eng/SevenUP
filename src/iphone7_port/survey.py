@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 from .console import say
-from .core import Project, PortError, save_json, utc_now
+from .core import Project, PortError, load_json, save_json, utc_now
 from .firmware import resource
 from .kc import plist
 
@@ -135,7 +135,12 @@ def run_survey(project: Project, output: Path | None = None) -> dict:
         say('Target kernel is a FILESET kernelcache. kc.KC and the transplant engine only read legacy prelinked '
             'kernels; a fileset reader must be written before any stage can run.', 'error')
     # The known transplant recipe is the iPhone 7 one; other phones start from the driver diff.
-    recipe = TRANSPLANTS if project.profile['device']['product'] == 'iPhone9,1' else []
+    if project.profile['device']['product'] == 'iPhone9,1':
+        recipe = TRANSPLANTS
+    else:
+        # A drafted recipe for this phone lists donor/slot on each stage; check it against the real kernels.
+        stages = load_json(project.profile_path('kernel-stages.json')).get('stages', [])
+        recipe = [(s['id'], s['donor_role'], s['donor'], s.get('slot')) for s in stages if s.get('donor')]
     rows = [classify(*entry, kernels) for entry in recipe]
     diff = driver_diff(kernels['iphone7_bootstrap'], kernels['ipad_target']) if 'iphone7_bootstrap' in kernels else None
     if diff:

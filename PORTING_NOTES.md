@@ -57,6 +57,81 @@ userland pieces.
 5. Build the N66 stock-resources list, then capture.
 6. First milestone: the 16.1 SSHRD boots on the 6s Plus with SSH.
 
+### Survey: n66ap-20B82 (2026-11-29)
+
+The phone is **N66AP** (Samsung S8000, CPID 0x8000), so the target is `n66ap-20B82`.
+
+| Kernel | Format | XNU | Kexts |
+| --- | --- | --- | --- |
+| iPad 5 16.1 (`kernelcache.release.ipad6f`) | legacy prelinked | xnu-8792.42.7, RELEASE_ARM64_S8000 | 221 |
+| 6s Plus 15.8.8 (`kernelcache.release.n66`) | legacy prelinked | xnu-8020.241.44, RELEASE_ARM64_S8000 | 219 |
+| iPhone 8 16.1 | legacy prelinked | xnu-8792.42.7, RELEASE_ARM64_T8015 | 241 |
+
+All three are legacy prelinked, so the existing `kc.KC` and transplant engine can read
+them with no fileset reader. The iPad kernel is built for the same S8000 die.
+The donor gap is 15 → 16, the same kind of jump as the iPhone 7 port (15.6 → 16.1).
+
+Driver diff: 15 phone-only, 17 iPad-only, 204 shared. SEP, Touch ID and the
+mechanical Home button are not in the diff (they're shared).
+
+| Hardware | Phone-only kexts (6s Plus) | Likely iPad slot(s) |
+| --- | --- | --- |
+| PMU (safety-critical) | AppleD2255PMU | AppleD2365PMU (same move as DS2) |
+| Charger / battery (safety-critical) | AppleSN2400Charger, AppleC26Charger | (BT1 already moved SN2400 for the iPhone 7) |
+| Display | ApplePinotLCD, AppleChestnutDisplayPMU | AppleDPDisplay, AppleANXDPTX, IODisplayPortFamily |
+| Touch | AppleMultitouchSPIN66 | AppleMultitouchSPIC1F15 |
+| Audio | AppleCS42L71Audio (codec, done for iPhone 7 as MC1), AppleCS35L19Amp (speaker), IOBorealisOwl | AppleCS42L81Audio, AppleOrion |
+| Wi-Fi | AppleBCMWLANFirmware.Hashstore | BCMWLANFirmware4355.Hashstore (the iPad 5 has a different Wi-Fi chip) |
+| Cellular | AppleBasebandN71, AppleBasebandPCI, AppleBasebandPCIMAVControl, AppleBasebandPCIMAVPDP, ProvInfoIOKit | AppleBasebandN61, usb.hsic.cellular |
+
+The other iPad-only kexts can become slots if nothing needs them: AppleALSColorSensor,
+AppleEmbeddedBluetoothMultitouch, usb.serial, usb.cdc.acm, driverkit.serial, IONetworkFamily (check
+for dependents first), kec.Compression.
+
+### n66ap kernel recipe draft (2026-11-29)
+
+Tools (read-only): `tools/slot_fit.py` (does each donor segment fit the slot segment,
+does anything depend on the slot) and `tools/dt_match.py` (which drivers match nodes in
+the N66 DeviceTree). Raw kernels and the DT are in `work/targets/n66ap-20B82/research/`.
+
+**The real gap.** These N66 DeviceTree nodes match no driver in the iPad 5 kernel:
+`i2c0/pmu` (D2255), `i2c0/display-pmu` (Chestnut), `mipi-dsim/lcd` (Pinot),
+`i2c1/tigris` (SN2400), `spi1/audio-codec` (CS42L71), `i2c1/audio-speaker` and
+`i2c1/audio-actuator` (CS35L19: speaker and Taptic), and `baseband-pcie`. Touch
+only matches the generic SPU, and the iPad's BasebandN61 would bind to the phone's
+`/device-tree/baseband`.
+
+**Not needed:** IOBorealisOwl has no N66 node. Wi-Fi is a BCM4350, which the iPad's
+generic `AppleBCMWLANBusInterfacePCIe` matches, so the 4350 firmware is a rootfs task.
+C26Charger is the Lightning accessory protocol, not a charger IC.
+
+**Touch is codeless.** AppleMultitouchSPIN66 has no executable. It's only the
+`C1,N66,2` personality for the shared AppleMultitouchSPI, so it's a prelink XML edit.
+
+**Slots.** None of the chosen slots match an N66 node or have dependents. The PMU fits
+D2365 with zero bytes to spare in `__DATA` (1160/1160).
+
+| Stage | Donor (source) | Slot |
+| --- | --- | --- |
+| NB1–NB4 | base: no-PMU watchdog/USB, USB logging, rootful, **firmware updater block** | in place |
+| NT1 ⚠️ | D2255PMU (15.8.8) | D2365PMU |
+| NT2 | ChestnutDisplayPMU (iPhone 8 16.1, the CH1 donor) | BasebandN61 (also stops the wrong baseband bind) |
+| NT3 | PinotLCD (iPhone 8 16.1) | usb.cdc.acm |
+| NT4 | MultitouchSPIN66 personality | XML only |
+| NT5 ⚠️ | SN2400Charger (15.8.8) | Orion |
+| NT6 | CS42L71Audio (15.8.8) | DPDisplay |
+| NT7 | CS35L19Amp (15.8.8) | CS42L81Audio |
+
+Deferred: cellular (N71; BasebandPCI fits no slot and needs an appended allocation
+like CH1), C26Charger, ProvInfoIOKit. AppleANXDPTX (the largest slot) and
+ALSColorSensor are still free.
+
+Every stage is `ported: false` with a new id, so `kernel-build` refuses all of them,
+even with `--attempt-unported`. That was tested. `survey` now classifies the drafted
+recipe: all 7 transplants are PORTABLE. KPlooshFinder runs cleanly on the A9 iPad kernel
+(the research input hash is recorded, unpinned). `n66map-20B82` (TSMC) needs its own
+pass against its own iPad kernel.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -224,3 +299,11 @@ Each is tested on 16.1 first and then carried to 17.
   checks, confirmations, per-CPID bootstrap ticket, per-target stock-resources),
   added the `n66ap-20B82` / `n66map-20B82` research targets and the survey
   driver diff, and switched the app to the 6s Plus (Home + Side DFU timing).
+- 2026-11-29: Mac mini. Phone is N66AP, so the target is `n66ap-20B82`. Pinned the 15.8.8
+  IPSW size and URL from ipsw.me in both n66 locks. `prepare` verified all four sources.
+  `survey`: all three kernels are legacy prelinked, and there are 15 phone-only kexts (table in
+  "Survey: n66ap-20B82" above). Next: check slot sizes and design `kernel-stages.json`.
+- 2026-11-29: Slot-fit and DeviceTree pass. Added `tools/slot_fit.py` and `tools/dt_match.py`,
+  drafted the n66ap recipe (NB1–NB4 base, NT1–NT7 transplants, all unported), and made `survey`
+  classify a drafted recipe. 126 tests pass on macOS. Next: port NB1–NB4 by pattern for the
+  first SSHRD boot.
