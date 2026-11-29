@@ -70,8 +70,9 @@ The survey doesn't touch the phone. On the Mac mini:
 
 ## The Mac app (`app/`)
 
-SwiftUI, macOS 14. **UI only, on `MockBackend`.** It hasn't been compiled yet,
-so expect small fixes on the first `swift build`. Screens: Boot, DFU guide (6s
+SwiftUI, macOS 14. **UI only, on `MockBackend`.** First `swift build` and
+`./make-app.sh` on 2026-11-29: clean, no warnings; launches and renders. The mock
+mirrors the real n66ap state (survey NT1–NT7, 6/14 stages). Screens: Boot, DFU guide (6s
 Plus: Side + Home 8 s, then Home 5 s), Install, Extras, Research, Log. Wiring
 means writing `RunShBackend` against the `SevenUPBackend` protocol (see
 `app/README.md`).
@@ -97,8 +98,11 @@ the fork's releases. Build the real wiring only **after** the port boots.
 - **Be extra careful with PMU, charger and battery stages.** Wrong settings are
   the one realistic way software could physically harm the phone. Watch the
   temperature.
-- **Keep peripheral firmware updaters blocked** (like SevenUP stage I). Wrong
-  firmware pushed to touch, Lightning or the gauge could outlive a restore.
+- **Keep peripheral firmware updaters blocked.** Wrong firmware pushed to touch,
+  Lightning or the gauge could outlive a restore. Note: upstream stage I does *not*
+  do this. It turns off img4 validation in AppleFirmwareUpdateKext ("firmware-update
+  compatibility" in docs/KERNEL.md). Any real block is a userland/rootfs job. The n66
+  equivalent (NB7) is held; the first ramdisk boot keeps validation on (user OK'd).
 - The bootrom (checkm8) can't be damaged. DFU + restore to signed stock 15.8.x
   (or a tethered turdus merula restore) is always the way back. The user decided
   SHSH blobs for 15.8.8 are optional; don't push them.

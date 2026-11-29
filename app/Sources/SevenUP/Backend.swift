@@ -49,11 +49,15 @@ final class MockBackend: SevenUPBackend {
     }
 
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
-        log(LogLine(text: "./run.sh --target \(target.id) \(step.id)", tone: .info))
+        log(LogLine(text: "./run.sh --target \(target.engineTarget(board: "N66AP")) \(step.id)", tone: .info))  // the mock fakes an N66AP
         try await Task.sleep(nanoseconds: 900_000_000)
         if target.status == .research && step.id == "kernel-build" {
-            log(LogLine(text: "No kernel stages are defined for the 6s Plus yet.", tone: .warning))
-            throw BackendError(message: "The 6s Plus kernel recipe hasn't been designed yet. Run the survey first.")
+            // Mirrors the real n66ap recipe: NB1-NB6 build (unverified), NB7 is held.
+            for stage in ["NB1", "NB2", "NB3", "NB4", "NB5", "NB6"] {
+                log(LogLine(text: "RESEARCH: stage \(stage) built UNVERIFIED. Boot-test before pinning.", tone: .warning))
+                try await Task.sleep(nanoseconds: 150_000_000)
+            }
+            throw BackendError(message: "Stage NB7 is held until the firmware-validation decision. Kernel built through NB6.")
         }
         log(LogLine(text: "\(step.title) finished.", tone: .success))
     }
@@ -67,12 +71,24 @@ final class MockBackend: SevenUPBackend {
 
     func survey(target: PortTarget) async throws -> [SurveyRow] {
         try await Task.sleep(nanoseconds: 700_000_000)
-        // The 6s Plus recipe doesn't exist yet: the survey's driver diff will list the
-        // phone-only A9 drivers to transplant. Until it runs on the Mac there's nothing to show.
-        return []
+        // Mirrors work/targets/n66ap-20B82/survey.json for the drafted recipe (2026-11-29).
+        return [
+            SurveyRow(stage: "NT1", driver: "AppleD2255PMU", slot: "AppleD2365PMU", verdict: .portable),
+            SurveyRow(stage: "NT2", driver: "AppleChestnutDisplayPMU", slot: "AppleBasebandN61", verdict: .portable),
+            SurveyRow(stage: "NT3", driver: "ApplePinotLCD", slot: "usb.cdc.acm", verdict: .portable),
+            SurveyRow(stage: "NT4", driver: "AppleMultitouchSPIN66", slot: "(personality only)", verdict: .portable),
+            SurveyRow(stage: "NT5", driver: "AppleSN2400Charger", slot: "AppleOrion", verdict: .portable),
+            SurveyRow(stage: "NT6", driver: "AppleCS42L71Audio", slot: "AppleDPDisplay", verdict: .portable),
+            SurveyRow(stage: "NT7", driver: "AppleCS35L19Amp", slot: "AppleCS42L81Audio", verdict: .portable),
+        ]
     }
 
     func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int) {
-        target.status == .working ? (1, 1) : (0, 0)
+        // Real count: "ported": true in profiles/targets/<target>/kernel-stages.json (6 of 14 for n66ap).
+        switch target.status {
+        case .working: return (1, 1)
+        case .research: return (6, 14)
+        default: return (0, 0)
+        }
     }
 }

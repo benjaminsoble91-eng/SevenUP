@@ -42,7 +42,7 @@ struct ResearchView: View {
             }
 
             Card {
-                Label("Survey reads the iPad kernel and checks whether each iPhone driver can still be transplanted. Results come from work/targets/\(model.target.id)/survey.json once wired up.",
+                Label("Survey reads the iPad kernel and checks whether each iPhone driver can still be transplanted. Results come from work/targets/<board>-\(model.target.id)/survey.json (n66ap or n66map) once wired up.",
                       systemImage: "magnifyingglass")
                     .font(.callout).foregroundStyle(.secondary)
             }
