@@ -198,9 +198,24 @@ There are 214 files per board:
 **Thermal and jetsam are a gap the iPhone 7 port also had.** The iPad 16.1 system
 ships ThermalMonitor and jetsam plists only for J71/J72 boards, and the iPhone 7
 recipe never added D10 ones. The N66 versions are in the list now. The rootfs
-recipe still has to place them, and it's unknown whether the iOS 16 thermalmonitord
-reads the iOS 15 format. Check that before the first full boot, because of the
-heat rule.
+recipe still has to place them.
+
+*Thermal format check (done).* The N66AP 15.8.8 and J71sAP 16.1 plists share their
+top-level keys. N66 also has `contextualClampParams`, `lowTempMitigationLimits` and
+`powerSaveParams`, and the 16.1 `thermalmonitord` knows all three strings. The only
+structural difference is `cpuComponentControl`: J71s 16.1 uses the newer
+`controllerVersion = 2` form (`dvdFactor1Limits`, `maxLoadIndexLimits`), while N66 has the
+older form (`minReachableLoadIndex`). **The iPhone 8's own 16.1 D20AP plist uses that same
+older form**, so 16.1 supports it on a shipping phone. Decision: use N66AP-Info.plist
+(N66mAP for TSMC) unchanged; its limits are tuned to the 6s Plus chassis. The thermal
+inputs come from PMU and gauge sensors, so mitigation can't work before NT1 (PMU);
+keep pre-NT1 boots short and watch the temperature.
+
+*Jetsam decision.* All three files are `Version4`. The N66 15.8.8 file is missing
+iOS 16 entries (39 daemon overrides such as ClarityBoard, audiomxd and avconferenced,
+plus the `Angel` section). Use the **iPhone 8 (D20) 16.1 file**, installed as
+`com.apple.jetsamproperties.N66.plist`: same 2 GB RAM, right iOS version. The N66
+15.8.8 copy stays in the stock list for reference.
 
 **Wi-Fi.** The iOS 16 `AppleBCMWLAN.dext` still has `AppleBCMWLANChipManagerPCIe4350`,
 but it only ships 4355 firmware. The iPhone 7 needed three things: its firmware copied
@@ -417,3 +432,6 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: Decoded the iPhone 7 Wi-Fi dext delta: firmware SHA-1 allowlist slots
   plus an ad-hoc re-sign. The 16.1 dext already allows all of the N66 C2 firmware and 15
   of 18 C5 files. Added `tools/wifi_allowlist.py`.
+- 2026-11-29: Thermal and jetsam checks. The 16.1 thermalmonitord supports N66's
+  plist format (the iPhone 8 16.1 uses the same CPU-controller form), so use it
+  unchanged. Use the iPhone 8 16.1 jetsam file for N66 (same RAM, has the iOS 16 daemons).
