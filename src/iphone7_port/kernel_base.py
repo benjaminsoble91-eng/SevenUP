@@ -4,6 +4,7 @@ All driver bytes come from the user's verified kernel. No old build artifacts,
 binary deltas, device snapshots, or device-bound IMG4 files are inputs here.
 """
 
+import json
 import re
 import struct
 from pathlib import Path
@@ -44,6 +45,41 @@ def symbols(k):
     return result
 
 
+# Site map for kernels other than the A10 iPad 16.1 one these stages were written
+# against. None means the original kernel: every constant is used as written, so
+# the 20B82 iPhone 7 chain is byte-for-byte unchanged. A target that ships
+# base-sites.json (derived and proven by tools/derive_base_sites.py) gets every
+# constant translated, and a constant missing from its map is an error.
+_SITES = None
+_OFFSETS = None
+
+
+def A(address):
+    if _SITES is None:
+        return address
+    require(address in _SITES, f'No derived site for {address:#x} in base-sites.json.')
+    return _SITES[address]
+
+
+def OFFSET(offset):
+    if _OFFSETS is None:
+        return offset
+    require(offset in _OFFSETS, f'No derived file offset for {offset:#x} in base-sites.json.')
+    return _OFFSETS[offset]
+
+
+def load_sites(project):
+    """Return (sites, offsets) for this target, or (None, None) for the original kernel."""
+    path = None if project.default_target else project.target_dir / 'base-sites.json'
+    if path is None or not path.is_file():
+        return None, None
+    data = json.loads(path.read_text())
+    require(data.get('schema') == 1, 'Unexpected base-sites.json schema.')
+    sites = {int(a, 16): int(b, 16) for a, b in data['sites'].items()}
+    offsets = {int(a, 16): int(b, 16) for a, b in data.get('offsets', {}).items()}
+    return sites, offsets
+
+
 class Edits:
     def __init__(self, path):
         self.k = KC(path)
@@ -81,9 +117,9 @@ class Edits:
 
 def watchdog_usb(edits):
     for address, old, new, owner in [
-        (0xfffffff006c378a8, '200300b5', '19000014', 'com.apple.driver.AppleARMWatchdogTimer'),
-        (0xfffffff006c39268, '40050034', '36000014', 'com.apple.driver.AppleARMWatchdogTimer'),
-        (0xfffffff005f3c1c0, '200100b4', '1f2003d5', 'com.apple.driver.AppleEmbeddedUSB'),
+        (A(0xfffffff006c378a8), '200300b5', '19000014', 'com.apple.driver.AppleARMWatchdogTimer'),
+        (A(0xfffffff006c39268), '40050034', '36000014', 'com.apple.driver.AppleARMWatchdogTimer'),
+        (A(0xfffffff005f3c1c0), '200100b4', '1f2003d5', 'com.apple.driver.AppleEmbeddedUSB'),
     ]:
         edits.put(address, bytes.fromhex(old), bytes.fromhex(new), 'Retain the historical no-PMU watchdog/USB path', owner)
 
@@ -91,19 +127,19 @@ def watchdog_usb(edits):
 def usb_logging(edits):
     k = edits.k
     for owner, address, old in [
-        ('com.apple.driver.AppleEmbeddedUSB', 0xfffffff005f3a228, 'e81f40b9'),
-        ('com.apple.driver.AppleEmbeddedUSB', 0xfffffff005f3bdec, 'a8c35cb8'),
-        ('com.apple.driver.AppleEmbeddedUSB', 0xfffffff005f3e8a0, 'e82740b9'),
-        ('com.apple.driver.AppleS5L8960XUSB', 0xfffffff006c7a228, 'e82f40b9'),
+        ('com.apple.driver.AppleEmbeddedUSB', A(0xfffffff005f3a228), 'e81f40b9'),
+        ('com.apple.driver.AppleEmbeddedUSB', A(0xfffffff005f3bdec), 'a8c35cb8'),
+        ('com.apple.driver.AppleEmbeddedUSB', A(0xfffffff005f3e8a0), 'e82740b9'),
+        ('com.apple.driver.AppleS5L8960XUSB', A(0xfffffff006c7a228), 'e82f40b9'),
     ]:
         edits.put(address, bytes.fromhex(old), bytes.fromhex('e8008052'), 'Select driver debug categories 0 through 2', owner)
     owner = 'com.apple.iokit.IOUSBDeviceFamily'
-    for address, old, new in [(0xfffffff005f6e61c, 'a8c35cb8', '68c641b9'),
-                              (0xfffffff005f6e620, '69c641b9', '08090032'),
-                              (0xfffffff005f6e624, '2801082a', '08010232')]:
+    for address, old, new in [(A(0xfffffff005f6e61c), 'a8c35cb8', '68c641b9'),
+                              (A(0xfffffff005f6e620), '69c641b9', '08090032'),
+                              (A(0xfffffff005f6e624), '2801082a', '08010232')]:
         edits.put(address, bytes.fromhex(old), bytes.fromhex(new), 'Retain controller flags and add the historical logging mask', owner)
     names = symbols(k)
-    require(names['_printf'] == 0xfffffff007215444 and names['_IOLog'] == 0xfffffff0077bb330, 'Kernel logging exports changed.')
+    require(names['_printf'] == A(0xfffffff007215444) and names['_IOLog'] == A(0xfffffff0077bb330), 'Kernel logging exports changed.')
     for owner in ['com.apple.driver.AppleEmbeddedUSB', 'com.apple.driver.AppleS5L8960XUSB',
                   'com.apple.driver.AppleSynopsysOTGDevice', 'com.apple.iokit.IOUSBDeviceFamily',
                   'com.apple.driver.AppleUSBDeviceMux']:
@@ -135,24 +171,24 @@ def early_usb_logging(edits):
         op = word(k, pc)
         require(op & 0xff00001f == 0x54000001, 'Expected B.NE logging fallback.')
         return pc + 4 * signed((op >> 5) & 0x7ffff, 19)
-    pc = 0xfffffff00628e24c
+    pc = A(0xfffffff00628e24c)
     a, b, c = struct.unpack('<III', k.read(pc, 12))
     require(a & 0x9f00001f == 0x90000010 and b & 0xffc003ff == 0xf9400210 and c == 0xd61f0200, 'Interrupt-state stub changed.')
     got = (pc & ~4095) + (signed(((a >> 5) & 0x7ffff) * 4 + ((a >> 29) & 3), 21) << 12) + ((b >> 10) & 4095) * 8
     require(struct.unpack('<Q', k.read(got, 8))[0] == symbols(k)['_ml_get_interrupts_enabled'], 'Wrong interrupt-state export.')
     before = len(edits.records)
-    for lo, hi in [(0xfffffff00627c1f0, 0xfffffff00627c79c), (0xfffffff00627e0b4, 0xfffffff00627e854),
-                   (0xfffffff00627ea44, 0xfffffff00627f71c)]:
+    for lo, hi in [(A(0xfffffff00627c1f0), A(0xfffffff00627c79c)), (A(0xfffffff00627e0b4), A(0xfffffff00627e854)),
+                   (A(0xfffffff00627ea44), A(0xfffffff00627f71c))]:
         for pc in range(lo, hi, 4):
             op, reason = word(k, pc), None
             if op & 0xfff80000 == 0x36f00000:
                 destination = pc + 4 * signed((op >> 5) & 0x3fff, 14)
-                require(call_target(pc + 4) == 0xfffffff00628e24c and word(k, pc + 8) == 0x7100041f and
+                require(call_target(pc + 4) == A(0xfffffff00628e24c) and word(k, pc + 8) == 0x7100041f and
                         bne_target(pc + 12) == destination, 'Interrupt-disabled fallback changed.')
                 reason = 'Remove only the bit30 log-routing guard'
             elif op == 0x72a80009:
                 require(word(k, pc - 4) == 0x52800049 and word(k, pc + 4) == 0x6a28013f and
-                        call_target(pc + 12) == 0xfffffff00628e24c and word(k, pc + 16) == 0x7100041f and
+                        call_target(pc + 12) == A(0xfffffff00628e24c) and word(k, pc + 16) == 0x7100041f and
                         bne_target(pc + 8) == bne_target(pc + 20), 'Logging-mask context changed.')
                 reason = 'Keep only bit1 in the local log mask'
             if reason:
@@ -162,7 +198,7 @@ def early_usb_logging(edits):
 
 def dock_and_color(edits):
     k = edits.k
-    pc = 0xfffffff00627c2d4
+    pc = A(0xfffffff00627c2d4)
     require(k.read(pc, 16).hex() == '81470094601202f9200100b400000090', 'Optional CHRG lookup context changed.')
     edits.put(pc, k.read(pc, 4), bytes.fromhex('000080d2'), 'Select the existing absent-CHRG-function path',
               'com.apple.driver.AppleSynopsysOTGDevice')
@@ -188,14 +224,14 @@ def rootful(edits):
     k = edits.k
     # Exact contextual matches from the reviewed PongoOS iOS15 rootful logic.
     # This profile intentionally preserves the three selected historical sites.
-    require(k.read(0xfffffff007072a89, 43).startswith(b'rootvp not authenticated after mounting'), 'Root authentication context changed.')
-    require(word(k, 0xfffffff0075f1970) == 0x35001160, 'Root authentication branch changed.')
-    require(word(k, 0xfffffff006402124) == 0x54000880, 'APFS root-mount privilege branch changed.')
-    require(k.read(0xfffffff0064023a8, 12).hex() == 'e8b340b908791f12e8b300b9', 'APFS read/write fallthrough changed.')
+    require(k.read(A(0xfffffff007072a89), 43).startswith(b'rootvp not authenticated after mounting'), 'Root authentication context changed.')
+    require(word(k, A(0xfffffff0075f1970)) == 0x35001160, 'Root authentication branch changed.')
+    require(word(k, A(0xfffffff006402124)) == 0x54000880, 'APFS root-mount privilege branch changed.')
+    require(k.read(A(0xfffffff0064023a8), 12).hex() == 'e8b340b908791f12e8b300b9', 'APFS read/write fallthrough changed.')
     for address, old, new, owner in [
-        (0xfffffff0075f196c, '00013fd6', '000080d2', None),
-        (0xfffffff006402120, '1f0008eb', '1f0000eb', 'com.apple.filesystems.apfs'),
-        (0xfffffff0064023a4, 'a00b7037', '00008052', 'com.apple.filesystems.apfs'),
+        (A(0xfffffff0075f196c), '00013fd6', '000080d2', None),
+        (A(0xfffffff006402120), '1f0008eb', '1f0000eb', 'com.apple.filesystems.apfs'),
+        (A(0xfffffff0064023a4), 'a00b7037', '00008052', 'com.apple.filesystems.apfs'),
     ]:
         edits.put(address, bytes.fromhex(old), bytes.fromhex(new), 'Preserve the selected historical rootful mount behavior', owner)
     for old, new in [(b'\x1b[31miB:%.128s\x1b[0m\n', b'\x1b[31mH1:%.128s\x1b[0m\n'),
@@ -212,7 +248,7 @@ def firmware_update(edits, project, work):
     project.run([path, source, output, '-f'])
     patched = output.read_bytes()
     require(len(patched) == len(k.data) and patched[:4] == bytes.fromhex('cffaedfe'), 'Unexpected Kernel64Patcher3 output layout.')
-    edits.put(0xfffffff005b0f9b4, bytes.fromhex('54feff97'), bytes.fromhex('000080d2'),
+    edits.put(A(0xfffffff005b0f9b4), bytes.fromhex('54feff97'), bytes.fromhex('000080d2'),
               'Apply only the AppleFirmwareUpdate -f instruction', 'com.apple.driver.AppleFirmwareUpdateKext')
     require(k.data[:k.base] + patched[:len(k.data) - k.base] == edits.output,
             'Kernel64Patcher3 made changes beyond the selected instruction.')
@@ -220,14 +256,14 @@ def firmware_update(edits, project, work):
 
 
 def optional_button_wake(edits):
-    k, pc = edits.k, 0xfffffff006b9c48c
-    require(k.offset(pc) == 0x024ac4a8, 'Button VA/file mapping changed.')
+    k, pc = edits.k, A(0xfffffff006b9c48c)
+    require(k.offset(pc) == OFFSET(0x024ac4a8), 'Button VA/file mapping changed.')
     wake_format = b'function-wake_button_%s\0'
-    require(k.read(0xfffffff005795f72, len(wake_format)) == wake_format, 'Optional wake function format changed.')
+    require(k.read(A(0xfffffff005795f72), len(wake_format)) == wake_format, 'Optional wake function format changed.')
     require(k.read(pc - 8, 12).hex() == 'e1830191e00314aac3550094' and k.read(pc + 4, 4).hex() == '000300f9',
             'Button lookup/store context changed.')
-    require(struct.unpack('<Q', k.read(0xfffffff006fbd400, 8))[0] == 0xfffffff005836224, 'Wrong ARM function resolver.')
-    require(k.read(0xfffffff006b9c454, 4).hex() == 'd1550094', 'Ordinary GPIO button lookup changed.')
+    require(struct.unpack('<Q', k.read(A(0xfffffff006fbd400), 8))[0] == A(0xfffffff005836224), 'Wrong ARM function resolver.')
+    require(k.read(A(0xfffffff006b9c454), 4).hex() == 'd1550094', 'Ordinary GPIO button lookup changed.')
     edits.put(pc, bytes.fromhex('c3550094'), bytes.fromhex('000080d2'),
               'Select only the optional wake-function absent path; retain ordinary GPIO and interrupts',
               'com.apple.driver.AppleM68Buttons')
@@ -238,6 +274,15 @@ FUNCTIONS = {'D': watchdog_usb, 'E': usb_logging, 'F': early_usb_logging, 'G': d
 
 
 def apply(stage, source, project, work):
+    global _SITES, _OFFSETS
+    _SITES, _OFFSETS = load_sites(project)
+    try:
+        return _apply(stage, source, project, work)
+    finally:
+        _SITES, _OFFSETS = None, None
+
+
+def _apply(stage, source, project, work):
     edits = Edits(source)
     if stage == 'I':
         firmware_update(edits, project, work)

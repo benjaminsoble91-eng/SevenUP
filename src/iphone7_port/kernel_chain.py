@@ -78,7 +78,10 @@ def _rebuild(project, through, attempt_unported=False):
                     f"Cached kernel checkpoint changed: {stage['id']}")
             say(f"VERIFIED cached kernel checkpoint: {stage['id']}", 'success')
         else:
-            require(stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
+            # A stage with "base" reuses one upstream base patch (D..O) through kernel_base's
+            # derived site map. It never routes to transplant code written for another phone.
+            require(stage.get('base') in {*kernel_base.FUNCTIONS, 'I'} if 'base' in stage else
+                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
                     f"Stage {stage['id']} is not ported yet. Earlier verified checkpoints are preserved; no final kernel was published.")
             if stage.get('ported') is False:
                 require(attempt_unported, f"Stage {stage['id']} has not been ported to {project.target} yet. "
@@ -86,7 +89,9 @@ def _rebuild(project, through, attempt_unported=False):
                 say(f"ATTEMPTING unported stage {stage['id']}: 16.1 addresses and ABI data are expected to fail.", 'warning')
             staging = Path(tempfile.mkdtemp(prefix='.' + stage['id'] + '-', dir=target))
             try:
-                if stage['id'] == 'CH1':
+                if 'base' in stage:
+                    data, edits = kernel_base.apply(stage['base'], source, project, staging)
+                elif stage['id'] == 'CH1':
                     prepare_research_input(project, 'iphone8_donor')
                     donor = project.work / 'kernel-inputs/iphone8_donor/kernel.research.raw'
                     data, edits = kernel_chestnut.apply(source, donor, staging)

@@ -113,7 +113,7 @@ D2365 with zero bytes to spare in `__DATA` (1160/1160).
 
 | Stage | Donor (source) | Slot |
 | --- | --- | --- |
-| NB1–NB4 | base: no-PMU watchdog/USB, USB logging, rootful, **firmware updater block** | in place |
+| NB1–NB7 | base: upstream D, E, F, G, H, O, I (see "Base stages on A9") | in place |
 | NT1 ⚠️ | D2255PMU (15.8.8) | D2365PMU |
 | NT2 | ChestnutDisplayPMU (iPhone 8 16.1, the CH1 donor) | BasebandN61 (also stops the wrong baseband bind) |
 | NT3 | PinotLCD (iPhone 8 16.1) | usb.cdc.acm |
@@ -131,6 +131,53 @@ even with `--attempt-unported`. That was tested. `survey` now classifies the dra
 recipe: all 7 transplants are PORTABLE. KPlooshFinder runs cleanly on the A9 iPad kernel
 (the research input hash is recorded, unpinned). `n66map-20B82` (TSMC) needs its own
 pass against its own iPad kernel.
+
+### Base stages on A9 (2026-11-29)
+
+`tools/port_sites.py` masks the parts of each instruction that move between builds
+(branch, page and literal offsets) and looks for a unique match in the same kext.
+`tools/derive_base_sites.py` uses it to re-derive all 33 constants in `kernel_base.py`
+against the A9 iPad 16.1 kernel and writes `profiles/targets/n66ap-20B82/base-sites.json`:
+
+- 26 code sites: unique matches with byte-identical instructions
+- `_printf` / `_IOLog`: read from the A9 symbol table
+- the interrupt-state stub: the one OTG stub whose GOT holds `_ml_get_interrupts_enabled`
+- 2 strings: unique content matches
+- the unexported ARM function resolver: found from the button BL through its stub and GOT,
+  then confirmed by its code (25 byte-identical instructions)
+
+Cross-check: the derived AppleFirmwareUpdate site (file offset 0x121d9b4) is exactly
+where Kernel64Patcher3 `-f` patches it; Kernel64Patcher3 finds it independently by
+string xref.
+
+`kernel_base` passes every constant through `A()` / `OFFSET()`. With no map (20B82,
+21A329) the constants are used as written. **Regression:** D, E, F, G, H, I, O on the
+A10 input reproduce all 7 pinned upstream output hashes. n66 stages carry `"base"`,
+which `kernel_chain` only routes to `kernel_base`.
+
+**Built:** `kernel-build --through NB6` on n66ap gives the same edit counts as A10
+(3, 12, 18, 12, 6, 1), no prelink change. The output is unverified: it hasn't been
+boot-tested and no hashes are pinned.
+
+**Wake buttons need stage O here too.** N66 `function-wake_button_menu` and `_hold`
+resolve through phandle 0x4d = `i2c0/pmu` (D2255), which has no driver before NT1.
+
+**Stage I is not a firmware block (correction).** Kernel64Patcher3 `-f` disables img4
+signature validation in AppleFirmwareUpdateKext. AppleInputDeviceSupport (touch), AppleSPU
+and AppleEmbeddedAudioLibs depend on it. Upstream calls it "firmware-update compatibility"
+in docs/KERNEL.md. It lets the borrowed system's firmware load; it doesn't stop anything
+from being pushed. There is also a `skipFWValidation` boot-arg. Any real updater block is
+a userland/rootfs job (fud, the firmware files shipped). NB7 is held (`ported: false`)
+until the user decides.
+
+**Open: packaging and KPP.** The stock N66 kernel and the iPad 5 kernel are both
+`complzss` (LZSS) IM4Ps with 4 fields, and each has exactly 0xC000 bytes after the
+compressed stream. That's the KPP monitor A7–A9 use (the A10 has KTRR, and its IM4P is
+LZFSE with no trailer). `kernel_image.package` only knows the iPhone 7 LZFSE layout, so
+`target` is null and builds use `--through`. A9 packaging should repack LZSS and keep
+the trailer the way SSHRD_Script does (`img4 -P` with a bpatch). KPP checks kernel text,
+so patched text may panic later in a long boot. A full system boot needs a KPP plan; a
+short SSHRD session usually survives.
 
 ---
 
@@ -307,3 +354,7 @@ Each is tested on 16.1 first and then carried to 17.
   drafted the n66ap recipe (NB1–NB4 base, NT1–NT7 transplants, all unported), and made `survey`
   classify a drafted recipe. 126 tests pass on macOS. Next: port NB1–NB4 by pattern for the
   first SSHRD boot.
+- 2026-11-29: Ported base stages D, E, F, G, H, O to A9 by pattern (NB1–NB6 built,
+  unverified). Upstream D–O hashes unchanged. Found stage I is validation-off, not a
+  block (NB7 held), and that A9 kernels carry KPP (0xC000 trailer); packaging is LZSS
+  work still to do. 129 tests pass.
