@@ -65,7 +65,7 @@ class DownloadTests(unittest.TestCase):
 
     def test_release_lock_uses_immutable_urls_and_excludes_every_download(self):
         data = json.loads((ROOT / 'profiles/dependencies.lock.json').read_text())
-        self.assertEqual(len(data['files']), 6)
+        self.assertEqual(len(data['files']), 8)  # 6 upstream + n66 generic tickets 0x8000/0x8003
         for name, row in data['files'].items():
             self.assertEqual(len(row['revision']), 40)
             self.assertIn('/' + row['revision'] + '/', row['url'])

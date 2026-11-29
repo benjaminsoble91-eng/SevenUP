@@ -80,9 +80,18 @@ class IPhone6sPlusTargetTests(unittest.TestCase):
         self.assertEqual(Project(ROOT, '21A329').profile_path('stock-resources.json'), ROOT / 'profiles/stock-resources.json')
 
     def test_bootstrap_ticket_is_per_chip(self):
-        from iphone7_port.assets import bootstrap_ticket
-        with self.assertRaisesRegex(PortError, 'CPID 0x8000'):
-            bootstrap_ticket(Project(ROOT, 'n66ap-20B82'))
+        # Both A9 boards use SSHRD_Script's generic per-CPID blob, pinned like 0x8010.
+        import json
+        from iphone7_port.assets import ASSETS, bootstrap_ticket
+        lock = json.loads((ROOT / 'profiles/dependencies.lock.json').read_text())['files']
+        for target, cpid in (('n66ap-20B82', '0x8000'), ('n66map-20B82', '0x8003')):
+            self.assertEqual(Project(ROOT, target).profile['device']['cpid'], cpid)
+            self.assertEqual(ASSETS[cpid + '.shsh'], lock['resources/sshrd/' + cpid + '.shsh']['sha256'])
+        # An unknown chip still fails before any download.
+        project = Project(ROOT, 'n66ap-20B82')
+        project.profile = {**project.profile, 'device': {**project.profile['device'], 'cpid': '0x9999'}}
+        with self.assertRaisesRegex(PortError, 'CPID 0x9999'):
+            bootstrap_ticket(project)
 
     def test_device_label_and_confirmations_follow_the_target(self):
         from iphone7_port.confirm import checks
