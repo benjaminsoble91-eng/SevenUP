@@ -45,6 +45,10 @@ def rebuild(project, through=None, *, fresh=False, attempt_unported=False):
         return _rebuild(project, through, attempt_unported)
 
 
+# N66 stages that use kernel_transplant's slot engine (reviewed: see PORTING_NOTES.md).
+SLOT_TRANSPLANTS = {'NT2', 'NT3'}
+
+
 def final_stage(project):
     return load_json(project.profile_path('kernel-stages.json'))['target']
 
@@ -81,7 +85,7 @@ def _rebuild(project, through, attempt_unported=False):
             # A stage with "base" reuses one upstream base patch (D..O) through kernel_base's
             # derived site map. It never routes to transplant code written for another phone.
             require(stage.get('base') in {*kernel_base.FUNCTIONS, 'I'} if 'base' in stage else
-                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'NT1', 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
+                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'NT1', *SLOT_TRANSPLANTS, 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
                     f"Stage {stage['id']} is not ported yet. Earlier verified checkpoints are preserved; no final kernel was published.")
             if stage.get('ported') is False:
                 require(attempt_unported, f"Stage {stage['id']} has not been ported to {project.target} yet. "
@@ -91,6 +95,15 @@ def _rebuild(project, through, attempt_unported=False):
             try:
                 if 'base' in stage:
                     data, edits = kernel_base.apply(stage['base'], source, project, staging)
+                elif stage['id'] in SLOT_TRANSPLANTS:
+                    # Reviewed N66 slot transplants: donor, slot and markers come from the
+                    # stage; only ids listed in SLOT_TRANSPLANTS can take this path.
+                    require(stage.get('engine') == 'slot-transplant', f"Stage {stage['id']} has no slot-transplant recipe.")
+                    prepare_research_input(project, stage['donor_role'])
+                    donor = project.work / 'kernel-inputs' / stage['donor_role'] / 'kernel.research.raw'
+                    before_marker, after_marker = (b'\x1b[36m' + m.encode() + b':%.128s\x1b[0m\n\0' for m in stage['markers'])
+                    data, edits = kernel_transplant.apply(source, donor, staging, stage['slot'], stage['donor'],
+                                                          before_marker, after_marker)
                 elif stage['id'] == 'NT1':
                     prepare_research_input(project, 'iphone7_bootstrap')
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.research.raw'
@@ -198,7 +211,7 @@ def _rebuild(project, through, attempt_unported=False):
                 raw = staging / 'kernelcache.raw'
                 raw.write_bytes(data)
                 before, after = KC(source), KC(raw)
-                require(before.segments == after.segments and (stage['id'] in {'NT1', 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
+                require(before.segments == after.segments and (stage['id'] in {'NT1', *SLOT_TRANSPLANTS, 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
                         f"Unexpected base-stage Mach-O or prelink change: {stage['id']}")
                 receipt = {**stage, 'edits': edits, 'full_raw_hash_match': expected_out is not None,
                            'observed_input_raw_sha256': actual, 'observed_output_raw_sha256': result,

@@ -97,7 +97,12 @@
       "note": "Evicting N61 also stops the iPad baseband driver from binding to the phone's /device-tree/baseband node. Donor is the same 16.1 build CH1 already ported.",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": false
+      "ported": true,
+      "engine": "slot-transplant",
+      "markers": [
+        "N1",
+        "N2"
+      ]
     },
     {
       "id": "NT3",
@@ -109,7 +114,12 @@
       "dt_node": "/device-tree/arm-io/mipi-dsim/lcd",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": false
+      "ported": true,
+      "engine": "slot-transplant",
+      "markers": [
+        "N2",
+        "N3"
+      ]
     },
     {
       "id": "NT4",

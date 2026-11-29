@@ -360,6 +360,23 @@ only if a boot shows that path panicking.
   boot; the charger IC runs on its hardware defaults until NT5.
 - On any panic, read the panic log; don't retry blindly.
 
+### NT2 Chestnut + NT3 Pinot (2026-11-29, built, NOT boot-tested)
+
+Both come from the iPhone 8 16.1 kernel (same XNU as the target). Their only private
+dependencies (8 and 5) are in AppleARMPlatform, which has the **same image UUID and
+layout in the iPhone 8, A10 iPad and A9 iPad kernels** (b7ab3e2b…). So they bind by exact
+offset (upstream's CH1 argument). The IOService vtable is identical between iPhone 8 16.1
+and A9 16.1 (0 of 171 slots differ). Built with upstream's slot engine
+(`kernel_transplant.apply`, as AU3/BT1/MC1) through a data-driven stage
+(`engine: slot-transplant`), allowlisted in code by `SLOT_TRANSPLANTS = {'NT2', 'NT3'}`.
+
+- NT2: Chestnut → BasebandN61 slot, 441 pointers (= 386+46+9; upstream CH1 pinned 441 too).
+  The iPad baseband driver no longer binds to the phone's `/device-tree/baseband`.
+- NT3: Pinot → usb.cdc.acm slot, 220 pointers (= 194+21+5).
+- After NT3: 221 kexts; D2255 → `i2c0/pmu`, Chestnut → `i2c0/display-pmu`,
+  Pinot → `mipi-dsim/lcd`; no missing libraries; the engine audited 408k direct branches in
+  other drivers and none reach the reclaimed slots.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -560,3 +577,4 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: NT1 (D2255 PMU) built and checked structurally; not boot-tested. Bindings
   are derived by a proven chain via DS2. DS2 refactored into the generic kernel_pmu; DS2
   hash and BT1 binding unchanged. 137 tests pass.
+- 2026-11-29: NT2 (Chestnut) and NT3 (Pinot) built through the slot engine; both bind to their N66 DT nodes.

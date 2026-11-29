@@ -34,6 +34,11 @@ class NT1Tests(unittest.TestCase):
         stages = json.loads((ROOT / 'profiles/targets/n66ap-20B82/kernel-stages.json').read_text())['stages']
         ids = [s['id'] for s in stages]
         self.assertEqual(ids[:7], ['NB1', 'NB2', 'NB3', 'NB4', 'NB5', 'NB6', 'NT1'])
+        slot = {s['id']: s for s in stages if s.get('engine') == 'slot-transplant'}
+        from iphone7_port.kernel_chain import SLOT_TRANSPLANTS
+        self.assertTrue(set(slot) <= SLOT_TRANSPLANTS)
+        self.assertEqual(slot['NT2']['markers'], ['N1', 'N2'])
+        self.assertEqual(slot['NT3']['markers'], ['N2', 'N3'])
         self.assertEqual(ids[-1], 'NB7')
         self.assertFalse(stages[-1]['ported'])
 
