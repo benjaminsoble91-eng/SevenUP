@@ -15,10 +15,10 @@ def apply(source,donor,project,work):
  k,d=KC(source),KC(donor)
  O=work
  assert not any(OLD in e.get('OSBundleLibraries',{})for e in k.kexts.values())
- review=load_json(project.root/'profiles/homer-consumer.json')
+ review=load_json(project.profile_path('homer-consumer.json'))
  private={int(a,16):int(b,16)for a,b in review['private_bindings'].items()}
- classes=load_json(project.root/'profiles/homer-uart-abi.json')['classes15']
- native=load_json(project.root/'profiles/homer-uart-abi.json')['classes16']
+ classes=load_json(project.profile_path('homer-uart-abi.json'))['classes15']
+ native=load_json(project.profile_path('homer-uart-abi.json'))['classes16']
  def compile_blob(address,source,imports,folder,entry):
   return imported_c(project,address,source,imports,folder,entry)
  skip=set();cursor=(next(s for s in d.ksegments(N)if s['name']=='__DATA_CONST')['size']+15)&~15;plans=[]

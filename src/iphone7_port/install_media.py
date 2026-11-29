@@ -132,11 +132,11 @@ def prepare_install(project: Project):
             target.chmod(0o600)
             artifacts[name] = {'filename': target.name, 'size': target.stat().st_size,
                                **digest_file(target, ('sha256',)), 'entries': entries}
-        record = {'schema': 1, 'version': '16.1', 'build': '20B82', 'role': 'ipad_target',
+        record = {'schema': 1, 'version': project.profile['target']['version'], 'build': project.profile['target']['build'], 'role': 'ipad_target',
                   'sources': {key: digest_file(value, ('sha256',))['sha256'] for key, value in sources.items()},
                   'artifacts': artifacts}
         save_json(receipt, record)
-        project.record('install-media', {'folder': str(folder), 'build': '20B82'})
+        project.record('install-media', {'folder': str(folder), 'build': project.profile['target']['build']})
         say('Raw root.dmg and both Cryptex archives are ready. No phone action was performed.', 'success')
         return record
     except BaseException:
@@ -148,7 +148,7 @@ def read_media_receipt(project: Project):
     folder = project.root / MEDIA
     require((folder / 'media.json').is_file(), "Run './run.sh prepare-install' first.")
     record = load_json(folder / 'media.json')
-    require(record.get('schema') == 1 and record.get('build') == '20B82' and record.get('role') == 'ipad_target',
+    require(record.get('schema') == 1 and record.get('build') == project.profile['target']['build'] and record.get('role') == 'ipad_target',
             'Wrong installation media profile.')
     require(record['artifacts']['root']['filename'] == 'root.dmg' and (folder / 'root.dmg').is_file(),
             'root.dmg is missing. Run prepare-install first.')

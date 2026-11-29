@@ -15,7 +15,7 @@ def apply(source, donor, project, work):
     def local(address):
         return next(new[n]['addr'] + address - s['addr'] for n,s in old.items()
                     if s['addr'] <= address < s['addr'] + s['size'])
-    patches, pairs = load_plan(d, project.root / 'profiles/microphone-switch-abi.json')
+    patches, pairs = load_plan(d, project.profile_path('microphone-switch-abi.json'))
     require(len(patches) == 82 and not pairs, 'MC2 additional ABI plan changed.')
     for row in patches:
         edits.put(local(row['va']), struct.pack('<I', row['old']), struct.pack('<I', row['new']), row['reason'])

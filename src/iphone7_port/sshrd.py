@@ -125,7 +125,7 @@ def build_bootstrap(project: Project):
         project.run([project.tool("img4"), "-i", images / "kernelcache.img4", "-o", donor])
         require(donor.read_bytes() == patched.read_bytes(), "Packed bootstrap kernel differs from the patcher output.")
         donor_hash = digest_file(donor, ("sha256",))["sha256"]
-        expected_donor = load_json(project.root / "profiles/kernel-reference.json")["research_input_raw_sha256"]["iphone7_bootstrap"]
+        expected_donor = load_json(project.profile_path("kernel-reference.json"))["research_input_raw_sha256"]["iphone7_bootstrap"]
         say(f"15.6 SSHRD-patched donor SHA256: {donor_hash}", 'success')
         say(f"Matches the historical research donor: {donor_hash == expected_donor}", 'success' if donor_hash == expected_donor else 'warning')
         make_image(project, resource(project, "iphone7_bootstrap", "DeviceTree"), images / "devicetree.img4", ticket, "rdtr")
@@ -176,10 +176,10 @@ def build_ios16(project: Project):
             "The HC3 kernel IM4P changed during device-ticket wrapping.")
     raw = work / "final-kernel.raw"
     project.run([project.tool("img4"), "-i", images / "kernelcache.img4", "-o", raw])
-    lock = load_json(project.root / "profiles/kernel-reference.json")
+    lock = load_json(project.profile_path("kernel-reference.json"))
     require(digest_file(raw, ("sha256",))["sha256"] == lock["raw_sha256"], "Final kernel payload is not byte-identical to HC3.")
     record = receipt(project, images, "ios16-sshrd", ticket, identity,
-                     {"version": "16.1", "resource_product": "iPad7,5", "resource_model": "j71bap",
+                     {"version": project.profile["target"]["version"], "resource_product": project.profile["target"]["resource_product"], "resource_model": project.profile["target"]["resource_model"],
                       "kernel_raw_sha256": lock["raw_sha256"], "device_ticket_sha384": capture["preboot_hash"]})
     publish_directory(images, destination)
     project.record("build-ios16-sshrd", {"folder": str(destination), "receipt": record})
@@ -249,7 +249,7 @@ def build_system(project: Project):
         shutil.copyfile(source / name, images / name)
     make_image(project, patched, images / 'iBEC.img4', ticket, 'ibec', raw=True)
     record = receipt(project, images, 'ios16', ticket, identity,
-                     {'version': '16.1', 'boot_args': arguments, 'root_volume': '/dev/disk1s8',
+                     {'version': project.profile['target']['version'], 'boot_args': arguments, 'root_volume': '/dev/disk1s8',
                       'device_ticket_sha384': capture['preboot_hash'],
                       'kernel_raw_sha256': source_record['kernel_raw_sha256']})
     check_images(images)

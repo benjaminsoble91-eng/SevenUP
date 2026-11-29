@@ -19,9 +19,9 @@ CACHE = 'System/Library/xpc/launchd.plist'
 
 def import_patches(project: Project, source_tree: Path):
     """Package the reconstructed tree after verifying the working file hashes."""
-    lock = load_json(project.root / 'profiles/rootfs-reference.json')
+    lock = load_json(project.profile_path('rootfs-reference.json'))
     root = source_tree.expanduser().resolve()
-    require(lock.get('schema') == 1 and lock.get('build') == '20B82', 'Invalid rootfs reference profile.')
+    require(lock.get('schema') == 1 and lock.get('build') == project.profile['target']['build'], 'Invalid rootfs reference profile.')
     folder = project.root / PATCHES
     require(not folder.exists(), 'Rootfs patches are already staged. Preserve or explicitly move them aside before importing again.')
     # Check every source before staging any output.
@@ -87,8 +87,8 @@ def import_patches(project: Project, source_tree: Path):
         variants[name] = {'filename': archive_path.name, 'files': records, 'launchd_signature': signature,
                           **digest_file(archive_path, ('sha256',)), 'size': archive_path.stat().st_size}
         shutil.rmtree(stage)
-    record = {'schema': 1, 'build': '20B82', 'kind': 'firmware-derived',
-              'source_lock_sha256': digest_file(project.root / 'profiles/rootfs-reference.json', ('sha256',))['sha256'],
+    record = {'schema': 1, 'build': project.profile['target']['build'], 'kind': 'firmware-derived',
+              'source_lock_sha256': digest_file(project.profile_path('rootfs-reference.json'), ('sha256',))['sha256'],
               'variants': variants,
               'components': lock['components'], 'links': [{'path': 'usr/sbin/fairplayd.A2', 'target': 'fairplayd.H2'}]}
     save_json(folder / 'patches.json', record)
@@ -100,8 +100,8 @@ def verify_patches(project):
     folder = project.root / PATCHES
     require((folder / 'patches.json').is_file(), 'Rootfs patches are not prepared. Run ./run.sh prepare-rootfs-patches first.')
     record = load_json(folder / 'patches.json')
-    require(record.get('schema') == 1 and record.get('build') == '20B82', 'Unexpected rootfs patch profile.')
-    require(record.get('source_lock_sha256') == digest_file(project.root / 'profiles/rootfs-reference.json', ('sha256',))['sha256'],
+    require(record.get('schema') == 1 and record.get('build') == project.profile['target']['build'], 'Unexpected rootfs patch profile.')
+    require(record.get('source_lock_sha256') == digest_file(project.profile_path('rootfs-reference.json'), ('sha256',))['sha256'],
             'Staged patches belong to another rootfs reference profile.')
     for name in ('with-ssh', 'without-ssh'):
         item = record['variants'][name]

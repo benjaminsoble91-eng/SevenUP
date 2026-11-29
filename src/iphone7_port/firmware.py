@@ -45,7 +45,11 @@ def locate_sources(project: Project, *, allow_missing=False) -> dict:
 
 
 def verify_source(path: Path, source: dict) -> tuple[dict, dict]:
-    require(path.stat().st_size == source["size"], f"Unexpected IPSW size: {path.name}")
+    if source.get("size") is None:
+        # Research targets may pin only Apple's published MD5/SHA1; both are still enforced below.
+        require(source.get("md5") and source.get("sha1"), f"Unpinned IPSW checksums: {path.name}")
+    else:
+        require(path.stat().st_size == source["size"], f"Unexpected IPSW size: {path.name}")
     say(f"Checking MD5, SHA1, and recording SHA256: {path.name}", 'info')
     hashes = digest_file(path)
     require(hashes["md5"] == source["md5"] and hashes["sha1"] == source["sha1"],

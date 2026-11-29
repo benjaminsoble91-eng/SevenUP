@@ -85,16 +85,61 @@ def load_json(path: Path, default=None):
     return json.loads(path.read_text())
 
 
+DEFAULT_TARGET = "20B82"
+
+# Profiles that describe the iPhone 7 stock/bootstrap side or host tooling and
+# are therefore valid for every target. Everything else is build-specific: a
+# non-default target must ship its own copy, so 16.1 hashes and addresses are
+# never silently applied to a different iPad build.
+SHARED_PROFILES = {"stock-resources.json", "dependencies.lock.json", "toolchain-reference.json"}
+
+
+def selected_target(explicit=None) -> str:
+    target = explicit or os.environ.get("SEVENUP_TARGET") or DEFAULT_TARGET
+    require(target.replace("-", "").replace("_", "").isalnum(), f"Invalid target name: {target!r}")
+    return target
+
+
 class Project:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, target: str | None = None):
         self.root = root.resolve()
-        self.work = self.root / "work"
-        self.output = self.root / "output"
+        self.target = selected_target(target)
+        self.default_target = self.target == DEFAULT_TARGET
+        if self.default_target:
+            self.target_dir = self.root / "profiles"
+            self.work = self.root / "work"
+            self.output = self.root / "output"
+        else:
+            self.target_dir = self.root / "profiles/targets" / self.target
+            require(self.target_dir.is_dir(), f"Unknown target {self.target}: {self.target_dir} does not exist.")
+            # Separate state so 16.1 caches, receipts and boot bundles are never mixed with research builds.
+            self.work = self.root / "work/targets" / self.target
+            self.output = self.root / "output/targets" / self.target
         self.host_arch = host_arch()
-        self.profile = load_json(self.root / "profiles/d10-20b82.json")
-        self.sources = load_json(self.root / "profiles/sources.lock.json")["sources"]
+        self.profile = load_json(self.profile_path("target.json" if not self.default_target else "d10-20b82.json"))
+        # A research target has unverified checkpoints that are recorded instead of enforced.
+        self.research = bool(self.profile.get("research", False))
+        self.sources = load_json(self.profile_path("sources.lock.json"))["sources"]
         # Configuration is fixed by the bundled profiles. Legacy local.json
         # files are deliberately not read.
+
+    def profile_path(self, name: str) -> Path:
+        """Resolve a profile for the selected target without cross-target fallback."""
+        require(Path(name).name == name, f"Unexpected profile name: {name}")
+        if self.default_target or name in SHARED_PROFILES:
+            return self.root / "profiles" / name
+        path = self.target_dir / name
+        require(path.is_file(), f"Target {self.target} has no {name} yet. This stage has not been ported to "
+                                f"{self.target}; see PORTING_NOTES.md.")
+        return path
+
+    def research_record(self, key: str, value) -> None:
+        """Remember a hash observed in research mode so it can be reviewed and pinned later."""
+        require(self.research, "Research records are only written for research targets.")
+        path = self.work / "research-observed.json"
+        data = load_json(path, {"schema": 1, "target": self.target, "observed": {}})
+        data["observed"][key] = {"at": utc_now(), "value": value}
+        save_json(path, data)
 
     def initialize(self):
         for path in [self.work, self.output, self.root / "logs"]:

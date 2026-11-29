@@ -24,7 +24,7 @@ def views(k,n):
 def apply(source,donor,project,work):
     k,d=KC(source),KC(donor)
     O=work
-    profile=project.root/'profiles/homer-uart-abi.json'
+    profile=project.profile_path('homer-uart-abi.json')
     assert not any(OLD in e.get('OSBundleLibraries',{})for e in k.kexts.values())
     private,review,patches,original_finish,skip,expand=prepare(d,k,profile)
     def compile_blob(address,source,imports,folder,entry):

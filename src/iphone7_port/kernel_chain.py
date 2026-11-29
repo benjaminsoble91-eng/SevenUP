@@ -22,32 +22,37 @@ from .kc import KC
 from .kernel_image import package
 
 
-def rebuild(project, through='HC3', *, fresh=False):
+def rebuild(project, through=None, *, fresh=False, attempt_unported=False):
     project.initialize()
     with (project.work / 'kernel-build.lock').open('a+') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             require(False, 'Another kernel build is already running for this project. Wait for it to finish.')
+        through = through or final_stage(project)
         if fresh:
             from .core import Project
             folder = Path(tempfile.mkdtemp(prefix='kernel-fresh-', dir=project.work))
             (folder / 'extracted').symlink_to(project.work / 'extracted', target_is_directory=True)
-            isolated = Project(project.root)
+            isolated = Project(project.root, project.target)
             isolated.work = folder
-            raw = _rebuild(isolated, through)
-            if through == 'HC3':
+            raw = _rebuild(isolated, through, attempt_unported)
+            if through == final_stage(project):
                 project.record('kernel', isolated.stage('kernel'))
                 project.record('kernel-clean-validation', {'workspace': str(folder), 'raw_sha256': digest_file(raw, ('sha256',))['sha256'],
                                'all_stages_rebuilt': True, 'prior_kernel_cache_used': False})
             return raw
-        return _rebuild(project, through)
+        return _rebuild(project, through, attempt_unported)
 
 
-def _rebuild(project, through):
+def final_stage(project):
+    return load_json(project.profile_path('kernel-stages.json'))['target']
+
+
+def _rebuild(project, through, attempt_unported=False):
     require(__debug__, 'Kernel reconstruction requires Python assertions; do not use python -O.')
     project.initialize()
-    lock = load_json(project.root / 'profiles/kernel-stages.json')
+    lock = load_json(project.profile_path('kernel-stages.json'))
     stages = lock['stages']
     require(through in {s['id'] for s in stages}, f'Unknown kernel stage {through}.')
     prepare_research_input(project, 'ipad_target')
@@ -57,18 +62,26 @@ def _rebuild(project, through):
     completed = []
     for stage in stages:
         actual = digest_file(source, ('sha256',))['sha256']
-        require(actual == stage['input_raw_sha256'], f"Kernel input checkpoint failed before {stage['id']}.")
+        expected_in, expected_out = stage.get('input_raw_sha256'), stage.get('output_raw_sha256')
+        if expected_in is None:
+            require(project.research, f"Stage {stage['id']} has no pinned input hash.")
+        else:
+            require(actual == expected_in, f"Kernel input checkpoint failed before {stage['id']}.")
         destination = target / stage['name']
         output = destination / 'kernelcache.raw'
         if destination.exists():
             receipt = load_json(destination / 'receipt.json')
-            require(receipt['input_raw_sha256'] == actual and
-                    digest_file(output, ('sha256',))['sha256'] == stage['output_raw_sha256'],
+            require(receipt['observed_input_raw_sha256' if expected_in is None else 'input_raw_sha256'] == actual and
+                    digest_file(output, ('sha256',))['sha256'] == (expected_out or receipt['observed_output_raw_sha256']),
                     f"Cached kernel checkpoint changed: {stage['id']}")
             say(f"VERIFIED cached kernel checkpoint: {stage['id']}", 'success')
         else:
             require(stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
                     f"Stage {stage['id']} is not ported yet. Earlier verified checkpoints are preserved; no final kernel was published.")
+            if stage.get('ported') is False:
+                require(attempt_unported, f"Stage {stage['id']} has not been ported to {project.target} yet. "
+                        f"Re-run with --attempt-unported to try the 16.1 recipe and see exactly where it breaks.")
+                say(f"ATTEMPTING unported stage {stage['id']}: 16.1 addresses and ABI data are expected to fail.", 'warning')
             staging = Path(tempfile.mkdtemp(prefix='.' + stage['id'] + '-', dir=target))
             try:
                 if stage['id'] == 'CH1':
@@ -80,7 +93,7 @@ def _rebuild(project, through):
                 elif stage['id'] == 'DS2':
                     prepare_bootstrap_donor(project)
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
-                    data, edits = kernel_d2333.apply(source, donor, project.root / 'profiles/d2333-bindings.json', staging)
+                    data, edits = kernel_d2333.apply(source, donor, project.profile_path('d2333-bindings.json'), staging)
                 elif stage['id'] == 'AG1':
                     data, edits = kernel_ag1.apply(source, project, staging)
                 elif stage['id'] == 'AU3':
@@ -91,7 +104,7 @@ def _rebuild(project, through):
                 elif stage['id'] == 'AU4':
                     prepare_bootstrap_donor(project)
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
-                    bindings, review = kernel_vmca.bind(KC(donor), KC(source), project.root / 'profiles/virtualmca-bindings.json')
+                    bindings, review = kernel_vmca.bind(KC(donor), KC(source), project.profile_path('virtualmca-bindings.json'))
                     data, edits = kernel_transplant.apply(source, donor, staging,
                         'com.apple.driver.AppleDPDisplay', 'com.apple.driver.AppleVirtualMCA',
                         b'\x1b[35mAU3:%.128s\x1b[0m\n\0', b'\x1b[35mAU4:%.128s\x1b[0m\n\0',
@@ -107,7 +120,7 @@ def _rebuild(project, through):
                 elif stage['id'] == 'MG1':
                     prepare_bootstrap_donor(project)
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
-                    private, review, slots, extra, patches, finish = kernel_maggie.prepare(KC(donor), KC(source), project.root / 'profiles/maggie-abi.json')
+                    private, review, slots, extra, patches, finish = kernel_maggie.prepare(KC(donor), KC(source), project.profile_path('maggie-abi.json'))
                     data, edits = kernel_transplant.apply(source, donor, staging,
                         kernel_maggie.OLD, kernel_maggie.NAME, b'\x1b[35mAU6:%.128s\x1b[0m\n\0', b'\x1b[35mMG1:%.128s\x1b[0m\n\0',
                         private_bindings=private, private_review=review, slot_overrides=slots,
@@ -118,7 +131,7 @@ def _rebuild(project, through):
                 elif stage['id'] == 'BT1':
                     prepare_bootstrap_donor(project)
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
-                    private, review = kernel_battery.prepare(KC(donor), KC(source), project.root / 'profiles/d2333-bindings.json', project.root / 'profiles/battery-bindings.json')
+                    private, review = kernel_battery.prepare(KC(donor), KC(source), project.profile_path('d2333-bindings.json'), project.profile_path('battery-bindings.json'))
                     def tag(entry):
                         entry['IOKitPersonalities']['Tigris']['BT1-PortSource'] = 'D10 iOS15.6 SN2400, native16 dependencies'
                     data, edits = kernel_transplant.apply(source, donor, staging,
@@ -128,7 +141,7 @@ def _rebuild(project, through):
                 elif stage['id'] == 'MC1':
                     prepare_bootstrap_donor(project)
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
-                    private, review, slots, patches, extra, skip, finish = kernel_microphone.prepare(KC(donor), KC(source), project.root / 'profiles/microphone-abi.json')
+                    private, review, slots, patches, extra, skip, finish = kernel_microphone.prepare(KC(donor), KC(source), project.profile_path('microphone-abi.json'))
                     data, edits = kernel_transplant.apply(source, donor, staging,
                         kernel_microphone.OLD, kernel_microphone.NAME, b'\x1b[32mBT1:%.128s\x1b[0m\n\0', b'\x1b[33mMC1:%.128s\x1b[0m\n\0',
                         private_bindings=private, private_review=review, slot_overrides=slots, donor_word_patches=patches,
@@ -151,7 +164,7 @@ def _rebuild(project, through):
                     function = kernel_uart_fixes.hu10 if stage['id'] == 'HU10' else kernel_uart_fixes.hu11
                     data, edits = function(source, donor, meta)
                 elif stage['id'] == 'HU12':
-                    data, edits = kernel_uart_fixes.hu12(source, project.root / 'profiles/homer-management.json')
+                    data, edits = kernel_uart_fixes.hu12(source, project.profile_path('homer-management.json'))
                 elif stage['id'] == 'HC1':
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
                     data, edits = kernel_homer_consumer.apply(source, donor, project, staging)
@@ -161,32 +174,38 @@ def _rebuild(project, through):
                 else:
                     data, edits = kernel_base.apply(stage['id'], source, project, staging)
                 result = hashlib.sha256(data).hexdigest()
-                if result != stage['output_raw_sha256']:
+                if expected_out is None:
+                    # Research: nothing to compare against yet. Keep the build and record what it produced.
+                    project.research_record(f"kernel-stage/{stage['id']}", {'input': actual, 'output': result})
+                    say(f"RESEARCH: stage {stage['id']} built UNVERIFIED (output {result[:16]}...). Boot-test before pinning.", 'warning')
+                elif result != expected_out:
                     failure = project.work / 'kernel-failures' / stage['id']
                     failure.mkdir(parents=True, exist_ok=True)
                     (failure / 'kernelcache.raw').write_bytes(data)
                     save_json(failure / 'comparison.json', {'expected': stage['output_raw_sha256'], 'actual': result})
-                require(result == stage['output_raw_sha256'], f"Full kernel output differs at stage {stage['id']}; refusing this checkpoint.")
+                require(expected_out is None or result == expected_out, f"Full kernel output differs at stage {stage['id']}; refusing this checkpoint.")
                 raw = staging / 'kernelcache.raw'
                 raw.write_bytes(data)
                 before, after = KC(source), KC(raw)
                 require(before.segments == after.segments and (stage['id'] in {'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
                         f"Unexpected base-stage Mach-O or prelink change: {stage['id']}")
-                receipt = {**stage, 'edits': edits, 'full_raw_hash_match': True,
+                receipt = {**stage, 'edits': edits, 'full_raw_hash_match': expected_out is not None,
+                           'observed_input_raw_sha256': actual, 'observed_output_raw_sha256': result,
                            'unchanged_outer_layout': True, 'prelink_changed': before.xml != after.xml}
                 save_json(staging / 'receipt.json', receipt)
                 publish_directory(staging, destination)
-                say(f"BUILT kernel checkpoint: {stage['id']} / full payload matches the historical artifact", 'success')
+                if expected_out is not None:
+                    say(f"BUILT kernel checkpoint: {stage['id']} / full payload matches the historical artifact", 'success')
             except BaseException:
                 shutil.rmtree(staging, ignore_errors=True)
                 raise
         completed.append(stage['id'])
         source = output
         project.record('kernel-chain', {'completed': completed, 'last_stage': stage['id'],
-                       'last_raw': str(output), 'last_raw_sha256': stage['output_raw_sha256'],
-                       'clean_rebuild_complete': stage['id'] == 'HC3'})
+                       'last_raw': str(output), 'last_raw_sha256': digest_file(output, ('sha256',))['sha256'],
+                       'clean_rebuild_complete': stage['id'] == final_stage(project)})
         if stage['id'] == through:
-            if through == 'HC3':
+            if through == final_stage(project):
                 package(project, output)
             return output
     raise RuntimeError('Kernel stage traversal did not reach its requested target.')

@@ -9,7 +9,7 @@ from .core import digest_file, load_json, require
 
 
 def dependency(project, relative):
-    lock = project.root / 'profiles/dependencies.lock.json'
+    lock = project.profile_path('dependencies.lock.json')
     if not lock.is_file():
         return None
     profile = load_json(lock)

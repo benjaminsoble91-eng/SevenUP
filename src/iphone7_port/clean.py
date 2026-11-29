@@ -47,12 +47,16 @@ def clean(project: Project, *, install_only=False, all_files=False):
         say('FULL CLEAN: removing all generated state, boot bundles, captured SEP/IM4M and D10 files, logs, and IPSW archives. You will need to prepare everything again before booting iOS16.', 'warning')
         targets = [project.work, project.output, project.root / 'logs']
         targets.extend(cache_directories(project.root))
+        if not project.default_target:
+            # IPSWs, logs and the 16.1 workspace are shared; a research target only owns its own folders.
+            say(f'Target {project.target}: only work/targets/{project.target} and output/targets/{project.target} are removed. Shared IPSWs, logs and the iOS 16.1 workspace are kept.', 'warning')
+            targets = [project.work, project.output]
         inputs = project.root / 'inputs'
         ipsws = inputs / 'ipsw'
         require(not inputs.is_symlink() and not ipsws.is_symlink(), 'Refusing symbolic firmware input directories. Nothing was cleaned.')
         if ipsws.exists():
             require(ipsws.is_dir(), 'Expected inputs/ipsw to be a directory. Nothing was cleaned.')
-            firmware = [path for path in ipsws.iterdir() if path.suffix.lower() == '.ipsw']
+            firmware = [path for path in ipsws.iterdir() if path.suffix.lower() == '.ipsw'] if project.default_target else []
     else:
         say('IPSW files will NOT be deleted. Boot bundles, device tickets, captured D10 resources, build files and installation progress are preserved.', 'warning')
         targets = [project.work / name for name in ('install-media', 'install-patches', 'install-tools', 'rootfs-source')]

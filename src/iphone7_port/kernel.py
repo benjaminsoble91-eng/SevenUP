@@ -11,10 +11,21 @@ from .firmware import resource
 from .img4 import split_image
 
 
+def pinned(project: Project, expected, actual: str, key: str, message: str) -> bool:
+    """Enforce a pinned hash, or record it when a research target has not pinned it yet."""
+    if expected is None:
+        require(project.research, f"No pinned hash for {key}. " + message)
+        project.research_record(key, actual)
+        say(f"RESEARCH: {key} is unpinned; observed {actual[:16]}... recorded in research-observed.json", 'warning')
+        return False
+    require(actual == expected, message)
+    return True
+
+
 def prepare_bootstrap_donor(project: Project) -> dict:
     """Apply SSHRD changes once and require the exact historical 15.6 donor."""
     source = resource(project, "iphone7_bootstrap", "KernelCache")
-    lock = load_json(project.root / "profiles/kernel-reference.json")
+    lock = load_json(project.profile_path("kernel-reference.json"))
     expected = lock["research_input_raw_sha256"]["iphone7_bootstrap"]
     destination = project.work / "kernel-inputs/iphone7_bootstrap"
     if destination.exists():
@@ -58,7 +69,7 @@ def prepare_research_input(project: Project, role: str) -> dict:
     if role == "iphone7_bootstrap":
         return prepare_bootstrap_donor(project)
     require(role in {"ipad_target", "iphone8_donor"}, "Unsupported kernel input role.")
-    lock = load_json(project.root / "profiles/kernel-reference.json")
+    lock = load_json(project.profile_path("kernel-reference.json"))
     recipe = lock["input_recipes"][role]
     source = resource(project, role, "KernelCache")
     destination = project.work / "kernel-inputs" / role
@@ -66,27 +77,30 @@ def prepare_research_input(project: Project, role: str) -> dict:
         record = load_json(destination / "receipt.json")
         require(record["source_sha256"] == digest_file(source, ("sha256",))["sha256"], "Kernel input source changed.")
         actual = digest_file(destination / "kernel.research.raw", ("sha256",))["sha256"]
-        require(actual == lock["research_input_raw_sha256"][role], "Cached research kernel input changed.")
+        expected = lock["research_input_raw_sha256"][role]
+        require(actual == (expected if expected is not None else record["raw_sha256"]), "Cached research kernel input changed.")
         return record
     destination.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".input-", dir=destination.parent))
     try:
         raw, result = work / "kernel.source.raw", work / "kernel.research.raw"
         project.run([project.tool("img4"), "-i", source, "-o", raw])
-        require(digest_file(raw, ("sha256",))["sha256"] == recipe["pristine_raw_sha256"], "Pristine kernel input hash mismatch.")
+        pinned(project, recipe["pristine_raw_sha256"], digest_file(raw, ("sha256",))["sha256"],
+               f"kernel-input/{role}/pristine_raw_sha256", "Pristine kernel input hash mismatch.")
         if recipe["mode"] == "KPlooshFinder":
             project.run([project.tool("KPlooshFinder"), raw, result])
         else:
             require(recipe["mode"] == "pristine", "Unknown kernel input transform.")
             shutil.copyfile(raw, result)
         actual = digest_file(result, ("sha256",))["sha256"]
-        require(actual == lock["research_input_raw_sha256"][role], "Normalized kernel does not match the historical research input.")
+        matched = pinned(project, lock["research_input_raw_sha256"][role], actual,
+                         f"kernel-input/{role}/research_input_raw_sha256", "Normalized kernel does not match the historical research input.")
         record = {"role": role, "mode": recipe["mode"], "source_sha256": digest_file(source, ("sha256",))["sha256"],
-                  "raw_sha256": actual, "historical_input_match": True}
+                  "raw_sha256": actual, "historical_input_match": matched}
         save_json(work / "receipt.json", record)
         publish_directory(work, destination)
         project.record("kernel-input-" + role, record)
-        say(f"Kernel input verified: {role}, transform={recipe['mode']}, historical input is byte-identical.", 'success')
+        say(f"Kernel input {'verified' if matched else 'prepared (unpinned)'}: {role}, transform={recipe['mode']}.", 'success')
         return record
     except BaseException:
         shutil.rmtree(work, ignore_errors=True)
@@ -99,7 +113,7 @@ def import_reference(project: Project, source: Path):
     This accepts only the frozen local artifact, never an arbitrary patched kernel.
     It is not represented as a clean-IPSW rebuild and is not redistributable input.
     """
-    lock = load_json(project.root / "profiles/kernel-reference.json")
+    lock = load_json(project.profile_path("kernel-reference.json"))
     require(source.is_file(), f"Kernel reference does not exist: {source}")
     hashes = digest_file(source)
     require(hashes["md5"] == lock["image_md5"] and hashes["sha256"] == lock["image_sha256"],
@@ -124,14 +138,16 @@ def import_reference(project: Project, source: Path):
 
 def reference(project: Project) -> Path:
     stage = project.stage("kernel")
-    lock = load_json(project.root / "profiles/kernel-reference.json")
+    lock = load_json(project.profile_path("kernel-reference.json"))
     path = Path(stage["image"])
     require(stage['mode'] in {'verified-local-reference', 'source-rebuilt'}, 'Unknown staged kernel mode.')
     expected = stage['image_hashes']['sha256'] if stage['mode'] == 'source-rebuilt' else lock['image_sha256']
     require(path.is_file() and digest_file(path, ("sha256",))["sha256"] == expected, "Staged kernel reference changed.")
     if stage['mode'] == 'source-rebuilt':
         import hashlib
-        require(stage.get('clean_rebuild_complete') and stage['raw_sha256'] == lock['raw_sha256'] and
-                hashlib.sha256(split_image(path.read_bytes())[0]).hexdigest() == lock['im4p_sha256'],
+        raw_lock = lock['raw_sha256'] if lock['raw_sha256'] is not None else (stage['raw_sha256'] if project.research else None)
+        im4p_lock = lock['im4p_sha256'] if lock['im4p_sha256'] is not None else (stage.get('im4p_sha256') if project.research else None)
+        require(stage.get('clean_rebuild_complete') and raw_lock and stage['raw_sha256'] == raw_lock and
+                hashlib.sha256(split_image(path.read_bytes())[0]).hexdigest() == im4p_lock,
                 'Source-built kernel acceptance record changed.')
     return path

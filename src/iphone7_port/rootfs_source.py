@@ -42,8 +42,8 @@ def checked_file(root, relative, size, sha256):
 
 
 def recipes(project):
-    data = load_json(project.root / 'profiles/rootfs-recipes.json')
-    lock = load_json(project.root / 'profiles/rootfs-reference.json')
+    data = load_json(project.profile_path('rootfs-recipes.json'))
+    lock = load_json(project.profile_path('rootfs-reference.json'))
     require(data.get('schema') == 1 and data.get('build') == '20B82' and data.get('stock_build') == '19H422',
             'Unexpected rootfs recipe version.')
     expected = {row['path']: row for row in lock['files']}

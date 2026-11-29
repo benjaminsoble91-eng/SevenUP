@@ -33,9 +33,15 @@ def compress(data):
 
 
 def package(project, raw):
-    lock = load_json(project.root / 'profiles/kernel-reference.json')
+    lock = load_json(project.profile_path('kernel-reference.json'))
     data = raw.read_bytes()
-    require(len(data) == lock['raw_size'] and hashlib.sha256(data).hexdigest() == lock['raw_sha256'], 'HC3 raw acceptance hash mismatch.')
+    raw_sha256 = hashlib.sha256(data).hexdigest()
+    research = lock['raw_sha256'] is None
+    if research:
+        require(project.research, 'Kernel acceptance hash is not pinned for this target.')
+        project.research_record('kernel/raw_sha256', raw_sha256)
+    else:
+        require(len(data) == lock['raw_size'] and raw_sha256 == lock['raw_sha256'], 'HC3 raw acceptance hash mismatch.')
     source = resource(project, 'ipad_target', 'KernelCache').read_bytes()
     fields = children(source)
     require(len(fields) == 5 and fields[0][1] == b'IM4P' and fields[1][1] == b'krnl' and
@@ -43,8 +49,12 @@ def package(project, raw):
     encoded = compress(data)
     payload = pack(0x30, b''.join(pack(0x16, b'rkrn') if i == 1 else pack(4, encoded) if i == 3 else row[2]
                                   for i,row in enumerate(fields)))
-    require(hashlib.sha256(payload).hexdigest() == lock['im4p_sha256'],
-            'Raw HC3 matches, but compressed IM4P differs. Check compressor/toolchain versions before publishing.')
+    im4p_sha256 = hashlib.sha256(payload).hexdigest()
+    if research:
+        project.research_record('kernel/im4p_sha256', im4p_sha256)
+    else:
+        require(im4p_sha256 == lock['im4p_sha256'],
+                'Raw HC3 matches, but compressed IM4P differs. Check compressor/toolchain versions before publishing.')
     capture = project.read_state()['stages'].get('capture')
     if capture:
         ticket = Path(capture['ticket']).read_bytes()
@@ -68,8 +78,8 @@ def package(project, raw):
             require(first.read_bytes() == second.read_bytes() == data, 'Independent IMG4 decoders disagree with HC3.')
             require(split_image(path.read_bytes()) == (payload, ticket), 'Final IMG4 metadata or ticket changed.')
             record = {'mode': 'source-rebuilt', 'image': str(destination / 'kernelcache.img4'),
-                      'image_hashes': digest_file(path), 'raw_sha256': lock['raw_sha256'],
-                      'im4p_sha256': lock['im4p_sha256'], 'clean_rebuild_complete': True,
+                      'image_hashes': digest_file(path), 'raw_sha256': raw_sha256,
+                      'im4p_sha256': im4p_sha256, 'clean_rebuild_complete': True, 'research_unverified': research,
                       'ticket_kind': ticket_kind, 'raw': str(raw), 'decoder_checks_passed': True}
             save_json(staging / 'receipt.json', record)
             publish_directory(staging, destination)
@@ -81,6 +91,9 @@ def package(project, raw):
         record = load_json(destination / 'receipt.json')
         require((destination / 'kernelcache.img4').read_bytes() == image, 'Existing source-built image changed.')
     project.record('kernel', record)
-    say('Source-built HC3 accepted: raw kernel and complete compressed IM4P are byte-identical to the reference.', 'success')
+    if research:
+        say(f'RESEARCH kernel packaged for {project.target}: UNVERIFIED, boot-test it and pin the hashes once it works.', 'warning')
+    else:
+        say('Source-built HC3 accepted: raw kernel and complete compressed IM4P are byte-identical to the reference.', 'success')
     say(f'Generated image: {destination / "kernelcache.img4"}', 'info')
     return record

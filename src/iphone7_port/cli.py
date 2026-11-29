@@ -29,7 +29,10 @@ def parser():
     root = argparse.ArgumentParser(description="Experimental iPhone 7 Global / iOS 16.1 preparation tool")
     root.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[2])
     root.add_argument("--version", action="version", version=__version__)
+    root.add_argument("--target", help="Port target under profiles/targets (default 20B82 / iOS 16.1; also SEVENUP_TARGET)")
     commands = root.add_subparsers(dest="command")
+    survey = commands.add_parser("survey", help="Research: report kernel format and transplant slot/donor kexts for the selected target; no phone required")
+    survey.add_argument("--json", type=Path, help="Also write the full report to this file")
     commands.add_parser("start", help="Confirm each prerequisite and prepare firmware resources; never boots automatically")
     commands.add_parser("confirm", help="Confirm every prerequisite individually")
     commands.add_parser("status", help="Show local progress without exposing device identifiers")
@@ -43,7 +46,8 @@ def parser():
     inputs = commands.add_parser("kernel-input", help="Reproduce a pinned research kernel input, preserving its original patch state")
     inputs.add_argument("role", choices=["iphone7_bootstrap", "ipad_target", "iphone8_donor"])
     chain = commands.add_parser("kernel-build", help="Rebuild source kernel stages with full historical raw-hash checkpoints")
-    chain.add_argument("--through", default="HC3", help="Stop after an explicit historical checkpoint (default: HC3)")
+    chain.add_argument("--through", default=None, help="Stop after an explicit checkpoint (default: the target's final stage, HC3 for 16.1)")
+    chain.add_argument("--attempt-unported", action="store_true", help="Research: run stages not yet ported to this target to locate the first mismatch")
     chain.add_argument("--fresh", action="store_true", help="Rebuild in an empty private workspace, reusing only verified IPSW components")
     source = commands.add_parser("prepare", help="Verify MD5/SHA1 and safely extract pinned IPSW components")
     source.add_argument("--verify-only", action="store_true")
@@ -108,7 +112,13 @@ def doctor(project: Project):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    project = Project(args.project)
+    try:
+        project = Project(args.project, args.target)
+    except PortError as exc:
+        say(str(exc), 'error')
+        return 2
+    if project.research:
+        say(f"RESEARCH TARGET {project.target}: unpinned checkpoints are recorded, not verified. Experimental phone only.", 'warning')
     try:
         if args.command is None:
             say("iPhone 7 Global / iOS 16.1 Port Tool (development preview)", 'title')
@@ -122,6 +132,9 @@ def main(argv=None):
             say("Resources prepared. Next: './run.sh fetch-bootstrap', then './run.sh kernel-build'. No device action has started.", 'success')
         elif args.command == "confirm":
             confirm_preconditions(project)
+        elif args.command == "survey":
+            from .survey import run_survey
+            run_survey(project, args.json)
         elif args.command == "status":
             print(json.dumps({key: {"at": value["at"]} for key, value in project.read_state()["stages"].items()}, indent=2))
         elif args.command == "doctor":
@@ -140,7 +153,7 @@ def main(argv=None):
                 fetch_bootstrap(project)
             prepare_research_input(project, args.role)
         elif args.command == "kernel-build":
-            rebuild(project, args.through, fresh=args.fresh)
+            rebuild(project, args.through, fresh=args.fresh, attempt_unported=args.attempt_unported)
         elif args.command == "device":
             query_device(project)
         elif args.command == "kernel":

@@ -10,7 +10,7 @@ from .core import digest_file, load_json, publish_directory, require
 
 
 def spec(project):
-    data = load_json(project.root / 'profiles/stock-resources.json')
+    data = load_json(project.profile_path('stock-resources.json'))
     require(data.get('schema') == 1 and data.get('build') == '19H422', 'Unexpected stock-resource profile.')
     for row in data['files']:
         path = PurePosixPath(row['path'])

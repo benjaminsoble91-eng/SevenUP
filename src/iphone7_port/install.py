@@ -139,8 +139,8 @@ def verify_ramdisk(project, ssh):
             version[key.strip()] = value.strip()
     require(version.get('ProductVersion') == project.profile['target']['version'] and
             version.get('BuildVersion') == project.profile['target']['build'],
-            'sw_vers must report iOS 16.1 / 20B82. Boot the prepared 16.1 SSHRD first.')
-    say('SSHRD sw_vers verified: iOS 16.1 / 20B82.', 'success')
+            f"sw_vers must report iOS {project.profile['target']['version']} / {project.profile['target']['build']}. Boot the prepared SSHRD first.")
+    say(f"SSHRD sw_vers verified: iOS {project.profile['target']['version']} / {project.profile['target']['build']}.", 'success')
     require(ramdisk_root(ssh.run('/sbin/mount')),
             'The root filesystem is not a ramdisk. Never run the installer in full iOS.')
     say('Reading live device identity from the registry.')
@@ -197,7 +197,7 @@ def install_rootfs(project, ssh, media):
         token = 'DELETE ' + ' '.join(volume['device'].removeprefix('/dev/') for volume in old)
         confirm_action('These existing additional volumes will be permanently removed before disk1s8 is recreated. Stock disk1s1 through disk1s7 are retained.', token)
     else:
-        confirm_action('Create disk1s8 and install the iPad-based iOS16.1 root filesystem. Stock disk1s1 through disk1s7 are retained.', 'INSTALL DISK1S8')
+        confirm_action(f"Create disk1s8 and install the iPad-based iOS {project.profile['target']['version']} root filesystem. Stock disk1s1 through disk1s7 are retained.", 'INSTALL DISK1S8')
     initial = inspect(ssh)
     require(initial == info, 'APFS layout changed during confirmation. Run the command again.')
     # Every stock and additional container volume must be unmounted, not just /mnt8.
@@ -230,10 +230,10 @@ def install_rootfs(project, ssh, media):
     final = inspect(ssh)
     require(final['uuid'] == info['uuid'] and set(final['volumes']) == set(range(1, 9)), 'Unexpected APFS layout after invert.')
     version = ssh.target_version()
-    require(version.get('ProductVersion') == '16.1' and version.get('ProductBuildVersion') == '20B82', 'Inverted rootfs is not 16.1 / 20B82.')
+    require(version.get('ProductVersion') == project.profile['target']['version'] and version.get('ProductBuildVersion') == project.profile['target']['build'], 'Inverted rootfs does not match the selected target build.')
     record = {'installation_id': uuid.uuid4().hex, 'ecid': project.stage('device')['identity']['ECID'],
               'container_uuid': final['uuid'], 'volume_uuid': final['volumes'][8]['uuid'],
-              'root_sha256': media['artifacts']['root']['sha256'], 'volume': VOLUME, 'build': '20B82'}
+              'root_sha256': media['artifacts']['root']['sha256'], 'volume': VOLUME, 'build': project.profile['target']['build']}
     require(ssh.run(f'if [ -e {MARKER} ] || [ -L {MARKER} ]; then echo EXISTS; fi').strip() == '', 'Unexpected installation marker in the source rootfs.')
     ssh.script(f"printf '%s\\n' {shlex.quote(json.dumps(record))} > {MARKER}\nchmod 600 {MARKER}\nsync\n")
     project.record('install-rootfs', record)
