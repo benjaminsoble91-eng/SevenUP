@@ -134,7 +134,7 @@ reader has to be written before anything else. `survey` checks this first.
 Every extra is off by default, backs up what it changes, and has an uninstall.
 Each is tested on 16.1 first and then carried to 17.
 
-- **Jailbreak (palera1n-style).** palera1n's own boot chain can't boot the port,
+- **Jailbreak (checkm8).** Bootrom-based like palera1n, but its own stack. palera1n's own boot chain can't boot the port,
   but the kernel already has rootful patches (stage `H_G_palera_rootful`) and
   relaxed code signing. What's missing is userland: install the rootful
   Procursus bootstrap, Sileo and ElleKit onto disk1s8. Biggest unknown: whether
