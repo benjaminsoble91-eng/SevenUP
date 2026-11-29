@@ -202,6 +202,64 @@ trailer** (`b2fe95b4…`), so the monitor matches the kernel build it shipped wi
 IMG4 yet: n66 has no ticket until `capture`, and `package` wraps it once a capture exists.
 Tests: `tests/test_kernel_lzss.py` (container rules, bpatch format).
 
+### KPP plan for a full system boot (2026-11-29, research; no boot yet)
+
+**What KPP is.** On A7–A9, Kernel Patch Protection (a.k.a. WatchTower) is a Secure-Monitor
+binary that runs at EL3 — the 0xC000 Mach-O trailer this project carries byte-for-byte on the
+kernelcache IM4P (A10 uses hardware KTRR instead and ships no trailer). iBoot loads it and
+installs it before XNU. It then re-checks **`__TEXT` and `__DATA.__const`** periodically and
+panics if they change. The checks fire on an FPU trap ("tick") and an IRQ ("tock") — xerub,
+*Tick Tock*; ranges confirmed by kpwn/iOSRE's KPP note.
+
+**The key fact for this port: KPP guards against *runtime* change, not boot-time patches.**
+KPP has no copy of Apple's signed hashes; it snapshots the kernel's RO regions *as loaded*
+and then enforces that they stay constant. Every edit SevenUP makes is a **static** kernelcache
+patch baked into the HC3 image (the engine reproduces a byte-identical raw kernel + IM4P):
+base `__TEXT` patches NB1–NB6, whole-kext slot transplants and vtables in `__PRELINK`/`__const`,
+the NT4 prelink-XML personality. All of it is in memory *before* KPP initializes, so it becomes
+KPP's baseline. This is categorically unlike a runtime jailbreak (tfp0, live `__TEXT` patching
+to disable codesigning) — which is exactly what trips KPP and why checkra1n/pongoOS own EL3 to
+skip the monitor. **Static patches alone should not trip KPP, on a short SSHRD boot or a full
+one.** (This refines the earlier conservative "long boot may panic" note.)
+
+**So the real failure mode to watch for** is a *runtime* divergence in `__TEXT`/`__DATA.__const`
+after KPP's snapshot:
+- a transplanted driver (Apple's own 15.x/16.1 code) that writes to its own `__const` at
+  runtime. The engine already proves no byte changed outside each slot/prelink/marker and checks
+  vtables slot-by-slot, so this is unlikely but unproven on hardware.
+- kernel-slide relocation rewriting prelink pointers *after* the snapshot. Stock XNU slides
+  before KPP installs, so this is a non-issue unless a transplant moved a pointer KPP's range
+  covers — to be confirmed by the boot.
+- the NB5 rootful / codesign relaxation: it is a static `__TEXT` check-patch (baked in), so KPP
+  snapshots it already patched. Fine *unless* any part turns out to patch live — it does not today.
+
+**Plan for the first full boot.**
+1. Boot with the KPP monitor left in place (no bypass). Grounded expectation: no KPP panic,
+   because the patches are static. The retained panic renderer + `panic-wait-forever=1 -v` in
+   `system_boot_args` capture anything.
+2. Identify a KPP panic by its signature if one occurs: a Secure-Monitor/`WatchTower` panic
+   (the fault is reported from EL3, not a normal XNU backtrace), typically right after an FPU
+   or timer event rather than at the patch site. Capture the panic log; do not retry blindly.
+3. If — and only if — KPP panics, it means something diverges at runtime. Diagnose which region
+   from the panic, then take the **minimal** route:
+   - **C (Pangu9 route), preferred:** move that one patch out of `__TEXT`/`__const` into a
+     data-structure patch (Pangu9 relocated AMFI MAC-policy hooks this way). Smallest change.
+   - **B (kok3shi9 route):** neutralize the KPP monitor itself. We already own the 0xC000 trailer
+     as a Mach-O and keep it verified byte-identical; patching its verify path to a no-op (or
+     stopping iBEC from launching it) fits the existing `bootx` boot. iBoot64Patcher has no such
+     patch today, so this is new work; keep the unpatched trailer pinned for comparison.
+   - **A (checkra1n route), heaviest:** boot through a pongoOS-style environment that keeps EL3
+     (A8/A9 can stay in EL3 after checkm8; pongoOS sets `vbar_el3`/`scr_el3` and boots XNU at EL1
+     itself, never launching the monitor). This replaces the `gaster pwn` + patched-iBEC +
+     `irecovery bootx` path, so it is the biggest change; reserve it for if B/C can't hold.
+
+**Where the current boot stands.** `sshrd.boot()` does `gaster pwn` + `gaster reset` + patched
+iBSS/iBEC + `irecovery bootx`. gaster only exploits checkm8 (`pwn`/`reset`/`decrypt`); it does
+**not** own EL3 for XNU, so whether the monitor launches is up to iBEC. Either way the analysis
+holds: if the monitor launches it snapshots our static patches; if it doesn't, there is nothing
+to trip. No KPP-specific code exists in `src/`, iBoot64Patcher or gaster today, and none is
+needed unless step 3 says so.
+
 ### N66 stock resources (2026-11-29)
 
 `tools/build_stock_resources.py` builds `stock-resources.json` from the mounted 15.8.8
@@ -730,3 +788,9 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: A9 kernel packaging: LZSS repack through pinned `img4 -P`, KPP trailer kept byte
   for byte, all container fields checked, two decoders agree. NT6 IM4P `39b9438f…`. New
   `kernel-build --package` for research checkpoints. 144 tests pass.
+- 2026-11-29: KPP plan for a full boot written up. Mechanism confirmed from primary sources
+  (pongoOS entry.S/stage3.c EL3 ownership; SSHRD_Script's `img4 -P` + kept trailer; xerub Tick
+  Tock; kpwn/iOSRE KPP ranges). Key finding: SevenUP's edits are all static kernelcache patches,
+  so they become KPP's boot-time snapshot and should not trip it; the risk is runtime
+  `__TEXT`/`__const` divergence. Decision tree (Pangu9 data-patch / kok3shi9 monitor-patch /
+  checkra1n EL3) recorded for if a KPP panic appears on the first full boot.
