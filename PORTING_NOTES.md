@@ -849,3 +849,14 @@ Each is tested on 16.1 first and then carried to 17.
   N71mAP (unverified, one commit; it has a KPP extra and amp/codec relinks, so it's a
   reference for KPP and NT7). Peter Dobby booted 16.0 beta on a 6s. No 6s Plus (N66) iOS 16
   port was found. Details are in CLAUDE.md, "Prior art".
+- 2026-11-29: `prepare-stock-sshrd` (phone-free half of the first boot; user chose stock 15.8.8
+  first). Built without the phone and ticket-checked: stock kernelcache + KPlooshFinder
+  (`img4 -P` roundtrip equals the patcher output), devicetree, trustcache, all on the generic
+  `0x8000` ticket. iBSS/iBEC are GID-encrypted, so they still need the phone (`gaster decrypt`).
+  **Ramdisk step:** `hdiutil create ... -copyuid root` raises a macOS admin-password dialog
+  (SecurityAgent). Run from an agent's background shell, it waits forever; that was the "600 s
+  timeout", not a slow disk (the source ramdisk is only 75 MB). Root ownership is required, so
+  the flag stays; the step now warns first. Run `prepare-stock-sshrd` interactively and approve
+  the dialog. Also found: `bootstrap-donor` on n66 fails with KeyError 'files' because
+  `prepare_bootstrap_donor` shares `kernel-inputs/iphone7_bootstrap` with NT1's pristine input;
+  the new builder uses its own path, and the shared-path collision is still open.

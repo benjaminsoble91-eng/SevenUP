@@ -48,6 +48,10 @@ def build_ramdisk(project: Project, role: str, work: Path, output: Path, ticket:
     writable = work / "ssh-ramdisk.dmg"
     project.run([project.tool("img4"), "-i", resource(project, role, "RestoreRamDisk"), "-o", source])
     with attached(project, source, work / "mount-source", readonly=True) as mount:
+        # -copyuid root makes macOS ask for an administrator password (SecurityAgent dialog).
+        # Root ownership is required: launchd plists and setuid tools on the ramdisk must be root-owned.
+        say("macOS will now ask for an administrator password so the ramdisk files are owned by root. "
+            "Approve it in the dialog; this step waits until you do.", 'warning')
         project.run(["hdiutil", "create", "-size", "384m", "-fs", "HFS+", "-layout", "NONE", "-format", "UDRW",
                      "-srcfolder", mount, "-copyuid", "root", writable], timeout=600)
     with attached(project, writable, work / "mount-ssh") as mount:
@@ -338,3 +342,69 @@ def forward(project: Project, port: int, *, use_existing=False):
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
+
+
+def prepare_stock_sshrd(project: Project):
+    """Phone-free half of the first stock-15.8.8 SSHRD validation boot (n66 research targets).
+
+    Builds the four images that are NOT GID-encrypted (kernel, ramdisk, devicetree, trustcache)
+    from the phone's own stock IPSW, wrapped with the bundled generic per-CPID ticket (valid in
+    pwned DFU, where the IM4M signature is not checked). iBSS/iBEC are AES-GID encrypted, so they
+    are decrypted on the phone at boot time; this step never touches the phone. The boot kernel is
+    the phone's stock kernelcache run through KPlooshFinder once (SSHRD_Script's own patcher),
+    so no ported transplant code runs on this first boot."""
+    require(project.research, 'The stock SSHRD validation boot is a research-target aid.')
+    role = 'iphone7_bootstrap'  # inherited name: this phone's own stock firmware
+    ticket = bootstrap_ticket(project)
+    for name in ['iBSS', 'iBEC', 'KernelCache', 'DeviceTree', 'RestoreRamDisk', 'RestoreTrustCache']:
+        resource(project, role, name)
+    ssh_archive(project)
+    destination = project.output / 'stock-sshrd'
+    require(not destination.exists(), f'Output already exists: {destination}')
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='stock-sshrd-', dir=parent))
+    images = work / 'images'
+    images.mkdir()
+    try:
+        # Boot kernel: stock kernelcache + KPlooshFinder, in a path of its own (never the shared
+        # transplant-donor path, which NT1 uses for the PRISTINE 15.8.8 kernel).
+        raw, patched, patch = work / 'kernel.raw', work / 'kernel.patched', work / 'kernel.bpatch'
+        source_kernel = resource(project, role, 'KernelCache')
+        project.run([project.tool('img4'), '-i', source_kernel, '-o', raw])
+        project.run([project.tool('KPlooshFinder'), raw, patched])
+        project.run([project.tool('kerneldiff'), raw, patched, patch])
+        ticket_file = images / 'build.im4m'
+        ticket_file.write_bytes(ticket)
+        ticket_file.chmod(0o600)
+        project.run([project.tool('img4'), '-i', source_kernel, '-o', images / 'kernelcache.img4',
+                     '-M', ticket_file, '-T', 'rkrn', '-P', patch])
+        roundtrip = work / 'kernel.roundtrip'
+        project.run([project.tool('img4'), '-i', images / 'kernelcache.img4', '-o', roundtrip])
+        require(roundtrip.read_bytes() == patched.read_bytes(), 'Packed stock kernel differs from the patcher output.')
+        make_image(project, resource(project, role, 'DeviceTree'), images / 'devicetree.img4', ticket, 'rdtr')
+        make_image(project, resource(project, role, 'RestoreTrustCache'), images / 'trustcache.img4', ticket, 'rtsc')
+        build_ramdisk(project, role, work, images / 'ramdisk.img4', ticket)
+        built = {}
+        for path in sorted(images.glob('*.img4')):
+            _, actual_ticket = split_image(path.read_bytes())
+            require(actual_ticket == ticket, f'Mixed IM4M in {path.name}')
+            built[path.name] = digest_file(path)
+        record = {'stage': 'stock-sshrd-prep', 'phone_free': True, 'boot_kernel': 'stock-15.8.8-KPlooshFinder',
+                  'ticket_kind': 'bundled-generic-cpid', 'ticket_sha256': hashlib.sha256(ticket).hexdigest(),
+                  'cpid': project.profile['device']['cpid'], 'images_built_without_phone': built,
+                  'on_phone_remaining': ['gaster pwn', 'gaster decrypt iBSS', 'gaster decrypt iBEC',
+                                         'iBoot64Patcher iBEC with ramdisk_boot_args', 'assemble + boot'],
+                  'boot_args': project.profile['ramdisk_boot_args'], 'sep_loaded': False}
+        save_json(images / 'receipt.json', record)
+        publish_directory(images, destination)
+        project.record('prepare-stock-sshrd', {'folder': str(destination), 'receipt': record})
+        say('Stock SSHRD prepared WITHOUT the phone: kernel (stock 15.8.8 + KPlooshFinder), ramdisk, '
+            'devicetree and trustcache are wrapped with the generic ticket.', 'success')
+        say('Remaining steps need the phone in pwned DFU (iBSS/iBEC are GID-encrypted). STOP here and '
+            'ask the user before connecting the phone.', 'warning')
+        say(f'Prepared bundle: {destination}', 'info')
+        return record
+    except BaseException:
+        say(f'Build workspace retained: {work}', 'info')
+        raise
