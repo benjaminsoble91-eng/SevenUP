@@ -1103,3 +1103,23 @@ retained chain is valid and reusable).
   **Open question for the first ported boot:** whether 15.8.8 iBEC's `rsepfirmware` with the 15.8.8 SEP is fine
   under the 16.1 kernel on A9 (the iPhone 7 path did the equivalent). If the kernel panics in SEP code, retry
   without the SEP step (`sep=False`) as the one-variable fallback.
+
+- 2026-11-29 (session 4): **MILESTONE: first boot of the ported kernel. iOS 16.1 SSHRD with NT6 boots on the
+  6s Plus (N66AP, Samsung A9) and SSH works.** Fresh DFU (IBFL 0x1c, SRTG iBoot-2234.0.0.3.3), ECID matched.
+  `boot ios16-sshrd`: pwn/reset, iBSS, iBEC, Recovery, ramdisk (iPad 5 16.1 + SSH), devicetree (phone 15.8.8),
+  **SEP + rsepfirmware**, trustcache, kernelcache (NT6), bootx. SSH on the 4th try. Banner:
+  `Darwin localhost 22.1.0 ... root:xnu-8792.42.7~1/RELEASE_ARM64_S8000 iPhone8,2`; `sw_vers` iPhone OS 16.1
+  (20B82); `hw.machine` iPhone8,2, `hw.model` N66AP, 2 CPUs, 2 GB. `kern.boottime` 22:45:14 UTC, SSH verified
+  22:45:20 (6 s later). **Stable: 15 SSH polls over a 5-min soak (about 6 min up in total), boottime constant, no
+  panic.** So the static NB/NT patches survive KPP with the monitor running for at least 6 min in the ramdisk
+  (first real data point for the KPP plan; a longer full-system run is still the real test).
+  Read-only ioreg (copy kept at `work/targets/n66ap-20B82/diagnostics/ioreg-ios16-sshrd-NT6-20261129.txt`,
+  git-ignored): **every transplanted driver attached**: AppleD2255PMU + PMURTC (NT1), AppleChestnutDisplayPMU (NT2),
+  ApplePinotLCD (NT3), AppleMultitouchN (NT4), AppleSN2400Charger (NT5), AppleCS42L71Audio/Mikey/MikeyBus (NT6),
+  plus AppleHDQGasGaugeControl, AppleARMPMUCharger, AppleARMPMUAccessoryPS, 60 AppleARMPMUPowerSensor,
+  18 AppleARMPMUTempSensor, AppleSEPManager + AppleSEPARTService.
+  **Watch:** battery shows CurrentCapacity/MaxCapacity 100/100, CycleCount 0, ExternalConnected No and
+  IsCharging No while on USB (AppleRawCurrentCapacity 95). That looks like placeholder or uninitialised gauge/charger
+  state in the ramdisk (no powerd/thermalmonitord). Not charging is the safe direction, but compare with a stock
+  15.8.8 SSHRD ioreg before trusting charger behaviour. No live temperatures exposed in the ramdisk; ask the user
+  to touch-check the phone during long runs.

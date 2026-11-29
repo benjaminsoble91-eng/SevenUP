@@ -51,7 +51,11 @@ First boot (user chose stock 15.8.8 first): `prepare-stock-sshrd` built the phon
 the ramdisk step). The on-phone step `boot-stock-sshrd` (`--plan` checks everything without USB; A9 sends no `go`)
 **booted successfully on 2026-11-29 (session 4): stock 15.8.8 SSHRD up with SSH over USB, `ssh_verified`;
 xnu-8020 S8000 iPhone8,2.** The only bug was a wrong post-iBSS Recovery wait (now fixed). Ask before any phone run.
-The bootstrap-donor / NT1 path clash is fixed. 155 tests pass.
+The bootstrap-donor / NT1 path clash is fixed.
+**2026-11-29 (session 4): the ported iOS 16.1 SSHRD (NT6 kernel, iPad 5 ramdisk, captured SEP) BOOTS on the phone
+with SSH (xnu-8792.42.7 S8000, sw_vers 16.1), stable for at least 6 min, all NT1-NT6 drivers attach.** n66 `capture`
+works (A9 Preboot = SHA-1 of apticket.der). Next: full-system path (rootfs/Cryptex install, disk1s8 boot), and
+a stock-SSHRD ioreg to compare the battery/charger state. 167 tests pass.
 Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; NT7 (yigitzra1n's
 `relink_cs35l19.py` is the reference). With the phone (ask first): every boot, capture, restore.
 
