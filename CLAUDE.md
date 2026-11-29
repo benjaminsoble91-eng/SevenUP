@@ -1,0 +1,117 @@
+# CLAUDE.md: SevenUP fork (benjaminsoble91-eng/SevenUP, branch `sevenup-17`)
+
+Context handoff from the planning chat. Read this, then `PORTING_NOTES.md`
+(the lab notebook) and `app/README.md`.
+
+## What this project is
+
+A fork of dmyslisz/SevenUP. Upstream boots iPadOS 16.1 on an iPhone 7 by
+borrowing the same-chip iPad's system, then transplanting the iPhone's
+hardware drivers into the iPad kernel (28 hash-pinned stages). It's tethered:
+every boot is checkm8 → patched bootloaders → ported kernel.
+
+**Active device: iPhone 6s Plus, A1634 (iPhone8,2).** The iPhone 7 was dropped
+because of a hardware fault. Its work (the 20B82 baseline, the 21A329 iOS 17
+target) stays in the repo, paused.
+
+## Goals, in order
+
+1. **iOS 16.1** on the 6s Plus, using the iPad 5 (iPad6,11) as donor. Targets:
+   `n66ap-20B82` (Samsung A9, CPID 0x8000, donor J71sAP) and `n66map-20B82`
+   (TSMC A9, CPID 0x8003, donor J71tAP). Pick one with
+   `ideviceinfo -k HardwareModel`.
+2. **iOS 16.7.16**, the last iPadOS for the iPad 5 and the newest A9 system
+   that exists. Add it as a new target folder.
+3. **Moonshot: iOS 17, then maybe 18.** No A9 iPadOS 17 exists, so this means
+   porting A9 *chip* support (PMGR, AIC, CPU init and quirks, no PAN on A9, no
+   fast/slow core split) into the iPad 6 iPadOS 17.0 kernel (21A329, already
+   pinned) and later iPad 7 for 18. Run a **chip-gap check** first: diff the
+   iPad 5 16.7 kernel against the iPad 6 17.0 kernel. 26+ is impossible
+   (arm64e/PAC needs A12+).
+
+Measure progress by milestones, not calendar time: 16.1 SSHRD boots with SSH →
+kernel reaches launchd → SpringBoard → hardware works → 16.7.16 → chip-gap
+check.
+
+## Immediate next step
+
+The survey doesn't touch the phone. On the Mac mini:
+
+1. Read `HardwareModel` and choose the n66 target.
+2. Pin the byte size and URL for `iPhone_5.5_15.8.8_19H422_Restore.ipsw` in that
+   target's `sources.lock.json` (MD5/SHA1/SHA256 are already pinned).
+3. Download that IPSW, `iPad_64bit_TouchID_ASTC_16.1_20B82_Restore.ipsw` (the
+   same file covers iPad 5 and iPad 6), and `iPhone_4.7_P3_16.1_20B82_Restore.ipsw`
+   into `inputs/ipsw/`.
+4. `./run.sh --target <t> prepare`, then `./run.sh --target <t> survey --json survey-<t>.json`.
+5. Report the kernel formats, XNU versions, and the **phone-only kexts** grouped
+   by hardware. Those drive the 6s Plus kernel recipe (`kernel-stages.json` is
+   empty for n66 on purpose).
+
+## Engine changes on this branch (see the git log)
+
+- `--target` / `SEVENUP_TARGET`, with per-target profiles in
+  `profiles/targets/<t>/`. Build- or device-specific profiles **never** fall back
+  to the 16.1 iPhone 7 ones. Shared ones are opted in with
+  `shared_profiles` in `target.json`.
+- Research mode: an unpinned hash is recorded in
+  `work/targets/<t>/research-observed.json`; a pinned hash is still enforced.
+  Unported stages refuse to run (`--attempt-unported` to probe). Pin hashes only
+  after a boot test.
+- `survey`: kernel format, XNU version, transplant verdicts (iPhone 7 recipe),
+  and the **driver diff** for any phone.
+- iPhone 7 assumptions removed: device checks, confirmations,
+  `device_label`, the per-CPID bootstrap ticket (n66 needs `capture` first), and
+  a per-target `stock-resources.json` (n66 needs its own N66 list).
+- Role names are inherited: `iphone7_bootstrap` / `iphone7_restore` mean "this
+  phone's own stock firmware" on the n66 targets.
+- Tests: `PYTHONPATH=src python3 -m pytest -q tests`. 3 macOS-only tool tests
+  fail on Linux, the same as upstream.
+
+## The Mac app (`app/`)
+
+SwiftUI, macOS 14. **UI only, on `MockBackend`.** It hasn't been compiled yet,
+so expect small fixes on the first `swift build`. Screens: Boot, DFU guide (6s
+Plus: Side + Home 8 s, then Home 5 s), Install, Extras, Research, Log. Wiring
+means writing `RunShBackend` against the `SevenUPBackend` protocol (see
+`app/README.md`).
+
+**Product decision:** once the port works, the user should never need the
+terminal. That means the engine and Python bundled in the app, a first-run Xcode
+check, IPSW downloads in the app, typed confirmations as sheets, and updates from
+the fork's releases. Build the real wiring only **after** the port boots.
+
+## Extras: all optional, off by default, backed up, removable
+
+- **Jailbreak (checkm8).** Bootrom-based like palera1n, but not palera1n's code.
+  The kernel already has rootful patches (stage `H_G_palera_rootful`). Add the
+  rootful Procursus bootstrap + Sileo + ElleKit to the system volume. Test on the
+  6s Plus once it boots. Unknown: ElleKit injection on a transplanted kernel.
+- AssistiveTouch, the TrollStore helper (Tips), full-system SSH.
+- The Home button fix was iPhone 7 only. The 6s Plus has a mechanical button.
+
+## Safety rules
+
+- Never `clean --all` without asking. Never boot stock iOS 15 after the port
+  migrates Data. Never set a passcode on a ported system.
+- **Be extra careful with PMU, charger and battery stages.** Wrong settings are
+  the one realistic way software could physically harm the phone. Watch the
+  temperature.
+- **Keep peripheral firmware updaters blocked** (like SevenUP stage I). Wrong
+  firmware pushed to touch, Lightning or the gauge could outlive a restore.
+- The bootrom (checkm8) can't be damaged. DFU + restore to signed stock 15.8.x
+  (or a tethered turdus merula restore) is always the way back. The user decided
+  SHSH blobs for 15.8.8 are optional; don't push them.
+- Restoring the 6s Plus to 15.8.8 wipes its current setup (used for other
+  jailbreak projects). Confirm before any restore.
+
+## How the user likes to work
+
+- Give short progress updates during long tasks; don't go silent.
+- When something hits a snag, keep working the actual problem instead of jumping
+  to a workaround. Don't give up early.
+- Never suggest stopping or pausing unless they say so.
+- Lively, natural tone: short, genuine, not corny.
+- Git commits: keep the `Co-Authored-By: Claude …` line, but **no Claude-Session
+  link**.
+- When revising a prompt for them to paste elsewhere, send the whole prompt.
