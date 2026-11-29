@@ -67,3 +67,13 @@ class NT6Tests(unittest.TestCase):
                          ['AppleCSCodecLineOutMikeyBus', 'AppleCSCodecMikeyBus', 'AppleCSCodecMikeyBusAudio', 'AppleCSCodecMikeyBusV11'])
         stages = {s['id']: s for s in json.loads((ROOT / 'profiles/targets/n66ap-20B82/kernel-stages.json').read_text())['stages']}
         self.assertEqual(stages['NT6']['slot'], kernel_microphone.OLD)
+
+
+class TSMCTests(unittest.TestCase):
+    def test_tsmc_board_shares_the_kernel_recipe(self):
+        # Both iPad 5 boards use kernelcache.release.ipad6f and both 6s Plus boards use
+        # kernelcache.release.n66, so every kernel profile must be identical.
+        for name in ('kernel-stages.json', 'base-sites.json', 'd2255-bindings.json', 'sn2400-bindings.json', 'cs42l71-abi.json'):
+            a = (ROOT / 'profiles/targets/n66ap-20B82' / name).read_bytes()
+            b = (ROOT / 'profiles/targets/n66map-20B82' / name).read_bytes()
+            self.assertEqual(a, b, name)

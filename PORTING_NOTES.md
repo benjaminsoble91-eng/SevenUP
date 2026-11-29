@@ -452,6 +452,16 @@ covers mic and receiver paths). Plan: derive the CS35L19 class graph, diff the
 AppleEmbeddedAudio parent vtables 15.8.8 vs 16.1 (MC1's `slot()` remap is the starting
 hypothesis), then resolve the 28 by reading call sites.
 
+### n66map (TSMC) kernel (2026-11-29)
+
+Both iPad 5 boards (J71s/J71t) use `kernelcache.release.ipad6f` and both 6s Plus boards
+use `kernelcache.release.n66`; only the DeviceTree and iBSS differ. So every kernel stage
+and binding is identical for n66map. The N66m DeviceTree (decoded from the IPSW) matches
+the same six driver nodes, with the same PMU phandle (0x4d) and PMU-routed wake-button
+function. n66map now carries byte-identical copies of the kernel profiles, and a test
+keeps them in sync. Not run: an n66map `prepare` (another 6.3 GB extraction); its build
+outputs would be byte-identical to n66ap's.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
