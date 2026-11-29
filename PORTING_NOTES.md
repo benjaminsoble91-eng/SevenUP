@@ -179,6 +179,39 @@ the trailer the way SSHRD_Script does (`img4 -P` with a bpatch). KPP checks kern
 so patched text may panic later in a long boot. A full system boot needs a KPP plan; a
 short SSHRD session usually survives.
 
+### N66 stock resources (2026-11-29)
+
+`tools/build_stock_resources.py` builds `stock-resources.json` from the mounted 15.8.8
+N66 system (`098-68819-067.dmg`, shared by both boards) in the same format as the D10
+list. The engine's own `verify_stock` passes against that image for both targets.
+There are 214 files per board:
+
+| Resource | Path | Note |
+| --- | --- | --- |
+| Touch | `usr/share/firmware/multitouch/N66.mtprops` | |
+| Audio tunings | `Library/Audio/Tunings/N66` | |
+| Wi-Fi firmware | `usr/share/firmware/wifi/C-4350__s-C2`, `C-4350__s-C5` | Two chip revisions; the phone's is unknown until capture |
+| Camera tuning | `CMCapture.framework/N66` (n66ap) or `N66m` (n66map) | Differs per board |
+| **Thermal** | `ThermalMonitor/N66AP-Info.plist` (or `N66mAP`) | **New vs D10** |
+| Jetsam | `LaunchDaemons/com.apple.jetsamproperties.N66.plist` (or `N66m`) | New vs D10 |
+
+**Thermal and jetsam are a gap the iPhone 7 port also had.** The iPad 16.1 system
+ships ThermalMonitor and jetsam plists only for J71/J72 boards, and the iPhone 7
+recipe never added D10 ones. The N66 versions are in the list now. The rootfs
+recipe still has to place them, and it's unknown whether the iOS 16 thermalmonitord
+reads the iOS 15 format. Check that before the first full boot, because of the
+heat rule.
+
+**Wi-Fi.** The iOS 16 `AppleBCMWLAN.dext` still has `AppleBCMWLANChipManagerPCIe4350`,
+but it only ships 4355 firmware. The iPhone 7 needed three things: its firmware copied
+into `dext/Firmware/C-4355__s-C0/`, a `kristoff-PlatformConfig.plist` copied from
+`figaroa` (the whole file is `wlan.lowlatency.enable = true`), and a binary delta
+on the dext plus a rebuilt CodeResources. N66's module is `pinotnoir` (DT
+`uart4/wlan` module-instance), so it needs `pinotnoir-PlatformConfig.plist`, the 4350
+firmware in the dext, and an investigation of what the iPhone 7 dext delta changed.
+
+Not included: `usr/lib/bbmasks/N66_*.dmc` (baseband diagnostics; cellular is deferred).
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -358,3 +391,7 @@ Each is tested on 16.1 first and then carried to 17.
   unverified). Upstream D–O hashes unchanged. Found stage I is validation-off, not a
   block (NB7 held), and that A9 kernels carry KPP (0xC000 trailer); packaging is LZSS
   work still to do. 129 tests pass.
+- 2026-11-29: N66 stock-resource lists for both boards (214 files each), verified with
+  the engine's verifier against the stock 15.8.8 system. Found the thermal and jetsam
+  gap (also present on the iPhone 7) and mapped the Wi-Fi pieces. 129 tests pass.
+  First app build is clean.

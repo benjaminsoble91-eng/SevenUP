@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from iphone7_port.core import PortError, Project
+from iphone7_port.core import PortError, Project, load_json
 from iphone7_port.kernel import pinned
 from iphone7_port.survey import classify, driver_diff
 
@@ -69,9 +69,14 @@ class IPhone6sPlusTargetTests(unittest.TestCase):
             self.assertEqual((roles['iphone7_bootstrap']['product'], roles['iphone7_bootstrap']['build']), ('iPhone8,2', '19H422'))
 
     def test_iphone7_hardware_lists_do_not_leak_into_the_6s_plus(self):
-        project = Project(ROOT, 'n66ap-20B82')
-        with self.assertRaisesRegex(PortError, 'has not been ported'):
-            project.profile_path('stock-resources.json')
+        # Each 6s Plus board has its own N66 list; nothing from the iPhone 7 D10 list.
+        for target, camera in [('n66ap-20B82', 'CMCapture.framework/N66/'), ('n66map-20B82', 'CMCapture.framework/N66m/')]:
+            path = Project(ROOT, target).profile_path('stock-resources.json')
+            self.assertEqual(path, ROOT / 'profiles/targets' / target / 'stock-resources.json')
+            paths = [row['path'] for row in load_json(path)['files']]
+            self.assertFalse([p for p in paths if 'D10' in p or 'kristoff' in p or '4355' in p])
+            self.assertIn('usr/share/firmware/multitouch/N66.mtprops', paths)
+            self.assertTrue(any(camera in p for p in paths))
         self.assertEqual(Project(ROOT, '21A329').profile_path('stock-resources.json'), ROOT / 'profiles/stock-resources.json')
 
     def test_bootstrap_ticket_is_per_chip(self):
