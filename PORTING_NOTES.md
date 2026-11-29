@@ -868,3 +868,14 @@ Each is tested on 16.1 first and then carried to 17.
   the dialog. Also found: `bootstrap-donor` on n66 fails with KeyError 'files' because
   `prepare_bootstrap_donor` shares `kernel-inputs/iphone7_bootstrap` with NT1's pristine input;
   the new builder uses its own path, and the shared-path collision is still open.
+- 2026-11-29: `prepare-stock-sshrd` completed (the user ran it and approved the admin-password
+  dialog). Bundle: `output/targets/n66ap-20B82/stock-sshrd/` (kernelcache 20M, ramdisk 182M,
+  devicetree, trustcache, generic 0x8000 ticket, no SEP). Checked with ownership on: the base
+  ramdisk is root:wheel (e.g. `sbin/launchd`), but the SSH payload that gtar extracts as the user
+  (`usr/local/bin/dropbear`, `usr/bin/mount_filesystems`) is owned by the user, although the tarball
+  records root/wheel. The payload ships no launchd plists. The iPhone 7's working SSHRD came from
+  the same `build_ramdisk` code, so this isn't expected to block SSH. If SSH doesn't come up, check
+  it first. **The on-phone boot step for this bundle is not written** (the engine's `boot` only
+  knows the iPhone 7 stages). Plan: the user runs the stock-15.8.8 boot test with SSHRD_Script
+  directly; SevenUP's own boot path is still to do. Nothing has touched the phone.
+
