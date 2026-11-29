@@ -1174,3 +1174,33 @@ retained chain is valid and reusable).
   the phone lacks them), whose charging claim is unverified. Safety: it only notifies the charger; current limits
   stay with the same drivers. Ramdisk caveat: no accessoryd/powerd run in the SSHRD, so a userland dependency
   can't be ruled out yet.
+
+- 2026-11-29 (session 4): **DT1 boot test: negative. Static trace of the 16.1 USB-host power item (in progress).**
+  DT1 bundle (only devicetree.img4 differs from the NT6 bundle; built tree byte-identical to the verified
+  patched tree) booted clean on a fresh DFU, SSH up, xnu-8792. Charging unchanged: 5 power-source items, no
+  `IOAccessoryPowerSourceItemUSBHost`, USB2 transport "Not Ready", IOAccessoryUSBCurrentLimit 0, IsCharging No.
+  H-PSC alone is falsified; DT1 is kept in devicetree-patches.json with `enabled: false` and its result.
+  The builder gained `--replace` (old bundle renamed `ios16-sshrd.prev-N`, never deleted) and reuses that bundle's
+  verified ramdisk when the ticket matches (no second admin dialog). The NT6 baseline is `ios16-sshrd.prev-1`.
+  Also ruled out: `/device-tree/dock` (phone 0x95 vs iPad 0x84) matches apart from PMU phandles/pin args; the
+  phone even has an extra `function-vbus_voltage`.
+  **Static trace (NT6 raw, capstone + repo KC parser; Hopper via REA timed out on the 60 MB kernel):**
+  - All strings involved belong to com.apple.iokit.IOAccessoryManager in both kernels.
+  - `IOPortTransportState::setDriverStatus` (0xfffffff005e8014c) logs via a table: 0 Not Monitored, 1 Not
+    Ready, 2 Ready. Only 3 direct callers, all `start()` methods passing 1; no stored pointers, no
+    register-materialised refs; the only writer of the field (+0xdc) is setDriverStatus. So nothing in the
+    kernel sets "Ready", and "Not Ready" is probably not the gate (on 16.1 it may always read Not Ready without
+    userland).
+  - The USB-host item is created via the factory at 0xfffffff005e677ac, called from 3 places:
+    0xfffffff005e77b64 (charge-through remap), 0xfffffff005ebb1b0 (the shim's connect/event handler starting
+    0xfffffff005ebafa8) and 0xfffffff005ebb8c8 (publishResourcesGated). In the handler the item is only made if
+    (a) helper 0xfffffff005ed9a30 finds the port's "type 0x13 (19)" object and casts it to class 0xaad4b8, and
+    (b) helper 0xfffffff005ed9a8c reads a non-zero byte at +0x90 and a current at +0x98 from it (action
+    0xfffffff005ed9b08). Those fields are written by `setPowerStatusGated` (0xfffffff005ed9db0), reached via
+    runAction from public setters 0xfffffff005ed9bc4/c24/c94/d40; pointers to them sit in AppleARMPMU and
+    AppleSMC __DATA_CONST. Type 19 matches AppleARMPMUAccessoryPS's IOAccessoryTransportType on NT6, so the
+    object is the PMU accessory power source, not the USB transport, and NT6's AccessoryPS already shows
+    "power status"=Yes. **So the gate isn't settled yet**; the event type argument (w24) and the earlier
+    provider-type check at 0xfffffff005ebafcc are the next things to resolve.
+  - Helpers committed under `tools/research/` (read-only). Caveat: the ADRP scanner's register tracking is
+    naive and gives false positives for LDR-based refs.

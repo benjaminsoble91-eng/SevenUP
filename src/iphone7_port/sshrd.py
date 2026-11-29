@@ -185,7 +185,7 @@ def build_ios16_a9(project: Project, *, replace=False):
     if project.profile_path('devicetree-patches.json').is_file():
         spec = load_json(project.profile_path('devicetree-patches.json'))
         require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
-        dt_patches = spec['patches']
+        dt_patches = [p for p in spec['patches'] if p.get('enabled', True)]
     parent = project.work / 'build'
     parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix='ios16-a9-', dir=parent))

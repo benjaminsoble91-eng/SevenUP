@@ -114,14 +114,26 @@ class BuildIOS16A9Tests(unittest.TestCase):
         chain = self.p.output / 'stock-sshrd-chain'
         for name in ('iBSS.img4', 'iBEC.img4'):
             self.assertEqual(split_image((folder / name).read_bytes())[0], split_image((chain / name).read_bytes())[0])
-        self.assertEqual(record['devicetree_patches'], ['DT1_tristar_power_supply_change'])
-        from iphone7_port.devicetree import apply_patches
-        dt_payload = split_image((folder / 'devicetree.img4').read_bytes())[0]
-        self.assertIn(apply_patches(sample_tree(), json.loads(self.p.profile_path('devicetree-patches.json').read_text())['patches']),
-                      dt_payload)                  # img4 -A wrapped the patched tree (fake wrapper embeds raw)
+        enabled = [p['id'] for p in json.loads(self.p.profile_path('devicetree-patches.json').read_text())['patches']
+                   if p.get('enabled', True)]
+        self.assertEqual(record['devicetree_patches'], enabled)
+        if not enabled:                            # unpatched: the stock phone devicetree payload, re-ticketed
+            self.assertEqual(split_image((folder / 'devicetree.img4').read_bytes())[0],
+                             split_image((self.p.output / 'stock-sshrd/devicetree.img4').read_bytes())[0])
         from iphone7_port.sshrd import check_images
         check_images(folder)                       # the generic bundle verifier accepts it
         self.assertIn('build-ios16-sshrd', self.p.read_state()['stages'])
+
+    def test_enabled_patch_is_applied_into_the_devicetree(self):
+        from iphone7_port.devicetree import apply_patches
+        spec = json.loads(self.p.profile_path('devicetree-patches.json').read_text())
+        forced = [{**p, 'enabled': True} for p in spec['patches']]
+        with patch('iphone7_port.sshrd.load_json', side_effect=lambda path: {'schema': 1, 'patches': forced}
+                   if Path(path).name == 'devicetree-patches.json' else load_json(path)):
+            build_ios16(self.p)
+        record = load_json(self.p.output / 'ios16-sshrd' / 'receipt.json')
+        self.assertEqual(record['devicetree_patches'], [p['id'] for p in forced])
+        self.assertIn(apply_patches(sample_tree(), forced), split_image((self.p.output / 'ios16-sshrd/devicetree.img4').read_bytes())[0])
 
     def test_replace_keeps_the_old_bundle_and_reuses_its_verified_ramdisk(self):
         build_ios16(self.p)
