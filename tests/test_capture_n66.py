@@ -71,5 +71,36 @@ class CaptureN66Tests(unittest.TestCase):
             self.assertFalse(any('mount_filesystems' in str(c.args[0]) for c in ssh.run.call_args_list))
 
 
+
+class A9PrebootHashTests(unittest.TestCase):
+    """A9 Preboot directories are SHA-1 (40 hex) of apticket.der; A10 ones SHA-384 (96 hex) of the SEP ticket."""
+
+    def test_ticket_hash_length_selects_the_algorithm(self):
+        import hashlib
+        from iphone7_port.img4 import ticket_hash
+        self.assertEqual(ticket_hash(b'x', 40), hashlib.sha1(b'x').hexdigest().upper())
+        self.assertEqual(ticket_hash(b'x', 96), hashlib.sha384(b'x').hexdigest().upper())
+        self.assertEqual(ticket_hash(b'x'), hashlib.sha384(b'x').hexdigest().upper())   # legacy default
+        with self.assertRaises(ValueError):
+            ticket_hash(b'x', 64)
+
+    def test_select_sep_accepts_a9_sha1_directories_and_still_refuses_ambiguity(self):
+        from iphone7_port.device import select_sep
+        one, two = 'C9BBCE1459585BCDE0AA6BE1C520C16C911A2872', 'A' * 40
+        paths = [f'/mnt6/{h}/usr/standalone/firmware/sep-firmware.img4' for h in (one, two)]
+        self.assertEqual(select_sep(paths, one, None), paths[0])
+        with self.assertRaises(PortError):
+            select_sep(paths, '', None)
+        with self.assertRaises(PortError):
+            select_sep(paths, '', 'B' * 41)
+
+    def test_personalization_ignores_only_the_server_nonce(self):
+        from iphone7_port.device import ticket_personalization as tp
+        base = 'ECID: ECID: 2803760000668\nCHIP: CHIP: 32768\nBNCH: BNCH: ed70\nDGST: DGST: ae42\n'
+        self.assertEqual(tp(base + 'srvn: srvn: 9ab9\n'), tp(base + 'srvn: srvn: d26a\n'))
+        self.assertNotEqual(tp(base), tp(base.replace('ed70', 'ffff')))   # a different boot nonce hash is refused
+        self.assertNotEqual(tp(base), tp(base.replace('ae42', '0000')))   # a different image digest is refused
+
+
 if __name__ == '__main__':
     unittest.main()

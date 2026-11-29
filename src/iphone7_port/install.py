@@ -13,6 +13,7 @@ from pathlib import Path
 from .confirm import confirm_action, require_confirmed
 from .console import say
 from .core import PortError, Project, require
+from .img4 import PREBOOT_HASH_RE
 from .device import SSH
 from .install_media import MEDIA
 from .registry import read_registry
@@ -301,7 +302,7 @@ def install_preboot(project, ssh):
     require(project.stage('install-cryptex')['installation_id'] == stage['installation_id'], 'Install both Cryptex archives before preparing Preboot.')
     capture = project.stage('capture')
     boot_hash = capture['preboot_hash']
-    require(re.fullmatch(r'[0-9A-Fa-f]{96}', boot_hash) is not None, 'Invalid captured device boot hash.')
+    require(re.fullmatch(PREBOOT_HASH_RE, boot_hash) is not None, 'Invalid captured device boot hash.')
     rows = mounts(ssh.run('/sbin/mount'))
     require(not any(path == '/mnt6' and device != '/dev/disk1s6' for device, path in rows), '/mnt6 is occupied by another filesystem.')
     if ('/dev/disk1s6', '/mnt6') not in rows:
@@ -386,7 +387,7 @@ def finalize_install(project, ssh):
         require(project.stage(name)['installation_id'] == stage['installation_id'],
                 f'Complete {name} for the current installation before finalizing.')
     boot_hash = project.stage('install-preboot')['preboot_hash']
-    require(re.fullmatch(r'[0-9A-Fa-f]{96}', boot_hash) is not None, 'Invalid Preboot hash.')
+    require(re.fullmatch(PREBOOT_HASH_RE, boot_hash) is not None, 'Invalid Preboot hash.')
     rows = mounts(ssh.run('/sbin/mount'))
     # Preboot was mounted by its own step; never invoke mount_filesystems or
     # mount Data. A user who unmounted Preboot can rerun install preboot.

@@ -169,8 +169,7 @@ def main(argv=None):
         elif args.command == "boot":
             boot(project, args.stage)
         elif args.command == "capture":
-            require_confirmed(project)
-            project.stage("boot-bootstrap")
+            # collect() picks the booted SSHRD stage (boot-bootstrap or n66 boot-stock-sshrd) and its gate.
             with forward(project, args.port, use_existing=args.existing_forward):
                 ssh = collect(project, args.port, args.preboot_hash, args.already_mounted)
                 offer_reboot(project, ssh)

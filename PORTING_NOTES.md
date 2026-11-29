@@ -1044,3 +1044,27 @@ retained chain is valid and reusable).
   Next phone step (ask first): boot the stock SSHRD, then `./run.sh --target n66ap-20B82 capture` to get SEP+IM4M.
   Then (phone-free) generalise `build_ios16` into the n66 16.1 SSHRD builder (iPad 5 J71s resources + NT6 kernel
   + captured SEP).
+
+- 2026-11-29 (session 4): **Stock SSHRD boot reproduced (2nd clean boot), then first `capture` attempt stopped
+  safely at SEP selection: A9 Preboot naming differs from A10.** Fresh DFU read first: IBFL 0x1c, SRTG
+  `iBoot-2234.0.0.3.3`, new nonce (confirms clean bootrom = 0x1c + SRTG, pwned = 0x1d + `N/A`). Boot as before,
+  SSH up, xnu-8020 S8000. Fixed first: the cli `capture` handler still had its own D10 gates
+  (`require_confirmed` + `boot-bootstrap`) ahead of `collect()`; removed (collect owns them now).
+  Capture: `CAPTURE STOCK SEP` accepted; the SSHRD's `sw_vers` is **15.8.8** (that unknown is now settled);
+  `mount_filesystems` OK; mounts `/mnt1` (disk0s1s1, sealed), `/mnt2`, `/mnt6` (disk0s1s6, Preboot), `/mnt7`;
+  mounted stock = 15.8.8/19H422. Then `select_sep` refused ("cannot uniquely identify"), by design.
+  **Cause:** exactly one SEP exists, at `/mnt6/C9BBCE1459585BCDE0AA6BE1C520C16C911A2872/usr/standalone/firmware/
+  sep-firmware.img4` (`/mnt6/active` = same value), but the name is **40 hex (SHA-1)**; the engine hard-coded the
+  iPhone 7's 96-hex SHA-384 in five places. Investigated read-only (pulled SEP + apticket to the scratchpad):
+  SHA-1 of the SEP's embedded IM4M is NOT the name, nor is any of 588 DER sub-structures × SHA-1/256/384.
+  **SHA-1 of `/mnt6/<dir>/System/Library/Caches/apticket.der` IS the name** (exact). On A9 the SEP image embeds
+  a *second* TSS signature of the same personalization: `img4tool -a` on both gives the same ECID
+  (2803760000668 = this phone), CHIP 32768 (0x8000), BORD 6, BNCH, snon and all image DGSTs (131 fields
+  equal); only `srvn` (TSS server nonce) differs. On the iPhone 7 both were one ticket, hence the old rule.
+  Fix: `img4.ticket_hash(ticket, length)` (40 → SHA-1, 96 → SHA-384, default 96), `PREBOOT_HASH_RE` accepts
+  both; `collect()` keeps the A10 rule for 96-hex dirs and, for 40-hex dirs, downloads `apticket.der`, requires
+  SHA-1 == directory, and requires both tickets' signed fields minus `srvn` to be identical
+  (`ticket_personalization`). The device ticket stays the SEP's own IM4M (build_ios16 ships the SEP unchanged).
+  Captures now record `ticket_sha256`; the "Captured device IM4M changed" checks in kernel_image use it (legacy
+  iPhone 7 captures fall back to SHA-384 == preboot_hash). install.py's Preboot-hash checks accept 40 or 96.
+  Tests +3 (hash lengths, 40-hex select_sep incl. ambiguity, personalization ignores only srvn). 161 pass.

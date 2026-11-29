@@ -23,6 +23,15 @@ from .firmware import resource
 from .img4 import children, pack, split_image, ticket_hash, wrap
 
 
+def captured_ticket_unchanged(ticket: bytes, capture: dict) -> bool:
+    """Integrity of the captured device IM4M: its recorded SHA-256 (all new captures), else the legacy
+    iPhone 7 rule where the Preboot hash was the SHA-384 of this same ticket."""
+    import hashlib
+    if capture.get('ticket_sha256'):
+        return hashlib.sha256(ticket).hexdigest() == capture['ticket_sha256']
+    return ticket_hash(ticket, 96) == capture['preboot_hash']
+
+
 def compress(data):
     lib = ctypes.CDLL('/usr/lib/libcompression.dylib')
     for name in ['compression_encode_buffer', 'compression_decode_buffer']:
@@ -127,7 +136,7 @@ def package(project, raw):
     capture = project.read_state()['stages'].get('capture')
     if capture:
         ticket = Path(capture['ticket']).read_bytes()
-        require(ticket_hash(ticket) == capture['preboot_hash'], 'Captured device IM4M changed.')
+        require(captured_ticket_unchanged(ticket, capture), 'Captured device IM4M changed.')
         ticket_kind = 'captured-device'
     else:
         ticket = bootstrap_ticket(project)
@@ -188,7 +197,7 @@ def package_lzss(project, raw, data, raw_sha256, source, research):
         ticket, ticket_kind = None, None
         if capture:
             ticket = Path(capture['ticket']).read_bytes()
-            require(ticket_hash(ticket) == capture['preboot_hash'], 'Captured device IM4M changed.')
+            require(captured_ticket_unchanged(ticket, capture), 'Captured device IM4M changed.')
             ticket_kind = 'captured-device'
         image = None
         if ticket is not None:

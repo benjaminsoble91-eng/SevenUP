@@ -72,5 +72,15 @@ def im4p_type(payload: bytes) -> str:
     return rows[1][1].decode("ascii")
 
 
-def ticket_hash(ticket: bytes) -> str:
-    return hashlib.sha384(ticket).hexdigest().upper()
+# Preboot names each boot directory after a hash of the device IM4M: SHA-384 (96 hex) on the iPhone 7
+# (A10), SHA-1 (40 hex) on the A9 6s Plus (seen on N66AP, session 4). The length picks the algorithm;
+# callers still compare against the real directory name, so a wrong assumption fails closed.
+PREBOOT_HASH_RE = r"[0-9A-Fa-f]{40}|[0-9A-Fa-f]{96}"
+_PREBOOT_HASH_ALGORITHMS = {40: hashlib.sha1, 96: hashlib.sha384}
+
+
+def ticket_hash(ticket: bytes, length: int = 96) -> str:
+    algorithm = _PREBOOT_HASH_ALGORITHMS.get(length)
+    if algorithm is None:
+        raise ValueError(f"Unsupported Preboot hash length: {length}")
+    return algorithm(ticket).hexdigest().upper()

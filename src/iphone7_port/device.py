@@ -16,10 +16,10 @@ from xml.parsers.expat import ExpatError
 from .confirm import confirm_action, require_confirmed
 from .core import PortError, Project, digest_file, load_json, require, save_json
 from .console import paint, say
-from .img4 import im4p_type, split_image, ticket_hash
+from .img4 import PREBOOT_HASH_RE, im4p_type, split_image, ticket_hash
 
 STOCK_VERSION_PATH = "/mnt1/System/Library/CoreServices/SystemVersion.plist"
-SEP_PATH_PATTERN = r"/mnt6/([0-9A-Fa-f]{96})/usr/standalone/firmware/sep-firmware\.img4"
+SEP_PATH_PATTERN = r"/mnt6/(" + PREBOOT_HASH_RE + r")/usr/standalone/firmware/sep-firmware\.img4"
 
 
 def parse_query(text: str) -> dict:
@@ -154,6 +154,12 @@ def read_stock_version(project: Project, ssh: SSH) -> dict:
         return version
 
 
+def ticket_personalization(img4tool_text: str) -> list[tuple[str, str]]:
+    """Signed manifest fields from 'img4tool -a', minus the per-response TSS server nonce (srvn)."""
+    rows = re.findall(r"^\s*([A-Za-z0-9]{4}):\s+\1:\s+(\S+)\s*$", img4tool_text, re.M)
+    return sorted((key, value) for key, value in rows if key != "srvn")
+
+
 def select_sep(candidates: list[str], active: str, requested: str | None) -> str:
     valid = []
     for path in candidates:
@@ -161,9 +167,9 @@ def select_sep(candidates: list[str], active: str, requested: str | None) -> str
         if match:
             valid.append((match[1].upper(), path))
     if requested:
-        require(bool(re.fullmatch(r"[0-9A-Fa-f]{96}", requested)), "Preboot hash must contain exactly 96 hexadecimal characters.")
+        require(bool(re.fullmatch(PREBOOT_HASH_RE, requested)), "Preboot hash must contain exactly 40 or 96 hexadecimal characters.")
         valid = [row for row in valid if row[0] == requested.upper()]
-    elif re.fullmatch(r"[0-9A-Fa-f]{96}", active):
+    elif re.fullmatch(PREBOOT_HASH_RE, active):
         valid = [row for row in valid if row[0] == active.upper()]
     require(len(valid) == 1, "Cannot uniquely identify the active SEP image. Inspect Preboot, then use --preboot-hash explicitly.")
     return valid[0][1]
@@ -227,11 +233,28 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
     chip = re.search(r"CHIP:\s+CHIP:\s+(\d+)", details)
     require(ecid is not None and int(ecid[1]) == int(identity["ECID"], 16), "Collected ticket ECID does not match the live device.")
     require(chip is not None and int(chip[1]) == int(identity["CPID"], 16), "Collected ticket CPID does not match the live device.")
-    hash_value = ticket_hash(ticket)
     directory_hash = source.split("/")[2].upper()
-    require(hash_value == directory_hash, "The SEP ticket hash does not match its Preboot directory; review before reusing it.")
+    extra = {}
+    if len(directory_hash) == 96:
+        # iPhone 7 (A10): the Preboot directory is the SHA-384 of the very ticket embedded in the SEP image.
+        hash_value = ticket_hash(ticket, 96)
+        require(hash_value == directory_hash, "The SEP ticket hash does not match its Preboot directory; review before reusing it.")
+    else:
+        # A9 (N66AP, session 4): the directory is the SHA-1 of Preboot's apticket.der, and the SEP image embeds a
+        # second TSS signature of the same personalization (only the server nonce 'srvn' differs). Verify the
+        # directory against apticket.der and require both tickets to describe the same personalization.
+        preboot_ticket = folder / "preboot-apticket.der"
+        ssh.download("/mnt6/" + source.split("/")[2] + "/System/Library/Caches/apticket.der", preboot_ticket)
+        preboot_ticket.chmod(0o600)
+        hash_value = ticket_hash(preboot_ticket.read_bytes(), len(directory_hash))
+        require(hash_value == directory_hash, "Preboot apticket.der does not hash to its Preboot directory; review before reusing it.")
+        other = project.run([project.tool("img4tool"), "-a", preboot_ticket], private=True).stdout
+        require(ticket_personalization(details) == ticket_personalization(other) and ticket_personalization(details),
+                "The SEP ticket and Preboot apticket.der differ beyond the server nonce; review before reusing them.")
+        extra = {"preboot_ticket": str(preboot_ticket), "preboot_ticket_sha256": digest_file(preboot_ticket, ("sha256",))["sha256"]}
     receipt = {"ecid": identity["ECID"], "source": source, "preboot_hash": hash_value, "sep": str(sep),
-               "ticket": str(ticket_file), "sep_hashes": digest_file(sep), "stock_build": build}
+               "ticket": str(ticket_file), "ticket_sha256": digest_file(ticket_file, ("sha256",))["sha256"],
+               "sep_hashes": digest_file(sep), "stock_build": build, **extra}
     from .stock_resources import capture_stock
     capture_stock(project, ssh)
     save_json(folder / "receipt.json", receipt)
