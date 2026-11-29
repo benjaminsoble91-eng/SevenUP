@@ -59,16 +59,17 @@ def build_ramdisk(project: Project, role: str, work: Path, output: Path, ticket:
         require((mount / "usr/bin/mount_filesystems").is_file(), "The SSH payload does not provide mount_filesystems.")
         require((mount / "usr/local/bin/dropbear").is_file(), "The SSH payload does not provide Dropbear.")
         install_statfs_helper(project, work, mount / "usr/local/bin/sevenup-statfs")
+        install_statfs_helper(project, work, mount / "usr/local/bin/sevenup-dmesg", name='sevenup-dmesg')
     project.run(["hdiutil", "resize", "-sectors", "min", writable])
     make_image(project, writable, output, ticket, "rdsk", raw=True)
 
 
-def install_statfs_helper(project: Project, work: Path, destination: Path):
-    """Build tools/statfs/sevenup-statfs.c for arm64 iOS, ad-hoc sign it, and place it in the ramdisk.
-    The 16.1 SSHRD has no df; the install free-space preflight needs statfs(2)."""
-    source = project.root / 'tools/statfs/sevenup-statfs.c'
-    require(source.is_file(), 'Missing tools/statfs/sevenup-statfs.c.')
-    binary = work / 'sevenup-statfs'
+def install_statfs_helper(project: Project, work: Path, destination: Path, *, name='sevenup-statfs'):
+    """Build tools/statfs/<name>.c for arm64 iOS, ad-hoc sign it, and place it in the ramdisk. The SSHRDs have no
+    df or dmesg: sevenup-statfs feeds the install free-space preflight, sevenup-dmesg reads the kernel log."""
+    source = project.root / f'tools/statfs/{name}.c'
+    require(source.is_file(), f'Missing tools/statfs/{name}.c.')
+    binary = work / name
     project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=12.0', '-O2',
                  '-o', binary, source])
     project.run(['ldid', '-S', binary])

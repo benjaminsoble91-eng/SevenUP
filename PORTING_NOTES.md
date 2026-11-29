@@ -1249,3 +1249,23 @@ retained chain is valid and reusable).
     available 5,867,249,664 B = 5.46 GiB**, 3,898,559 x 4 KiB blocks.
   - **So the install can't proceed as is: about 4 GiB short.** Options for the user: free about 4+ GiB on stock
     15.8.8 (delete apps/media), or erase the stock data (restore; wipes the current setup). 174 tests pass.
+
+- 2026-11-29 (session 4): **Charging: kernel log captured on the 16.1 kernel (unplug/replug).** The user resumed
+  charging before the erase-restore. Built `tools/statfs/sevenup-dmesg.c` (`proc_kmsgbuf()`, declared by hand since
+  the iOS SDK headers lack it; plain `kern.msgbuf` sysctl only returns the size 16384). Ran it from a RAM tmpfs on
+  the DT1 16.1 SSHRD. The 16 KiB ring was full of CoreAnalyticsHub nag spam (2/s), so the boot messages were gone;
+  the user unplugged and replugged the cable and a watcher grabbed the log 8 s after reconnect (saved in
+  `work/.../diagnostics/msgbuf-replug-16.1-DT1-20261129.txt`). Both helpers are now built into every SSH ramdisk.
+  The 16.1 stack narrates the whole decision:
+  - `IOAccessoryUSBConnectShim: AppleUSBCableType USBHost`; `publishResourcesGated(): _restrictedMode: NO`.
+  - `IOAccessoryTRM::_isSupervisedAccessoryAttached(): usbConnectType: 2, usbPower: YES` → `[Unrestricted] -
+    Allowing All Accessories`; USB Restricted Mode NO; transport auth not required.
+  - `Port-Lightning::getVBUSDetect: VBUS=5099mV`, later `VBUS=2125mV` (during the power handshake: "Set
+    InflowDisable for Power Handshake" ... "Clear InflowDisable, Power Handshake completed").
+  - `IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc`;
+    `runVoltageDetectStateMachineGated: tristar: ~~~ disabled, _voltageDetectionEnabled 0`.
+  - `IOAccessoryPowerSource::setPowerStatusGated(): id:0x100000387, newPowerStatus 1 ...` then **`Debouncing power
+    status.`** After that, no USB-host item appears (power sources stay at 5, current 0).
+  So the shim knows it's on a USB host and the power source gets power status 1, but it takes the debounce path
+  (value parked at +0xd0/+0xc8, applied later by the timer at 0xfffffff005ed9768). Next: the same replug capture on
+  the stock 15.8.8 SSHRD (which charges), diffed line by line, to find the first divergence.
