@@ -1204,3 +1204,23 @@ retained chain is valid and reusable).
     provider-type check at 0xfffffff005ebafcc are the next things to resolve.
   - Helpers committed under `tools/research/` (read-only). Caveat: the ADRP scanner's register tracking is
     naive and gives false positives for LDR-based refs.
+
+- 2026-11-29 (session 4): **Full-system prep, phone-free part done (user chose to park charging).** Nothing written
+  to the phone.
+  - Fixed: install media was written/read at root `work/install-media` for every target while clean.py used the
+    per-target folder; now `media_folder(project)` = `project.work/install-media` everywhere (same path for the
+    default iPhone 7 target). 172 tests pass.
+  - Disk: the Mac had 9.1 GiB free (needs >= 8 GiB plus outputs). With the user's OK, deleted two regenerable folders
+    from the paused iPhone 7 clone `~/Developer/SevenUP` (upstream main, clean): `work/extracted` (13.05 GiB) and
+    `work/install-media` (5.42 GiB), after checking they held no SHSH blobs/tickets (none found) and nothing was
+    mounted. Kept its `work/devices` (captured iPhone 7 tickets), `inputs/ipsw`, `state.json`. Note: that clone's
+    state still records `install-media`; re-run `prepare-install` there if the iPhone 7 work resumes.
+  - `prepare-install` for n66: rootfs patches already current (verify_patches: build 20B82, firmware-derived,
+    23 components, 2 variants); built `work/targets/n66ap-20B82/install-media/`: root.dmg 4.48 GiB
+    (sha256 c19270ae…), cryptex-system.tar.gz 0.94 GiB (b7c598a5…), cryptex-app.tar.gz (76e7d900…), all from the
+    iPad 5 J71s 16.1 20B82 IPSW; verify_media passes.
+  - **Not done (writes storage, needs explicit user OK):** `install` (rootfs, Cryptex, patches, Preboot) from the
+    16.1 SSHRD. **Before that, audit install.py for iPhone 7 assumptions** (volume names/numbers such as
+    `rd=disk1s8` in n66 `system_boot_args`, copied from D10, vs. the A9 15.8.8 layout seen today: disk0s1s1 System,
+    s2 Data, s3, s6 Preboot; hw.machine check; Preboot layout with the 40-hex SHA-1 boot directory), then the A9
+    full-system boot bundle (`build ios16` is still D10-only).
