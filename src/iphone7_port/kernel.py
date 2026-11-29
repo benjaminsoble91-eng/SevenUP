@@ -70,10 +70,12 @@ def prepare_bootstrap_donor(project: Project) -> dict:
 
 def prepare_research_input(project: Project, role: str) -> dict:
     """Normalize each source exactly as it was used in the research pipeline."""
-    if role == "iphone7_bootstrap":
-        return prepare_bootstrap_donor(project)
-    require(role in {"ipad_target", "iphone8_donor"}, "Unsupported kernel input role.")
     lock = load_json(project.profile_path("kernel-reference.json"))
+    if role == "iphone7_bootstrap" and lock.get("input_recipes", {}).get(role, {}).get("mode") != "pristine":
+        # The iPhone 7 chain uses its SSHRD-patched 15.6 donor. A target can instead
+        # declare the phone's own stock kernel as a pristine donor (N66: NT1).
+        return prepare_bootstrap_donor(project)
+    require(role in {"ipad_target", "iphone8_donor", "iphone7_bootstrap"}, "Unsupported kernel input role.")
     recipe = lock["input_recipes"][role]
     source = resource(project, role, "KernelCache")
     destination = project.work / "kernel-inputs" / role

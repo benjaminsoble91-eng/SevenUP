@@ -70,19 +70,8 @@
       "ported": true
     },
     {
-      "id": "NB7",
-      "name": "NB7_NB6_AppleFirmwareUpdate_validation",
-      "role": "base",
-      "base": "I",
-      "milestone": "sshrd",
-      "purpose": "UPSTREAM STAGE I DISABLES img4 validation in AppleFirmwareUpdateKext (used by AppleInputDeviceSupport, AppleSPU, AppleEmbeddedAudioLibs) so borrowed firmware loads. It does NOT block updaters. Held unported pending the user decision; see PORTING_NOTES.md.",
-      "input_raw_sha256": null,
-      "output_raw_sha256": null,
-      "ported": false
-    },
-    {
       "id": "NT1",
-      "name": "NT1_NB7_D2255_in_D2365",
+      "name": "NT1_NB6_D2255_in_D2365",
       "role": "transplant",
       "equivalent": "DS2",
       "donor_role": "iphone7_bootstrap",
@@ -93,7 +82,8 @@
       "safety": "PMU. Review every register write and binding by hand; watch temperature on first boots.",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": false
+      "ported": true,
+      "bindings": "d2255-bindings.json (tools/derive_d2255_bindings.py)"
     },
     {
       "id": "NT2",
@@ -170,6 +160,17 @@
       "slot": "com.apple.driver.AppleCS42L81Audio",
       "dt_node": "/device-tree/arm-io/i2c1/audio-speaker, /device-tree/arm-io/i2c1/audio-actuator",
       "note": "Speaker amp and the Taptic Engine actuator.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "NB7",
+      "name": "NB7_last_AppleFirmwareUpdate_validation",
+      "role": "base",
+      "base": "I",
+      "milestone": "sshrd",
+      "purpose": "UPSTREAM STAGE I DISABLES img4 validation in AppleFirmwareUpdateKext (used by AppleInputDeviceSupport, AppleSPU, AppleEmbeddedAudioLibs) so borrowed firmware loads. It does NOT block updaters. Held unported pending the user decision; see PORTING_NOTES.md.",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
       "ported": false

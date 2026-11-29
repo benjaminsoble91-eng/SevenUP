@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .core import digest_file, load_json, publish_directory, require, save_json
 from .kernel import prepare_research_input, prepare_bootstrap_donor
-from . import kernel_base
+from . import kernel_base, kernel_d2255
 from . import kernel_chestnut, kernel_ch2, kernel_d2333, kernel_ag1, kernel_transplant, kernel_vmca, kernel_aop
 from . import kernel_maggie, kernel_ak1, kernel_ak2
 from . import kernel_battery, kernel_microphone
@@ -81,7 +81,7 @@ def _rebuild(project, through, attempt_unported=False):
             # A stage with "base" reuses one upstream base patch (D..O) through kernel_base's
             # derived site map. It never routes to transplant code written for another phone.
             require(stage.get('base') in {*kernel_base.FUNCTIONS, 'I'} if 'base' in stage else
-                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
+                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'NT1', 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
                     f"Stage {stage['id']} is not ported yet. Earlier verified checkpoints are preserved; no final kernel was published.")
             if stage.get('ported') is False:
                 require(attempt_unported, f"Stage {stage['id']} has not been ported to {project.target} yet. "
@@ -91,6 +91,10 @@ def _rebuild(project, through, attempt_unported=False):
             try:
                 if 'base' in stage:
                     data, edits = kernel_base.apply(stage['base'], source, project, staging)
+                elif stage['id'] == 'NT1':
+                    prepare_research_input(project, 'iphone7_bootstrap')
+                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.research.raw'
+                    data, edits = kernel_d2255.apply(source, donor, project.profile_path('d2255-bindings.json'), staging)
                 elif stage['id'] == 'CH1':
                     prepare_research_input(project, 'iphone8_donor')
                     donor = project.work / 'kernel-inputs/iphone8_donor/kernel.research.raw'
@@ -194,7 +198,7 @@ def _rebuild(project, through, attempt_unported=False):
                 raw = staging / 'kernelcache.raw'
                 raw.write_bytes(data)
                 before, after = KC(source), KC(raw)
-                require(before.segments == after.segments and (stage['id'] in {'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
+                require(before.segments == after.segments and (stage['id'] in {'NT1', 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
                         f"Unexpected base-stage Mach-O or prelink change: {stage['id']}")
                 receipt = {**stage, 'edits': edits, 'full_raw_hash_match': expected_out is not None,
                            'observed_input_raw_sha256': actual, 'observed_output_raw_sha256': result,

@@ -1,0 +1,42 @@
+import json
+import unittest
+from pathlib import Path
+
+from iphone7_port import kernel_d2255, kernel_d2333
+from iphone7_port.core import Project, load_json
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class NT1Tests(unittest.TestCase):
+    def test_bindings_profile_matches_config(self):
+        profile = json.loads((ROOT / 'profiles/targets/n66ap-20B82/d2255-bindings.json').read_text())
+        self.assertEqual(len(profile['bindings']), kernel_d2255.CONFIG['private_bindings'])
+        self.assertEqual(len(profile['private_virtual_targets']), 47)
+        for vtable in kernel_d2255.CONFIG['private_vtables']:
+            self.assertIn(hex(vtable), profile['bindings'])
+        self.assertEqual(sum(kernel_d2255.CONFIG['adrp_profile'].values()), 717)
+
+    def test_ds2_keeps_its_original_constants(self):
+        c = kernel_d2333.CONFIG
+        self.assertEqual((c['removed_relocations'], c['added_relocations'], c['slide_offsets'], c['kext_count']),
+                         (943, 906, 379970, 230))
+        self.assertEqual(c['adrp_profile'], {'aligned-page': 9, 'destructive-ADD': 510, 'destructive-LDR': 193, 'page-value-veneer': 9})
+
+    def test_n66_uses_its_own_pristine_donor(self):
+        for target in ('n66ap-20B82', 'n66map-20B82'):
+            ref = load_json(Project(ROOT, target).profile_path('kernel-reference.json'))
+            self.assertEqual(ref['input_recipes']['iphone7_bootstrap']['mode'], 'pristine')
+        self.assertNotEqual(load_json(Project(ROOT).profile_path('kernel-reference.json'))
+                            .get('input_recipes', {}).get('iphone7_bootstrap', {}).get('mode'), 'pristine')
+
+    def test_recipe_order_keeps_held_stage_last(self):
+        stages = json.loads((ROOT / 'profiles/targets/n66ap-20B82/kernel-stages.json').read_text())['stages']
+        ids = [s['id'] for s in stages]
+        self.assertEqual(ids[:7], ['NB1', 'NB2', 'NB3', 'NB4', 'NB5', 'NB6', 'NT1'])
+        self.assertEqual(ids[-1], 'NB7')
+        self.assertFalse(stages[-1]['ported'])
+
+
+if __name__ == '__main__':
+    unittest.main()

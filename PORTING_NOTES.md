@@ -313,6 +313,53 @@ Open: the re-signed dext has a new cdhash that isn't in Apple's trust cache. The
 iPhone 7 port has the same situation and boots with Wi-Fi, so it should behave the same;
 confirm on device.
 
+### NT1: D2255 PMU (2026-11-29, built, NOT boot-tested)
+
+**Key fact:** D2255 (N66 15.8.8) and D2333 (D10 15.6) are sibling Dialog PMU drivers.
+All 906 relocated pointers sit at identical segment offsets, and both have 619 exported,
+200 internal and 87 private pointers to **68 private targets** with the same owner
+breakdown. `tools/transplant_imports.py` shows this.
+
+**Bindings (`tools/derive_d2255_bindings.py` → `d2255-bindings.json`), every hop proven:**
+1. N66 → D10: pair by slot. Each pair is proven independently: code = the first 16
+   masked instructions are identical (46); data = same owner segment, same offset (22).
+2. D10 → A10 16.1: DS2's reviewed `d2333-bindings.json`, which covers all 68.
+3. A10 16.1 → A9 16.1: a unique masked match in the same kext (58). Each kext moved
+   rigidly (AppleDialogPMU +0x89000, AppleARMPlatform +0x21c000, AppleARMPMU and
+   AppleEmbeddedTempSensor +0x2f5000), and each of the 10 ambiguous short functions
+   sits exactly at its predicted address among the candidates.
+- 47 private virtual targets: the same three base vtables (177/204/17 slots) checked
+  slot by slot (same exported symbol, or same code body).
+- The PowerSource callback is byte-identical between donor and A9 target (DS2's guarantee).
+- Start-log call: the BL to `_kprintf` in D2255 (same masked window as in D2333),
+  redirected to `_printf` like DS2.
+
+**Engine:** DS2's code is now the generic `kernel_pmu`; `kernel_d2333` holds DS2's
+original constants and `kernel_d2255` holds N66's. Regression: **DS2 reproduces its
+pinned output hash**, and BT1's `bind_private`/`prepare` output is identical before and
+after. NT1 uses the pristine 15.8.8 N66 kernel as donor (`input_recipes.iphone7_bootstrap.mode
+= pristine`); the iPhone 7 path still uses its SSHRD donor.
+
+**Result:** `kernel-build --through NT1` passes every DS2-grade check: D2365 removed,
+D2255 entry present, 221 kexts, 943 slot relocations out, 906 in, 348,841 slide offsets,
+ADRP 9/507/192/9 (717 total = D2255's), 108 veneer bytes, no byte changed outside the
+slot/prelink/marker, IOService ABI 171 slots OK. Its `PMU` personality matches
+`/device-tree/arm-io/i2c0/pmu` (`pmu,d2255`); all 10 libraries are present. NB7 moved to
+the end of the recipe so the held stage doesn't block NT1.
+
+**AG1 equivalent (candidate NT1G).** On the iPhone 7, DS2 was followed by AG1: a
+compiled guard for a NULL first PMU sample in AppleARMPMU before native access (a panic
+guard, not a hardware write). The same AppleARMPMU code is in the A9 kernel. Port it
+only if a boot shows that path panicking.
+
+**NT1 boot checklist (before running on the phone):**
+- Boot the SSHRD only, keep the session short, and keep a hand on the phone for heat.
+- Verbose log must show `NT1 D2255 provider=… I2C=…`; check `ioreg` for AppleD2255PMU
+  on `i2c0/pmu` and the PMURTC child.
+- No charger driver yet (NT5/SN2400). Don't leave it charging unattended on a ported
+  boot; the charger IC runs on its hardware defaults until NT5.
+- On any panic, read the panic log; don't retry blindly.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -510,3 +557,6 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: Wi-Fi dext for N66: the method reproduces the iPhone 7 CodeResources
   exactly; C2+C5 firmware sealed, C5 images allowlisted, ad-hoc re-signed. Rootfs is 633
   files and the rebuild + verify ran clean.
+- 2026-11-29: NT1 (D2255 PMU) built and checked structurally; not boot-tested. Bindings
+  are derived by a proven chain via DS2. DS2 refactored into the generic kernel_pmu; DS2
+  hash and BT1 binding unchanged. 137 tests pass.
