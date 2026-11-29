@@ -146,7 +146,72 @@ def build_bootstrap(project: Project):
         say(f"Build workspace retained: {work}", 'info')
 
 
+A9_CPIDS = frozenset({'0x8000', '0x8003'})
+
+
+def build_ios16_a9(project: Project):
+    """n66 16.1 SSHRD: the phone's own 15.8.8 iBSS/iBEC/devicetree (as booted by boot-stock-sshrd), the iPad 5
+    16.1 restore ramdisk + trustcache, the NT6 research kernel, and the captured SEP. Phone-free; every image but
+    the untouched SEP is re-ticketed with the captured device IM4M."""
+    require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This builder is for the A9 research targets.')
+    require(platform.system() == 'Darwin', 'The ramdisk is built on macOS only.')
+    identity = project.stage('device')['identity']
+    capture = project.stage('capture')
+    require(capture['ecid'] == identity['ECID'], 'Captured firmware belongs to a different ECID.')
+    original_sep = Path(capture['sep'])
+    require(digest_file(original_sep) == capture['sep_hashes'], 'Collected SEP image changed.')
+    _, ticket = split_image(original_sep.read_bytes())
+    require(ticket == Path(capture['ticket']).read_bytes() and hashlib.sha256(ticket).hexdigest() == capture.get('ticket_sha256'),
+            'Captured device IM4M changed.')
+    bundle, _, generic = check_stock_sshrd(project)
+    chain = check_stock_chain(project, generic)
+    require(chain is not None, 'No verified 15.8.8 iBSS/iBEC chain. Run boot-stock-sshrd once (it decrypts and keeps them).')
+    kernel = reference(project)
+    kstage = project.stage('kernel')
+    require(kstage.get('ticket_kind') == 'captured-device', 'Re-package the kernel after capture: kernel-build --through NT6 --package.')
+    for name in ('RestoreRamDisk', 'RestoreTrustCache'):
+        resource(project, 'ipad_target', name)
+    destination = project.output / 'ios16-sshrd'
+    require(not destination.exists(), f'Output already exists: {destination}')
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='ios16-a9-', dir=parent))
+    try:
+        images = work / 'images'
+        images.mkdir()
+        # The phone's own 15.8.8 bootchain and devicetree (patched/verified for the stock SSHRD), now device-ticketed.
+        for name in ('iBSS.img4', 'iBEC.img4'):
+            (images / name).write_bytes(reticket((chain / name).read_bytes(), ticket))
+        (images / 'devicetree.img4').write_bytes(reticket((bundle / 'devicetree.img4').read_bytes(), ticket))
+        (images / 'sep.img4').write_bytes(original_sep.read_bytes())
+        (images / 'kernelcache.img4').write_bytes(reticket(kernel.read_bytes(), ticket))
+        make_image(project, resource(project, 'ipad_target', 'RestoreTrustCache'), images / 'trustcache.img4', ticket, 'rtsc')
+        build_ramdisk(project, 'ipad_target', work, images / 'ramdisk.img4', ticket)
+        payload = split_image((images / 'kernelcache.img4').read_bytes())[0]
+        require(hashlib.sha256(payload).hexdigest() == kstage['im4p_sha256'], 'The NT6 kernel IM4P changed during wrapping.')
+        raw = work / 'final-kernel.raw'
+        project.run([project.tool('img4'), '-i', images / 'kernelcache.img4', '-o', raw])
+        require(digest_file(raw, ('sha256',))['sha256'] == kstage['raw_sha256'], 'Final kernel payload is not the NT6 build.')
+        raw.unlink()
+        record = receipt(project, images, 'ios16-sshrd', ticket, identity,
+                         {'version': project.profile['target']['version'],
+                          'resource_product': project.profile['target']['resource_product'],
+                          'resource_model': project.profile['target']['resource_model'],
+                          'bootchain': 'phone 15.8.8 iBSS/iBEC (stock-sshrd-chain) + phone 15.8.8 devicetree',
+                          'kernel_raw_sha256': kstage['raw_sha256'], 'kernel_im4p_sha256': kstage['im4p_sha256'],
+                          'research_unverified': True, 'device_preboot_hash': capture['preboot_hash']})
+        publish_directory(images, destination)
+    except BaseException:
+        say(f'Build workspace retained: {work}', 'info')
+        raise
+    project.record('build-ios16-sshrd', {'folder': str(destination), 'receipt': record})
+    say('n66 iOS 16.1 SSHRD built: phone 15.8.8 bootchain/DT, iPad 5 16.1 ramdisk, NT6 kernel, captured SEP. '
+        'RESEARCH, never boot-tested.', 'success')
+
+
 def build_ios16(project: Project):
+    if project.research and project.profile['device']['cpid'] in A9_CPIDS:
+        return build_ios16_a9(project)
     require_confirmed(project)
     require(platform.system() == "Darwin", "The initial release builds ramdisks on macOS only.")
     capture = project.stage("capture")

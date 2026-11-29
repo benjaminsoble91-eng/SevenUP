@@ -205,7 +205,8 @@ def package_lzss(project, raw, data, raw_sha256, source, research):
             image.write_bytes(wrap(payload, ticket))
             require(split_image(image.read_bytes()) == (payload, ticket), 'Final IMG4 metadata or ticket changed.')
         record = {'mode': 'source-rebuilt', 'raw_sha256': raw_sha256, 'raw': str(raw), 'im4p_sha256': im4p_sha256,
-                  'research_unverified': True, 'decoder_checks_passed': True, 'ticket_kind': ticket_kind, **info}
+                  'research_unverified': True, 'decoder_checks_passed': True, 'ticket_kind': ticket_kind,
+                  'clean_rebuild_complete': True, **info}   # same meaning as package(): built from the full stage chain
         destination = parent / ('im4p-' + im4p_sha256 if image is None else hashlib.sha256(image.read_bytes()).hexdigest())
         record['im4p'] = str(destination / 'kernelcache.im4p')
         record['image'] = str(destination / 'kernelcache.img4') if image is not None else None
