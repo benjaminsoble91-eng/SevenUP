@@ -46,7 +46,7 @@ def rebuild(project, through=None, *, fresh=False, attempt_unported=False):
 
 
 # N66 stages that use kernel_transplant's slot engine (reviewed: see PORTING_NOTES.md).
-SLOT_TRANSPLANTS = {'NT2', 'NT3'}
+SLOT_TRANSPLANTS = {'NT2', 'NT3', 'NT5'}
 # N66 stages that swap a codeless personality kext (prelink XML only).
 PERSONALITY_SWAPS = {'NT4'}
 
@@ -111,8 +111,20 @@ def _rebuild(project, through, attempt_unported=False):
                     prepare_research_input(project, stage['donor_role'])
                     donor = project.work / 'kernel-inputs' / stage['donor_role'] / 'kernel.research.raw'
                     before_marker, after_marker = (b'\x1b[36m' + m.encode() + b':%.128s\x1b[0m\n\0' for m in stage['markers'])
+                    private = review = None
+                    if stage.get('bindings'):
+                        # Cross-version private dependencies, derived and proven by a tools/derive_* script.
+                        profile = load_json(project.profile_path(stage['bindings']))
+                        private = {int(a, 16): int(b, 16) for a, b in profile['bindings'].items()}
+                        review = profile.get('checks')
+                    source_tag = stage.get('source_tag')
+                    def tag(entry):
+                        if source_tag:
+                            for personality in entry['IOKitPersonalities'].values():
+                                personality[stage['id'] + '-PortSource'] = source_tag
                     data, edits = kernel_transplant.apply(source, donor, staging, stage['slot'], stage['donor'],
-                                                          before_marker, after_marker)
+                                                          before_marker, after_marker, private_bindings=private,
+                                                          private_review=review, entry_transform=tag)
                 elif stage['id'] == 'NT1':
                     prepare_research_input(project, 'iphone7_bootstrap')
                     donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.research.raw'

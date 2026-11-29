@@ -390,6 +390,26 @@ the marker only, everything else byte-identical. The `C1,N66,2` personality matc
 `/device-tree/arm-io/spi2/multi-touch`. Touch firmware is `N66.mtprops` in the rootfs
 recipe.
 
+### NT5 SN2400 charger (2026-11-29, built, NOT boot-tested) ⚠️
+
+The N66 15.8.8 and D10 15.6 SN2400 drivers are the same build (1.0.1): identical sizes,
+identical relocation layout, the same 20 private targets. `tools/derive_sn2400_bindings.py`
+runs upstream's own `kernel_battery.prepare` on BT1's real input (AK2 output) to get the
+D10 → A10 map, then chains N66 → D10 (code bodies / data offsets, with rigid 15.x kext
+shifts) and A10 → A9 (masked match / rigid 16.1 shifts). **Every BT1 check is re-proven on
+the N66/A9 side:** both charger-event dispatchers are byte-identical donor vs target; the
+charger base allocation size (`mov w3, #0x40`) matches; the complete charger base vtable
+(46 slots) is checked slot by slot (export name, or the chained image of the D10/A10 slot
+that BT1 accepted, with identical code); and the shared AppleARMPMU cell is zero on both
+sides, with AppleSMC's native relocation still pointing at the A9 cell.
+
+Built with the slot engine into the Orion slot, with the bindings profile and a
+`NT5-PortSource` personality tag (like BT1's). 300 pointers (= 228+51+21). The `Tigris`
+personality matches `/device-tree/arm-io/i2c1/tigris`. **Charger safety:** the driver is
+Apple's own N66 SN2400 code, so its limits come from this board's driver and DeviceTree;
+the risk is ABI, which the chain above checks. First charge on a ported boot: attended,
+watch the temperature, unplug on anything odd.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -592,3 +612,4 @@ Each is tested on 16.1 first and then carried to 17.
   hash and BT1 binding unchanged. 137 tests pass.
 - 2026-11-29: NT2 (Chestnut) and NT3 (Pinot) built through the slot engine; both bind to their N66 DT nodes.
 - 2026-11-29: NT4 touch personality swap built; it matches spi2/multi-touch.
+- 2026-11-29: NT5 (SN2400 charger) built with every BT1 check re-proven on N66/A9; it matches i2c1/tigris.

@@ -151,7 +151,14 @@
       "safety": "Charger. Same driver family BT1 ported from 15.6; re-derive bindings, review charge limits by hand.",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": false
+      "ported": true,
+      "engine": "slot-transplant",
+      "markers": [
+        "N4",
+        "N5"
+      ],
+      "bindings": "sn2400-bindings.json",
+      "source_tag": "N66 iOS15.8.8 SN2400, native16 dependencies"
     },
     {
       "id": "NT6",

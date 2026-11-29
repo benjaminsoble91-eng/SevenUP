@@ -39,6 +39,10 @@ class NT1Tests(unittest.TestCase):
         self.assertTrue(set(slot) <= SLOT_TRANSPLANTS)
         self.assertEqual(slot['NT2']['markers'], ['N1', 'N2'])
         self.assertEqual(slot['NT3']['markers'], ['N2', 'N3'])
+        self.assertEqual(slot['NT5']['bindings'], 'sn2400-bindings.json')
+        charger = json.loads((ROOT / 'profiles/targets/n66ap-20B82/sn2400-bindings.json').read_text())
+        self.assertEqual(len(charger['bindings']), 20)
+        self.assertEqual(charger['checks']['vtable'][2], 46)
         from iphone7_port.kernel_chain import PERSONALITY_SWAPS
         swap = {s['id']: s for s in stages if s.get('engine') == 'personality-swap'}
         self.assertEqual(set(swap), PERSONALITY_SWAPS)
