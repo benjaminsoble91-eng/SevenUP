@@ -22,7 +22,7 @@ from .rootfs_patches import install_patches, verify_patches
 from .rootfs_source import prepare_patches
 from .assets import ASSETS, asset
 from .trollstore import install_trollstore
-from .sshrd import boot, build_bootstrap, build_ios16, build_system, forward, prepare_stock_sshrd
+from .sshrd import boot, boot_stock_sshrd, build_bootstrap, build_ios16, build_system, forward, prepare_stock_sshrd
 
 
 def parser():
@@ -72,6 +72,10 @@ def parser():
     assistive = commands.add_parser('assistive-touch', help='Enable the floating Home button in full iOS over USB lockdown; no SSH or iproxy needed')
     assistive.add_argument('--udid', help='Select a USB device explicitly when multiple devices are attached')
     commands.add_parser('prepare-stock-sshrd', help='Research (n66): build the phone-free half of the first stock-15.8.8 validation SSHRD (kernel, ramdisk, devicetree, trustcache); never touches the phone')
+    stock_boot = commands.add_parser('boot-stock-sshrd', help='Research (n66): checkm8 + boot the stock-15.8.8 SSHRD from prepare-stock-sshrd and verify SSH over USB; --plan checks everything without the phone')
+    stock_boot.add_argument('--plan', action='store_true', help='Verify the bundle, inputs and tools and print every device step; never touches USB')
+    stock_boot.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222)')
+    stock_boot.add_argument('--no-ssh-wait', action='store_true', help='Send the boot commands but do not wait for SSH')
     commands.add_parser('prepare-install', help='Prepare root.dmg, both Cryptex archives and rootfs fixes from firmware and captured stock files; no phone action')
     commands.add_parser('prepare-rootfs-patches', aliases=['import-rootfs-patches'], help='Reconstruct rootfs fixes from bundled recipes, IPSWs and captured stock files; no phone action')
     install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
@@ -178,6 +182,8 @@ def main(argv=None):
             enable_assistive_touch(project, args.udid)
         elif args.command == 'prepare-stock-sshrd':
             prepare_stock_sshrd(project)
+        elif args.command == 'boot-stock-sshrd':
+            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait)
         elif args.command == 'prepare-install':
             with installation_lock(project):
                 prepare_patches(project)

@@ -879,3 +879,22 @@ Each is tested on 16.1 first and then carried to 17.
   knows the iPhone 7 stages). Plan: the user runs the stock-15.8.8 boot test with SSHRD_Script
   directly; SevenUP's own boot path is still to do. Nothing has touched the phone.
 
+- 2026-11-29 (session 3): 144 tests pass on start. Wrote the on-phone step for the stock bundle:
+  `./run.sh --target n66ap-20B82 boot-stock-sshrd [--plan] [--port 2222] [--no-ssh-wait]`
+  (`sshrd.boot_stock_sshrd`). It follows the pinned SSHRD_Script (d99ec4a) `boot`: `gaster pwn`,
+  `gaster decrypt` iBSS/iBEC on the first run only, iBoot64Patcher (iBEC `-b ramdisk_boot_args -n`),
+  `img4 -A` with the generic 0x8000 ticket, `gaster reset`, then iBSS → iBEC → ramdisk →
+  devicetree → trustcache (`firmware`) → kernelcache (`bootx`), then iproxy + SSH until
+  `SEVENUP_SSH_OK`. **A9 sends no `irecovery -c go`** (SSHRD_Script sends it only on
+  0x8010/8011/8012/8015; A9 iBSS jumps to iBEC on receipt). The iPhone 7 `boot()` sends `go`
+  unconditionally, so it is not reused. Instead of SSHRD_Script's fixed `sleep 2`, the step also waits
+  for the phone to show up in Recovery mode after iBSS and after iBEC (30 s timeout, error says
+  how to get out). Decrypted and patched iBSS/iBEC are kept, hash-checked, in
+  `output/.../stock-sshrd-chain/` (no second decrypt on later boots). It doesn't use
+  `require_confirmed` (that is the 24 h "freshly restored" install attestation; this boot writes
+  nothing). It uses a typed `BOOT STOCK RAMDISK` confirmation and an `irecovery -q` check of
+  iPhone8,2 / n66ap / 0x8000 / DFU instead. Checked without the phone: `--plan` against the real
+  bundle verifies all four image digests, the ticket, the boot args, the IM4P types of the stock
+  iBSS/iBEC (both carry a KBAG, so the on-phone decrypt is needed) and every tool, and sends
+  nothing. `tests/test_stock_sshrd_boot.py` (8 tests: order, no `go` on A9, tamper refusal,
+  chain reuse, SSH retry). 152 pass. **Not run on the phone.**

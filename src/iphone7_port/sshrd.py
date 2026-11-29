@@ -18,10 +18,10 @@ from pathlib import Path
 
 from .confirm import confirm_action, require_confirmed
 from .assets import asset, bootstrap_ticket
-from .core import Project, digest_file, load_json, publish_directory, require, save_json
-from .device import query_device
+from .core import PortError, Project, digest_file, load_json, publish_directory, require, save_json
+from .device import parse_query, query_device
 from .firmware import fetch_bootstrap, resource
-from .img4 import reticket, split_image, wrap
+from .img4 import im4p_type, reticket, split_image, wrap
 from .kernel import prepare_bootstrap_donor, reference
 
 
@@ -408,3 +408,219 @@ def prepare_stock_sshrd(project: Project):
     except BaseException:
         say(f'Build workspace retained: {work}', 'info')
         raise
+
+
+# ---------------------------------------------------------------------------
+# Stock-15.8.8 SSHRD validation boot (n66 research targets).
+#
+# Sequence and per-chip rules follow the pinned SSHRD_Script (d99ec4a, sshrd.sh 'boot'):
+#   gaster pwn; gaster reset; iBSS; sleep 2; iBEC; [go: A10/A11 ONLY]; sleep 2;
+#   ramdisk; devicetree; trustcache (iOS >= 11 on non-T8012 chips); kernelcache; bootx.
+# A9 (0x8000/0x8003) iBSS jumps to iBEC as soon as it is received, so 'go' is NOT sent there.
+
+STOCK_SSHRD_IMAGES = ('devicetree.img4', 'kernelcache.img4', 'ramdisk.img4', 'trustcache.img4')
+STOCK_CHAIN_IMAGES = ('iBSS.img4', 'iBEC.img4')
+# SSHRD_Script sends 'go' after iBEC only on these chips.
+GO_AFTER_IBEC_CPIDS = frozenset({'0x8010', '0x8011', '0x8012', '0x8015'})
+STOCK_SSHRD_TOOLS = ('gaster', 'irecovery', 'iBoot64Patcher', 'img4', 'iproxy', 'sshpass')
+
+
+def check_ramdisk_boot_args(arguments: str):
+    words = arguments.split()
+    require(words.count('rd=md0') == 1 and not any(word.startswith(('rd=', 'rootdev=')) and word != 'rd=md0'
+                                                      for word in words),
+            'The stock SSHRD must boot the ramdisk (rd=md0) and nothing else.')
+
+
+def check_stock_sshrd(project: Project) -> tuple[Path, dict, bytes]:
+    """Verify the phone-free bundle from prepare-stock-sshrd. Reads files only."""
+    require(project.research, 'The stock SSHRD validation boot is a research-target aid.')
+    folder = project.output / 'stock-sshrd'
+    require((folder / 'receipt.json').is_file(), f'No stock SSHRD bundle at {folder}. Run prepare-stock-sshrd first.')
+    record = load_json(folder / 'receipt.json')
+    require(record.get('stage') == 'stock-sshrd-prep' and record.get('sep_loaded') is False,
+            'Unrecognized stock SSHRD receipt.')
+    require(record.get('cpid') == project.profile['device']['cpid'], 'The stock SSHRD bundle was built for another chip.')
+    ticket = bootstrap_ticket(project)
+    require(record.get('ticket_sha256') == hashlib.sha256(ticket).hexdigest(),
+            'The stock SSHRD bundle does not use this target\'s generic ticket.')
+    require(record.get('boot_args') == project.profile['ramdisk_boot_args'],
+            'The stock SSHRD boot arguments differ from the target profile.')
+    check_ramdisk_boot_args(record['boot_args'])
+    images = record.get('images_built_without_phone', {})
+    require(set(images) == set(STOCK_SSHRD_IMAGES), 'The stock SSHRD bundle does not contain exactly the four phone-free images.')
+    for name, expected in images.items():
+        path = folder / name
+        require(path.is_file() and digest_file(path) == expected, f'Stock SSHRD image changed or missing: {name}')
+        _, actual = split_image(path.read_bytes())
+        require(actual == ticket, f'Mixed ticket in {name}')
+    return folder, record, ticket
+
+
+def check_stock_chain(project: Project, ticket: bytes) -> Path | None:
+    """Return the retained, verified iBSS/iBEC from an earlier boot, or None if there is none."""
+    folder = project.output / 'stock-sshrd-chain'
+    if not (folder / 'receipt.json').is_file():
+        return None
+    record = load_json(folder / 'receipt.json')
+    require(record.get('stage') == 'stock-sshrd-chain' and record.get('cpid') == project.profile['device']['cpid'],
+            'Unrecognized stock iBSS/iBEC receipt.')
+    require(record.get('boot_args') == project.profile['ramdisk_boot_args'],
+            'Retained iBEC was patched with other boot arguments; move stock-sshrd-chain aside to rebuild it.')
+    require(set(record.get('images', {})) == set(STOCK_CHAIN_IMAGES), 'Retained chain is incomplete.')
+    for name, expected in record['images'].items():
+        path = folder / name
+        require(path.is_file() and digest_file(path) == expected, f'Retained chain image changed or missing: {name}')
+        _, actual = split_image(path.read_bytes())
+        require(actual == ticket, f'Mixed ticket in retained {name}')
+    return folder
+
+
+def stock_boot_sequence(bundle: Path, chain: Path, cpid: str) -> list[tuple]:
+    """The exact device steps after 'gaster pwn' + 'gaster reset', as data (tested without a phone)."""
+    steps = [('send', chain / 'iBSS.img4'), ('sleep', 2), ('wait', 'Recovery'),
+             ('send', chain / 'iBEC.img4')]
+    if cpid in GO_AFTER_IBEC_CPIDS:
+        steps.append(('command', 'go'))
+    steps += [('sleep', 2), ('wait', 'Recovery'),
+              ('send', bundle / 'ramdisk.img4'), ('command', 'ramdisk'),
+              ('send', bundle / 'devicetree.img4'), ('command', 'devicetree'),
+              ('send', bundle / 'trustcache.img4'), ('command', 'firmware'),
+              ('send', bundle / 'kernelcache.img4'), ('command', 'bootx')]
+    return steps
+
+
+def describe_stock_boot(project: Project, bundle: Path, chain: Path | None, port: int) -> list[str]:
+    cpid = project.profile['device']['cpid']
+    lines = ['irecovery -q: require the same phone (%s / %s / CPID %s) in DFU mode'
+             % (project.profile['device']['product'], project.profile['device']['model'], cpid),
+             'gaster pwn  (checkm8; bootrom exploit in RAM only, nothing is written to the phone)']
+    if chain is None:
+        lines += ['gaster decrypt iBSS and iBEC (stock 15.8.8, with the phone\'s GID key)',
+                  'iBoot64Patcher iBSS; iBoot64Patcher iBEC -b "%s" -n' % project.profile['ramdisk_boot_args'],
+                  'img4 -A: wrap both with the generic %s ticket; keep them in output/.../stock-sshrd-chain' % cpid]
+    else:
+        lines.append(f'reuse verified iBSS/iBEC from {chain}')
+    lines.append('gaster reset')
+    placeholder = chain or project.output / 'stock-sshrd-chain'
+    for kind, value in stock_boot_sequence(bundle, placeholder, cpid):
+        lines.append({'send': lambda v: f'irecovery -f {v}', 'command': lambda v: f'irecovery -c {v}',
+                      'sleep': lambda v: f'wait {v} s', 'wait': lambda v: f'wait until the phone shows up in {v} mode'}[kind](value))
+    lines += [f'iproxy {port} 22, then SSH root@127.0.0.1:{port} (password alpine) until it answers, up to 180 s',
+              'nothing is mounted, formatted or written; a normal reboot returns to stock iOS 15.8.8']
+    return lines
+
+
+def wait_for_mode(project: Project, ecid: str, mode: str, timeout=30):
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            result = project.run([project.tool('irecovery'), '-i', ecid, '-q'], private=True, timeout=10,
+                                 label=f'irecovery -q (waiting for {mode})')
+            identity = parse_query(result.stdout)
+            if identity['ECID'] == ecid and identity['MODE'].lower() == mode.lower():
+                return identity
+        except PortError:
+            pass
+        require(time.monotonic() < deadline, f'The phone did not come back in {mode} mode within {timeout} s. '
+                'Nothing was written; hold Side + Home to force a restart.')
+        time.sleep(1)
+
+
+def build_stock_chain(project: Project, ticket: bytes) -> Path:
+    """Decrypt (needs the pwned phone) and patch the stock iBSS/iBEC, then retain them."""
+    role = 'iphone7_bootstrap'
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='stock-sshrd-chain-', dir=parent))
+    images = work / 'images'
+    images.mkdir()
+    arguments = project.profile['ramdisk_boot_args']
+    record = {'stage': 'stock-sshrd-chain', 'cpid': project.profile['device']['cpid'], 'boot_args': arguments,
+              'ticket_sha256': hashlib.sha256(ticket).hexdigest(), 'plaintext': {}}
+    for component, kind in (('iBSS', 'ibss'), ('iBEC', 'ibec')):
+        decoded, patched = work / f'{component}.dec', work / f'{component}.patched'
+        project.run([project.tool('gaster'), 'decrypt', resource(project, role, component), decoded], private=True, timeout=90)
+        require(decoded.is_file() and decoded.stat().st_size > 0, f'gaster did not decrypt {component}.')
+        command = [project.tool('iBoot64Patcher'), decoded, patched]
+        if component == 'iBEC':
+            command += ['-b', arguments, '-n']
+        project.run(command)
+        if component == 'iBEC':
+            require(arguments.encode() + b'\0' in patched.read_bytes(), 'The patched iBEC does not contain the boot arguments.')
+        make_image(project, patched, images / f'{component}.img4', ticket, kind, raw=True)
+        record['plaintext'][component] = digest_file(decoded, ('sha256',))['sha256']
+    record['images'] = {name: digest_file(images / name) for name in STOCK_CHAIN_IMAGES}
+    save_json(images / 'receipt.json', record)
+    destination = project.output / 'stock-sshrd-chain'
+    publish_directory(images, destination)
+    say(f'Stock iBSS/iBEC decrypted, patched and kept for later boots: {destination} (plaintext in {work})', 'success')
+    return destination
+
+
+def wait_for_ssh(project: Project, port: int, timeout=180) -> str:
+    from .device import SSH
+    ssh = SSH(project, port)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            output = ssh.run('echo SEVENUP_SSH_OK; /usr/bin/uname -a 2>/dev/null || /bin/uname -a 2>/dev/null || true', timeout=20)
+            if 'SEVENUP_SSH_OK' in output:
+                return output
+        except PortError:
+            pass
+        require(time.monotonic() < deadline, f'SSH did not answer within {timeout} s. Read the verbose text on the phone '
+                'screen (a panic stays on screen: panic-wait-forever=1) before retrying.')
+        time.sleep(3)
+
+
+def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True):
+    """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
+    bundle, record, ticket = check_stock_sshrd(project)
+    chain = check_stock_chain(project, ticket)
+    for name in ('iBSS', 'iBEC'):
+        payload = resource(project, 'iphone7_bootstrap', name).read_bytes()
+        require(im4p_type(payload) == name.lower(), f'The stock {name} resource has the wrong IM4P type.')
+    missing = []
+    for name in STOCK_SSHRD_TOOLS:
+        try:
+            project.tool(name)
+        except PortError:
+            missing.append(name)
+    require(not missing, f'Missing tools: {", ".join(missing)}. Run doctor.')
+    steps = describe_stock_boot(project, bundle, chain, port)
+    say('Stock 15.8.8 SSHRD boot plan (stock kernel + KPlooshFinder, no ported code, no SEP):', 'title')
+    for number, line in enumerate(steps, 1):
+        say(f'  {number:2}. {line}', 'info')
+    if plan:
+        say('Plan only: the bundle, tools and inputs are verified. Nothing was sent to the phone.', 'success')
+        return steps
+    confirm_action('Boot the stock 15.8.8 SSH ramdisk on the connected iPhone in DFU mode. This runs checkm8 and '
+                   'boots from RAM only; it does not restore, format or write storage.', 'BOOT STOCK RAMDISK')
+    identity = query_device(project, require_dfu=True)
+    ecid = identity['ECID']
+    project.run([project.tool('gaster'), 'pwn'], private=True, timeout=90)
+    if chain is None:
+        chain = build_stock_chain(project, ticket)
+    project.run([project.tool('gaster'), 'reset'], private=True)
+    for kind, value in stock_boot_sequence(bundle, chain, identity['CPID']):
+        if kind == 'send':
+            project.run([project.tool('irecovery'), '-i', ecid, '-f', value], private=True, timeout=180, live=True)
+        elif kind == 'command':
+            project.run([project.tool('irecovery'), '-i', ecid, '-c', value], private=True, timeout=120, live=True)
+        elif kind == 'sleep':
+            time.sleep(value)
+        else:
+            wait_for_mode(project, ecid, value)
+    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False,
+                                        'bundle_ticket_sha256': record['ticket_sha256']})
+    say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')
+    if not wait_ssh:
+        return steps
+    with forward(project, port):
+        output = wait_for_ssh(project, port)
+    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': True,
+                                        'bundle_ticket_sha256': record['ticket_sha256'], 'ssh_banner': output.strip()[-400:]})
+    say(f'SSH over USB works: {output.strip()}', 'success')
+    say(f'Open a shell with ./run.sh --target {project.target} ssh --port {port}. Nothing is mounted.', 'info')
+    return steps
