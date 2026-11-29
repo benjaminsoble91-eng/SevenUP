@@ -280,8 +280,7 @@ end to end, to save disk (its recipe differs in 4 files whose stock hashes are v
 - The launchd job check treated every file in `LaunchDaemons/` as a job. Jetsam
   properties live there but are data, so `launchd_job()` exempts them.
 
-**Still open in the rootfs:** the Wi-Fi dext seal (CodeResources and an ad-hoc signature
-for the added firmware; C5 also needs 3 allowlist slots), the camera
+**Still open in the rootfs:** the Wi-Fi dext seal (done, see below), the camera
 `AVCaptureSession.plist` tweak (done, see below), and @3x/5.5" UI
 assets (the iPhone 8 donor is 4.7" @2x).
 
@@ -292,6 +291,27 @@ on both cameras, but **the A9 iPad 5 (J71s) uses 1 on the back camera and leaves
 front without the key**. N66/N66m get the A9 values (`tools/n66_camera_delta.py`; one
 delta, since the two boards' files are identical). The rebuild + import + verify ran
 clean again.
+
+**Wi-Fi dext (done).** Method confirmed on the iPhone 7: rebuilding its dext from the
+iPad dext + the D10 kristoff files + kristoff-PlatformConfig and running
+`codesign --force --sign - --preserve-metadata=entitlements,identifier,flags` reproduces
+its **CodeResources byte for byte**. Three of its four allowlist writes are the SHA-1s
+of kristoff.txcb/.trx/.clmb. The fourth (in the 154-slot list) matches no raw file hash
+and is unexplained; N66 doesn't need that list. Its binary differs only in the
+signature block (about 18 KB bigger, a different signer version). Both are valid ad-hoc
+signatures.
+
+`tools/n66_wifi_dext.py` builds the N66 dext: C2 + C5 firmware + pinotnoir
+PlatformConfig; the C5 trx/txcb/clmb SHA-1s go into the same three slots (their old values
+match no firmware the iPad ships); ad-hoc re-sign. **All 33 firmware files across both
+revisions are allowlisted**, so Wi-Fi no longer depends on knowing the chip revision.
+`codesign --verify --strict` passes, and so does the installed layout (the tree's dext
+files overlaid on the iPad dext). Two deltas (binary, CodeResources) are back in the
+recipe as WL3_DRIVER, giving 633 files. The rebuild + import + verify ran clean (615/633).
+
+Open: the re-signed dext has a new cdhash that isn't in Apple's trust cache. The
+iPhone 7 port has the same situation and boots with Wi-Fi, so it should behave the same;
+confirm on device.
 
 ---
 
@@ -487,3 +507,6 @@ Each is tested on 16.1 first and then carried to 17.
   iPhone 7 workspace, and exempted jetsam from the launchd job check.
 - 2026-11-29: Camera: decoded the iPhone 7 AVCaptureSession change (fusion scheme 2)
   and applied the A9 iPad 5 values to N66 (back camera 1, front without the key).
+- 2026-11-29: Wi-Fi dext for N66: the method reproduces the iPhone 7 CodeResources
+  exactly; C2+C5 firmware sealed, C5 images allowlisted, ad-hoc re-signed. Rootfs is 633
+  files and the rebuild + verify ran clean.

@@ -6958,6 +6958,32 @@
    "sha256": "0683e63ae40a83bfae5c3971c97b8f8585f0042bdd9b6d173de49fe1949d0ba7",
    "size": 100676,
    "mode": 420
+  },
+  {
+   "origin": "ipad_target-root",
+   "relative": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN",
+   "source_sha256": "076c429570f7f8437ba98b380cd2bf937ad381bac8c43383cb98bec61d2c3670",
+   "source_size": 4002832,
+   "delta": "resources/rootfs/deltas/d2610796886fd39a26e1f5d7.json.bz2",
+   "delta_sha256": "d2610796886fd39a26e1f5d71e23a738903c7f74dc538cf1b98e12da99d6d461",
+   "path": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN",
+   "method": "delta",
+   "sha256": "cd1b97b6a62da187a712ad516ef6f1dd3df53996110930c79517c66962d0f9d2",
+   "size": 3961712,
+   "mode": 493
+  },
+  {
+   "origin": "ipad_target-root",
+   "relative": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/_CodeSignature/CodeResources",
+   "source_sha256": "3c727b0f043e463c0227db49cef54c5567715986d08a46c98923c9bb73585e5a",
+   "source_size": 2467,
+   "delta": "resources/rootfs/deltas/fa4c30e1b9ef3b4fe59b7ce7.json.bz2",
+   "delta_sha256": "fa4c30e1b9ef3b4fe59b7ce7072f03cfe087124bfa12e280a15b690c0b972d53",
+   "path": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/_CodeSignature/CodeResources",
+   "method": "delta",
+   "sha256": "ae7a19c278d8262a4eaf51c3d42c87d07bae034fc71f2974df5ad32d75cb7f91",
+   "size": 22966,
+   "mode": 420
   }
  ]
 }

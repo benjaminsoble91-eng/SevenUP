@@ -22,6 +22,7 @@
   "SA2_SYSTEM_APP_SIGNATURES",
   "WL1_FIRMWARE",
   "WL2_PLATFORM_RESOURCES",
+  "WL3_DRIVER",
   "SSH_LOGIN_PATH",
   "TM1_THERMAL",
   "TM2_JETSAM"
@@ -5704,6 +5705,24 @@
    "size": 100676,
    "mode": 420,
    "component": "TM2_JETSAM",
+   "ssh_only": false
+  },
+  {
+   "path": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN",
+   "source": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN",
+   "sha256": "cd1b97b6a62da187a712ad516ef6f1dd3df53996110930c79517c66962d0f9d2",
+   "size": 3961712,
+   "mode": 493,
+   "component": "WL3_DRIVER",
+   "ssh_only": false
+  },
+  {
+   "path": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/_CodeSignature/CodeResources",
+   "source": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/_CodeSignature/CodeResources",
+   "sha256": "ae7a19c278d8262a4eaf51c3d42c87d07bae034fc71f2974df5ad32d75cb7f91",
+   "size": 22966,
+   "mode": 420,
+   "component": "WL3_DRIVER",
    "ssh_only": false
   }
  ]

@@ -15,14 +15,18 @@ class N66RootfsTests(unittest.TestCase):
         for target, board in [('n66ap-20B82', 'N66'), ('n66map-20B82', 'N66m')]:
             rows = recipes(Project(ROOT, target))
             paths = {r['path'] for r in rows}
-            self.assertEqual(len(rows), 631)
+            self.assertEqual(len(rows), 633)
             self.assertFalse([p for p in paths if '/D10' in p or 'D10.' in p or 'kristoff' in p])
             self.assertIn(f'{DEXT}/PlatformConfig/iOS/pinotnoir-PlatformConfig.plist', paths)
             self.assertIn(f'{DEXT}/Firmware/C-4350__s-C2/pinotnoir.trx', paths)
             self.assertIn(f'System/Library/LaunchDaemons/com.apple.jetsamproperties.{board}.plist', paths)
             self.assertIn(f'System/Library/PrivateFrameworks/CMCapture.framework/{board}/CameraSetup.plist', paths)
-            # The kristoff-specific dext binary and seal deltas are not carried over.
-            self.assertNotIn(f'{DEXT}/com.apple.DriverKit-AppleBCMWLAN', paths)
+            # The dext is rebuilt for N66 (C2+C5 firmware sealed, C5 allowlisted), not the kristoff one.
+            dext = {r['path']: r for r in rows if r['path'] in (f'{DEXT}/com.apple.DriverKit-AppleBCMWLAN',
+                                                                f'{DEXT}/_CodeSignature/CodeResources')}
+            self.assertEqual(len(dext), 2)
+            self.assertTrue(all(r['method'] == 'delta' for r in dext.values()))
+            self.assertIn(f'{DEXT}/Firmware/C-4350__s-C5/pinotnoir.trx', paths)
             camera = next(r for r in rows if r['path'].endswith(f'{board}/AVCaptureSession.plist'))
             self.assertEqual(camera['method'], 'delta')
 
