@@ -53,6 +53,33 @@ Next, without the phone: read yigitzra1n's KPP extra and Samsung boot-loop note;
 `bootstrap-donor` / NT1 shared-path clash; SEP extraction for the ported 16.1 boot; n66map pass;
 NT7. With the phone (ask the user first): every boot, capture, restore.
 
+## Prior art (researched 2026-11-29): read before solving KPP or NT7
+
+- **yigitzra1n** (github.com/yigitocak0-sys/yigitzra1n, MIT): an iOS 16.7.16
+  (20H392) tethered port for the **iPhone 6s, N71mAP (TSMC) only**. Samsung N71AP is
+  blocked by default "to avoid boot loops". It uses iPad 5 + iPhone 8 16.7.16
+  donors and the 15.8.8 bootchain/SEP baseline. It claims display, touch, Wi-Fi/BT,
+  **speaker + Taptic + mic**, camera, charging and SSH work; SEP/Touch ID/passcode and
+  cellular don't. Its kernel approach is 23 base patches, kext relinks from 15.8.8
+  (multitouch, **amp** via `scripts/relink_cs35l19.py`, codec), AppleARMPMU sites, AOP,
+  and a **"KPP extra"**. About 34 commits since Nov 24, 2026, v1.25. **No public proof of
+  boot**, and the only public issue (#1, a 6s with local changes) ended in a black
+  screen. **Treat its claims as unverified**, but it's the closest reference for our
+  **KPP plan** and **NT7**. **Reference only: do NOT run its scripts.** They send
+  telemetry by default (`YIGITZRA1N_NO_TELEMETRY=1` opts out). Credit it if we reuse
+  ideas.
+- **Peter Dobby** reportedly booted iOS 16.0 beta (20A5303i) on an iPhone 6s (N71AP), per
+  onejailbreak.com (Oct 29-30, 2026): USB, then touch + 3D Touch working. No public code
+  for it. The same article says another user got a 16.7.16 kernel booting on a 6s with
+  PMU/NP/KPF patches, with USB problems remaining.
+- **OrchardLinux** (Linux, not iOS) has hardware notes for n66: the speaker is a
+  CS35L21 run by the CS35L19 driver on I2C1/MCA2, plus S8000 PCIe, AOP and charger
+  (SN2400 input limit) findings. Useful for hardware facts.
+- **No public iOS 16 port for the iPhone 6s Plus (N66) was found** (two searches on
+  2026-11-29: GitHub, Reddit, YouTube, news). A Samsung-A9 6s Plus on iOS 16 would be a
+  first. The A9 iOS 16 scene is very active (Oct-Nov 2026), so check again before
+  claiming it.
+
 ## Engine changes on this branch (see the git log)
 
 - `--target` / `SEVENUP_TARGET`, with per-target profiles in
