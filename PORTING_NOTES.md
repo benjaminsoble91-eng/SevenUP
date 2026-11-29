@@ -207,8 +207,27 @@ but it only ships 4355 firmware. The iPhone 7 needed three things: its firmware 
 into `dext/Firmware/C-4355__s-C0/`, a `kristoff-PlatformConfig.plist` copied from
 `figaroa` (the whole file is `wlan.lowlatency.enable = true`), and a binary delta
 on the dext plus a rebuilt CodeResources. N66's module is `pinotnoir` (DT
-`uart4/wlan` module-instance), so it needs `pinotnoir-PlatformConfig.plist`, the 4350
-firmware in the dext, and an investigation of what the iPhone 7 dext delta changed.
+`uart4/wlan` module-instance), so it needs `pinotnoir-PlatformConfig.plist` and the
+4350 firmware in the dext.
+
+**What the iPhone 7 dext delta did (decoded):** 13 writes. Three are header fields
+(`__LINKEDIT` size, LC_CODE_SIGNATURE size), plus a new ad-hoc code signature in
+`__LINKEDIT` that carries the new CodeResources hash (`3c727b0f…` → `af8c1063…`). The
+other **four 20-byte writes in `__TEXT` are firmware SHA-1s.** The dext keeps
+**allowlists of firmware SHA-1s** (32-byte slots, a 20-byte SHA-1 then 12 zero bytes;
+the main list is 9,988 slots at file offset 2055096, and a second list of 154 slots is
+at 2381336). The iPhone 7 overwrote four unused slots with its kristoff hashes.
+
+**N66 is mostly already allowed** (`tools/wifi_allowlist.py`):
+- `C-4350__s-C2`: **15 of 15 allowed.** On a C2 chip, Wi-Fi needs no dext code patch.
+- `C-4350__s-C5`: 15 of 18 allowed. Only `pinotnoir.trx`, `.txcb` and `.clmb` are
+  missing, since 15.8.8 ships newer C5 images than the 16.1 dext knows. Options: overwrite
+  3 unused slots (the iPhone 7 method) or find older C5 images that are allowlisted.
+
+The phone's revision is read at runtime, so capture decides C2 or C5. Either way, the
+copied files change the bundle, so CodeResources and the dext's ad-hoc signature must be
+regenerated. The engine pins no signing tool; the iPhone 7 shipped that as a
+precomputed delta.
 
 Not included: `usr/lib/bbmasks/N66_*.dmc` (baseband diagnostics; cellular is deferred).
 
@@ -395,3 +414,6 @@ Each is tested on 16.1 first and then carried to 17.
   the engine's verifier against the stock 15.8.8 system. Found the thermal and jetsam
   gap (also present on the iPhone 7) and mapped the Wi-Fi pieces. 129 tests pass.
   First app build is clean.
+- 2026-11-29: Decoded the iPhone 7 Wi-Fi dext delta: firmware SHA-1 allowlist slots
+  plus an ad-hoc re-sign. The 16.1 dext already allows all of the N66 C2 firmware and 15
+  of 18 C5 files. Added `tools/wifi_allowlist.py`.
