@@ -1123,3 +1123,27 @@ retained chain is valid and reusable).
   state in the ramdisk (no powerd/thermalmonitord). Not charging is the safe direction, but compare with a stock
   15.8.8 SSHRD ioreg before trusting charger behaviour. No live temperatures exposed in the ramdisk; ask the user
   to touch-check the phone during long runs.
+
+- 2026-11-29 (session 4): **Battery/charger comparison, stock 15.8.8 SSHRD vs ported NT6 SSHRD: ported kernel
+  does not charge; root cause is the USB device controller driver (missing OTG3).** Booted the stock SSHRD again
+  (3rd clean boot, fresh DFU) and took the same read-only `ioreg -l -w0` (copy in `work/.../diagnostics/`).
+  - 100/100 capacity and CycleCount 0 are the same on stock, so they're ramdisk placeholders, not a port bug.
+  - **AppleARMPMUCharger differs:** stock AdapterDetails = "usb host", FamilyCode 0xE0004000 (USB host), Current
+    2100 mA, 10 W, PMUConfiguration 2000, ChargerConfiguration 1400, ExternalConnected/ExternalChargeCapable/
+    IsCharging = Yes. NT6 = "usb", FamilyCode 0xE0024000 (PMU generic external), AdapterVoltage 5000 but
+    Current 0, 0 W, PMUConfiguration 0, ChargerConfiguration 0, all three = No. AppleRawCurrentCapacity 100 vs 95
+    (it drained while the port ran). AppleARMPMUAccessoryPS IOAccessoryTransportType 16 (stock) vs 19 (NT6).
+    AppleD2255PMU IOPMUBootErrorStage 48 vs 255 (meaning unknown, note only). AppleSN2400Charger otherwise identical
+    (only our NT5-PortSource marker differs).
+  - Accessory layer identical in both (AppleTriStarBuiltIn, IOAccessoryUSBPowerSourceDetect, IOAccessoryUSBConnectShim,
+    IOAccessoryTRM, AppleS5L8960XUSBArbitrator/USBPhy, AppleUSBDeviceMux). **Only difference on the path: the USB
+    device controller.** Stock: AppleNubSynopsysOTG3Device. NT6: AppleNubSynopsysOTGDevice.
+  - Raw kernels: the iPad 16.1 base (NT6) has **0** hits for AppleNubSynopsysOTG3Device / AppleSynopsysOTG3Device;
+    the phone 15.8.8 kernel has both. So the iPad kernel has no OTG3 driver; NT6 falls back to the older OTG driver,
+    which enumerates USB (usbmux/SSH work) but does not report the USB host type/current budget, so the PMU charger
+    stays at 0 mA. Fits onejailbreak's "USB problems remaining" on another 6s 16.7.16 kernel boot.
+  - **Safety:** not charging is benign, but the port drains the battery. Keep port sessions short until fixed and
+    watch the level (AppleRawCurrentCapacity).
+  - **Fix options (decide later):** (A) transplant the 15.8.8 AppleSynopsysOTG3 device driver as a new NT stage, the
+    same way as NT1-NT6 (run `survey` driver diff first); (B) find how the iPad 5 charges with the OTG driver (its
+    devicetree/charger props) and give the phone's DT/charger the same path. A is closer to what has worked.
