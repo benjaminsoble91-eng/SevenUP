@@ -127,12 +127,17 @@
       "role": "personality",
       "donor_role": "iphone7_bootstrap",
       "donor": "com.apple.driver.AppleMultitouchSPIN66",
-      "slot": null,
+      "slot": "com.apple.driver.AppleMultitouchSPIC1F15",
       "dt_node": "/device-tree/arm-io/spi2/multi-touch",
       "note": "Codeless kext (no executable): add the 'C1,N66,2' personality for the shared AppleMultitouchSPI. Prelink XML only.",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": false
+      "ported": true,
+      "engine": "personality-swap",
+      "markers": [
+        "N3",
+        "N4"
+      ]
     },
     {
       "id": "NT5",

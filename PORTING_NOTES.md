@@ -377,6 +377,19 @@ and A9 16.1 (0 of 171 slots differ). Built with upstream's slot engine
   Pinot → `mipi-dsim/lcd`; no missing libraries; the engine audited 408k direct branches in
   other drivers and none reach the reclaimed slots.
 
+### NT4 multitouch personality (2026-11-29, built, NOT boot-tested)
+
+AppleMultitouchSPIN66 is codeless: personalities for the shared AppleMultitouchSPI
+(`AppleMultitouchN1SPI` on `AppleARMSPIDevice`). Same schema as the iPad's J72 one. The
+16.1 kernel driver (6110.6) still reads the N66 hardware keys `inter-packet-delay-us`,
+`ref-clk-div-val`, `Z2Compliant` and `mt-merge-personality`. The 3D Touch pressure keys
+and `touch-size-id` aren't kernel strings; they're published for userland via IOReg (iOS 16
+userland still serves the 3D Touch iPhone 8). `kernel_personality.py` swaps the iPad's
+codeless `AppleMultitouchSPIC1F15` (J72; no N66 node) for the N66 entry: prelink XML and
+the marker only, everything else byte-identical. The `C1,N66,2` personality matches
+`/device-tree/arm-io/spi2/multi-touch`. Touch firmware is `N66.mtprops` in the rootfs
+recipe.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -578,3 +591,4 @@ Each is tested on 16.1 first and then carried to 17.
   are derived by a proven chain via DS2. DS2 refactored into the generic kernel_pmu; DS2
   hash and BT1 binding unchanged. 137 tests pass.
 - 2026-11-29: NT2 (Chestnut) and NT3 (Pinot) built through the slot engine; both bind to their N66 DT nodes.
+- 2026-11-29: NT4 touch personality swap built; it matches spi2/multi-touch.

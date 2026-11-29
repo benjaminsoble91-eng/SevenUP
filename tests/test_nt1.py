@@ -39,6 +39,10 @@ class NT1Tests(unittest.TestCase):
         self.assertTrue(set(slot) <= SLOT_TRANSPLANTS)
         self.assertEqual(slot['NT2']['markers'], ['N1', 'N2'])
         self.assertEqual(slot['NT3']['markers'], ['N2', 'N3'])
+        from iphone7_port.kernel_chain import PERSONALITY_SWAPS
+        swap = {s['id']: s for s in stages if s.get('engine') == 'personality-swap'}
+        self.assertEqual(set(swap), PERSONALITY_SWAPS)
+        self.assertEqual(swap['NT4']['slot'], 'com.apple.driver.AppleMultitouchSPIC1F15')
         self.assertEqual(ids[-1], 'NB7')
         self.assertFalse(stages[-1]['ported'])
 
