@@ -18,7 +18,7 @@ struct ExtrasView: View {
                             HStack(spacing: 8) {
                                 Text(extra.title).font(.headline)
                                 if !extra.available { Pill(text: "Coming soon", color: .secondary) }
-                                if extra.id == "home-button" { Pill(text: "Modifies system files", color: Theme.warn) }
+                                if ["home-button", "jailbreak"].contains(extra.id) { Pill(text: "Modifies system files", color: Theme.warn) }
                             }
                             Text(extra.detail).font(.callout).foregroundStyle(.secondary)
                         }

@@ -129,6 +129,21 @@ reader has to be written before anything else. `survey` checks this first.
    21A329 and diff the 667 compatibility files against 16.1.
 9. Full iOS 17 boot → Setup Assistant (no passcode) → hardware bring-up table.
 
+## Optional extras (planned)
+
+Every extra is off by default, backs up what it changes, and has an uninstall.
+Each is tested on 16.1 first and then carried to 17.
+
+- **Jailbreak (palera1n-style).** palera1n's own boot chain can't boot the port,
+  but the kernel already has rootful patches (stage `H_G_palera_rootful`) and
+  relaxed code signing. What's missing is userland: install the rootful
+  Procursus bootstrap, Sileo and ElleKit onto disk1s8. Biggest unknown: whether
+  ElleKit tweak injection works on the transplanted kernel.
+- **Home button fix.** Check whether presses reach the kernel (ioreg, hidutil,
+  log stream). If they arrive but are ignored, the fix is in userland (the
+  device config inherited from the iPad's mechanical button, or backboardd);
+  if they don't arrive, it's the HU9-HC3 transplant.
+
 ## Hardware status (iOS 17)
 
 | Feature | Status |

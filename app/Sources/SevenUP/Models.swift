@@ -104,6 +104,7 @@ extension Extra {
     static let all: [Extra] = [
         Extra(id: "assistive-touch", title: "AssistiveTouch", detail: "Floating Home button while the physical one isn't working.", symbol: "circle.circle", available: true),
         Extra(id: "trollstore", title: "TrollStore helper", detail: "Persistence helper installed into Tips. Original kept as Tips.bak.", symbol: "shippingbox", available: true),
+        Extra(id: "jailbreak", title: "Jailbreak (palera1n-style)", detail: "Rootful Procursus bootstrap, Sileo and ElleKit on the port's system volume. Backed up first; uninstall removes it.", symbol: "lock.open", available: false),
         Extra(id: "home-button", title: "Home button fix", detail: "Experimental. Modifies system files with full backups; uninstall restores them.", symbol: "button.programmable", available: false),
         Extra(id: "ssh", title: "Full-system SSH", detail: "Keep root SSH over USB enabled after install.", symbol: "terminal", available: true),
     ]

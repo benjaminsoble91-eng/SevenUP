@@ -22,7 +22,7 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 | Boot | Device status, target picker (16.1 / 17.0 / 18), one-click tethered boot | `boot ios16` |
 | DFU guide | iPhone 7 timing (Side + Vol Down 8 s, then Vol Down 5 s) with countdown; stops when DFU is detected | `irecovery -m` polling |
 | Install | The 10-step pipeline with per-step run/retry | `start` … `install finalize` |
-| Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, Home button fix (coming soon) | `assistive-touch`, `install trollstore`, … |
+| Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (palera1n-style, coming soon), Home button fix (coming soon) | `assistive-touch`, `install trollstore`, … |
 | Research | Kernel stage progress and the transplant survey table | `survey`, `work/targets/<build>/survey.json` |
 | Log | Every command and its output, copyable | — |
 
