@@ -22,7 +22,7 @@ from .kc import KC
 from .kernel_image import package
 
 
-def rebuild(project, through=None, *, fresh=False, attempt_unported=False):
+def rebuild(project, through=None, *, fresh=False, attempt_unported=False, package_checkpoint=False):
     project.initialize()
     with (project.work / 'kernel-build.lock').open('a+') as lock:
         try:
@@ -30,19 +30,21 @@ def rebuild(project, through=None, *, fresh=False, attempt_unported=False):
         except BlockingIOError:
             require(False, 'Another kernel build is already running for this project. Wait for it to finish.')
         through = through or final_stage(project)
+        require(not package_checkpoint or project.research,
+                '--package is for research targets; pinned targets package only their final stage.')
         if fresh:
             from .core import Project
             folder = Path(tempfile.mkdtemp(prefix='kernel-fresh-', dir=project.work))
             (folder / 'extracted').symlink_to(project.work / 'extracted', target_is_directory=True)
             isolated = Project(project.root, project.target)
             isolated.work = folder
-            raw = _rebuild(isolated, through, attempt_unported)
+            raw = _rebuild(isolated, through, attempt_unported, package_checkpoint)
             if through == final_stage(project):
                 project.record('kernel', isolated.stage('kernel'))
                 project.record('kernel-clean-validation', {'workspace': str(folder), 'raw_sha256': digest_file(raw, ('sha256',))['sha256'],
                                'all_stages_rebuilt': True, 'prior_kernel_cache_used': False})
             return raw
-        return _rebuild(project, through, attempt_unported)
+        return _rebuild(project, through, attempt_unported, package_checkpoint)
 
 
 # N66 stages that use kernel_transplant's slot engine (reviewed: see PORTING_NOTES.md).
@@ -57,7 +59,7 @@ def final_stage(project):
     return load_json(project.profile_path('kernel-stages.json'))['target']
 
 
-def _rebuild(project, through, attempt_unported=False):
+def _rebuild(project, through, attempt_unported=False, package_checkpoint=False):
     require(__debug__, 'Kernel reconstruction requires Python assertions; do not use python -O.')
     project.initialize()
     lock = load_json(project.profile_path('kernel-stages.json'))
@@ -267,7 +269,7 @@ def _rebuild(project, through, attempt_unported=False):
                        'last_raw': str(output), 'last_raw_sha256': digest_file(output, ('sha256',))['sha256'],
                        'clean_rebuild_complete': stage['id'] == final_stage(project)})
         if stage['id'] == through:
-            if through == final_stage(project):
+            if through == final_stage(project) or package_checkpoint:
                 package(project, output)
             return output
     raise RuntimeError('Kernel stage traversal did not reach its requested target.')

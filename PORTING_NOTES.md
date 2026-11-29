@@ -170,14 +170,37 @@ from being pushed. There is also a `skipFWValidation` boot-arg. Any real updater
 a userland/rootfs job (fud, the firmware files shipped). NB7 is held (`ported: false`)
 until the user decides.
 
-**Open: packaging and KPP.** The stock N66 kernel and the iPad 5 kernel are both
+**Packaging and KPP.** The stock N66 kernel and the iPad 5 kernel are both
 `complzss` (LZSS) IM4Ps with 4 fields, and each has exactly 0xC000 bytes after the
 compressed stream. That's the KPP monitor A7–A9 use (the A10 has KTRR, and its IM4P is
-LZFSE with no trailer). `kernel_image.package` only knows the iPhone 7 LZFSE layout, so
-`target` is null and builds use `--through`. A9 packaging should repack LZSS and keep
-the trailer the way SSHRD_Script does (`img4 -P` with a bpatch). KPP checks kernel text,
-so patched text may panic later in a long boot. A full system boot needs a KPP plan; a
-short SSHRD session usually survives.
+LZFSE with no trailer). KPP checks kernel text, so patched text may panic later in a long
+boot; see "KPP plan" below.
+
+### A9 kernel packaging (2026-11-29, done, NOT boot-tested)
+
+Container, measured on both IPSW kernels: field 3 is a `complzss` header (magic, adler32 of
+the raw kernel, raw size, LZSS stream size, a word that is **1** on both Apple kernels, zero
+padding to 0x180), the LZSS stream, then the 0xC000-byte trailer, which starts with
+`cffaedfe0c000001` (an arm64 Mach-O: the monitor).
+
+`kernel_image.package` now detects this container and takes the SSHRD_Script route: the
+pinned `img4` decodes the iPad IPSW IM4P, applies a bpatch (kerneldiff's format, written in
+Python: one line per changed byte) and re-encodes LZSS, keeping the trailer as its "extra".
+`img4 -R` is not usable: it stores the payload uncompressed and drops the trailer. The
+bpatch route needs the rebuilt kernel to keep the IPSW kernel's size; NT6 does
+(44,531,712 bytes, 2,940,821 changed bytes vs the pristine payload).
+
+Checks on every repack: 4 fields; fields 0 and 2 byte-identical to the IPSW kernel; type
+`rkrn` (as upstream); header adler32/size describe the rebuilt kernel; header word 1 and zero
+padding; header + stream + 0xC000 = field length; **trailer byte-identical to the iPad 16.1
+trailer** (`b2fe95b4…`), so the monitor matches the kernel build it shipped with;
+`img4` and `img4tool` both decode to the rebuilt raw. img4's LZSS output is deterministic
+(two runs, same bytes).
+
+`kernel-build --through NT6 --package` (research targets only) gives IM4P `39b9438f…`
+(21,432,453 bytes, LZSS stream 21,382,854) in `work/.../kernel-source/im4p-<sha>/`. There is no
+IMG4 yet: n66 has no ticket until `capture`, and `package` wraps it once a capture exists.
+Tests: `tests/test_kernel_lzss.py` (container rules, bpatch format).
 
 ### N66 stock resources (2026-11-29)
 
@@ -704,3 +727,6 @@ Each is tested on 16.1 first and then carried to 17.
   NT6` rebuilt all 12 stages from the extracted IPSWs in an empty workspace in 17 s, and every
   output is byte-identical to the cached chain and to `research-observed.json` (NB6
   `9dfb9a88…`, NT6 `f920be44…`).
+- 2026-11-29: A9 kernel packaging: LZSS repack through pinned `img4 -P`, KPP trailer kept byte
+  for byte, all container fields checked, two decoders agree. NT6 IM4P `39b9438f…`. New
+  `kernel-build --package` for research checkpoints. 144 tests pass.

@@ -41,10 +41,10 @@ pattern) and NT1–NT6 (PMU, Chestnut, Pinot, touch, charger, codec) build throu
 `./run.sh --target n66ap-20B82 kernel-build --through NT6` with every upstream-grade check;
 none boot-tested. NB7 (firmware validation off) is held; NT7 (CS35L19 amp/Taptic) is scoped
 and deferred. Rootfs: a 633-file recipe for both boards reconstructs and verifies end
-to end. 139 tests pass (`.venv/bin/python -m pytest`; make the venv with pytest if missing).
+to end. 144 tests pass (`.venv/bin/python -m pytest`; make the venv with pytest if missing).
 
-Next, without the phone: kernel packaging for the A9 container (LZSS, keep the 0xC000
-trailer; see the notes), the n66map (TSMC) pass, NT7 research. With the phone (ask the
+A9 packaging is done (`kernel-build --through NT6 --package`: LZSS IM4P, KPP trailer kept).
+Next, without the phone: the KPP plan for a full system boot, the n66map (TSMC) pass, NT7 research. With the phone (ask the
 user first): capture, then the first SSHRD boot under the NT1 boot checklist.
 
 ## Engine changes on this branch (see the git log)

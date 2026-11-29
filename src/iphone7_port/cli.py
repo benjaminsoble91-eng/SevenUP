@@ -48,6 +48,7 @@ def parser():
     chain = commands.add_parser("kernel-build", help="Rebuild source kernel stages with full historical raw-hash checkpoints")
     chain.add_argument("--through", default=None, help="Stop after an explicit checkpoint (default: the target's final stage, HC3 for 16.1)")
     chain.add_argument("--attempt-unported", action="store_true", help="Research: run stages not yet ported to this target to locate the first mismatch")
+    chain.add_argument("--package", action="store_true", help="Research: also package the --through checkpoint (A9: LZSS IM4P with the KPP trailer kept)")
     chain.add_argument("--fresh", action="store_true", help="Rebuild in an empty private workspace, reusing only verified IPSW components")
     source = commands.add_parser("prepare", help="Verify MD5/SHA1 and safely extract pinned IPSW components")
     source.add_argument("--verify-only", action="store_true")
@@ -153,7 +154,7 @@ def main(argv=None):
                 fetch_bootstrap(project)
             prepare_research_input(project, args.role)
         elif args.command == "kernel-build":
-            rebuild(project, args.through, fresh=args.fresh, attempt_unported=args.attempt_unported)
+            rebuild(project, args.through, fresh=args.fresh, attempt_unported=args.attempt_unported, package_checkpoint=args.package)
         elif args.command == "device":
             query_device(project)
         elif args.command == "kernel":
