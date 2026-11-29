@@ -162,16 +162,22 @@
     },
     {
       "id": "NT6",
-      "name": "NT6_NT5_CS42L71_in_DPDisplay",
+      "name": "NT6_NT5_CS42L71_in_ANXDPTX",
       "role": "transplant",
       "equivalent": "MC1",
       "donor_role": "iphone7_bootstrap",
       "donor": "com.apple.driver.AppleCS42L71Audio",
-      "slot": "com.apple.driver.AppleDPDisplay",
+      "slot": "com.apple.driver.AppleANXDPTX",
       "dt_node": "/device-tree/arm-io/spi1/audio-codec",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": false
+      "ported": true,
+      "engine": "mc1-codec",
+      "markers": [
+        "N5",
+        "N6"
+      ],
+      "bindings": "cs42l71-abi.json"
     },
     {
       "id": "NT7",

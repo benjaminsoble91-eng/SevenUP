@@ -410,6 +410,34 @@ Apple's own N66 SN2400 code, so its limits come from this board's driver and Dev
 the risk is ABI, which the chain above checks. First charge on a ported boot: attended,
 watch the temperature, unplug on anything odd.
 
+### NT6 CS42L71 codec (2026-11-29, built, NOT boot-tested)
+
+The N66 15.8.8 CS42L71 is the same build as MC1's donor (550.3, **masked-identical code,
+all 17,223 instructions**). Every 15.x audio family is the same build in D10 15.6 and
+N66 15.8.8 except IOHIDFamily (size changed), and every 16.1 audio family is identical
+between the A10 and A9 iPad kernels.
+
+`tools/chain_map.py` translates addresses with a proof per address (name, identical kext,
+unique masked match, anchored by proven neighbours, data offset). `tools/derive_cs42l71_profile.py`
+turns `microphone-abi.json` into `cs42l71-abi.json`: 735 bindings, 23+15 classes and 1,009
+instruction fields (each N66 word masked-equal to D10's with the same old field value;
+the hash is recomputed). IOHIDDevice (IOHIDFamily changed): its vtable is the one
+position whose 205 slots carry D10's method names; its metaclass is derived from the x0
+load before its constructor call (the rule reproduces D10 first). Four classes16 entries
+(`AppleCSCodecMikeyBus*`) are dropped: the iPad 6 compiles them natively into
+AppleCS46L10Audio, which the iPad 5 lacks. In 15.x they belong to the CS42L71 kext itself
+and are transplanted with it, and prepare only reads classes16 for the root parents (all
+present on A9).
+
+`kernel_microphone` now takes `MC1_CONFIG` (the D10/A10 constants); **MC1 still reproduces
+its pinned hash**. N66's config is translated through the same chains (the extra private
+target's bytes, the 398-instruction legacy decoder and the Libm literal are all checked).
+NT6 uses MC1's slot (ANXDPTX; DPDisplay is too small for MC1's decoder/trace/marker
+layout) and is **structurally identical to MC1**: 2,194 pointers, equal class
+tables/overrides, typed signatures, 1,009 ABI patches and veneer bytes. It matches
+`/device-tree/arm-io/spi1/audio-codec`. It carries MC1's "DRAFT" review status and 156
+unresolved foreign dispatches, the same as the working iPhone 7.
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -613,3 +641,4 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: NT2 (Chestnut) and NT3 (Pinot) built through the slot engine; both bind to their N66 DT nodes.
 - 2026-11-29: NT4 touch personality swap built; it matches spi2/multi-touch.
 - 2026-11-29: NT5 (SN2400 charger) built with every BT1 check re-proven on N66/A9; it matches i2c1/tigris.
+- 2026-11-29: NT6 (CS42L71 codec) built via MC1's engine and a proven translated profile; structurally identical to MC1.

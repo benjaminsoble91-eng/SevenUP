@@ -22,10 +22,28 @@ def slot(typ,i):
     if typ in (MIKEY,'AppleCSHTDCodecMikey'):return i if i<205 else i+2
     return i
 
-def prepare(d,k,profile):
+# MC1's original D10 15.6 / A10 16.1 values. A target passes its own (NT6: kernel_cs42l71_n66).
+MC1_CONFIG={
+    'audio_vtable':0xfffffff006fce390,
+    'extra_private':(0xfffffff005bb4890,0xfffffff005ae9b08),
+    'decoder':0xfffffff005f78f10,
+    'decoder_private':(0xfffffff005acf468,0xfffffff0059f8468),
+    'materializations':[0xfffffff006bc23c8,0xfffffff006bc24a8,0xfffffff006bcbb08,0xfffffff006bcbb28,0xfffffff006bcbbf8,0xfffffff006bcbc3c],
+    'trace_start':0xfffffff006bc1214,'trace_handle_start':0xfffffff006bc1284,
+}
+
+def config_from_profile(plan):
+    """A target's translated MC1_CONFIG, stored as hex strings in its ABI profile ('config')."""
+    c=plan['config'];h=lambda x:int(x,16)
+    return {'audio_vtable':h(c['audio_vtable']),'extra_private':tuple(map(h,c['extra_private'])),
+            'decoder':h(c['decoder']),'decoder_private':tuple(map(h,c['decoder_private'])),
+            'materializations':[h(x) for x in c['materializations']],
+            'trace_start':h(c['trace_start']),'trace_handle_start':h(c['trace_handle_start'])}
+
+def prepare(d,k,profile,cfg=MC1_CONFIG):
     plan_data = load_json(profile)
     dc,nc = plan_data['classes15'],plan_data['classes16']
-    dc[AUDIO].update(vtable='0xfffffff006fce390',virtual_slots=252)
+    dc[AUDIO].update(vtable=hex(cfg['audio_vtable']),virtual_slots=252)
     own={n:c for n,c in dc.items() if c['bundle']==NAME}
     bymeta={int(c['metaclass'],16):n for n,c in dc.items()}
     ds={s['name']:s for s in d.ksegments(NAME)};os={s['name']:s for s in k.ksegments(OLD)}
@@ -49,9 +67,10 @@ def prepare(d,k,profile):
     assert marker+256<=os['__TEXT_EXEC']['addr']+os['__TEXT_EXEC']['size']
     raw=plan_data
     private={int(a,16):int(b,16) for a,b in raw['bindings'].items()}
-    private[0xfffffff005bb4890]=0xfffffff005ae9b08
-    assert d.read(0xfffffff005bb4890,12)==k.read(private[0xfffffff005bb4890],12)
-    private[0xfffffff005f78f10]=parser
+    xa,xb=cfg['extra_private']
+    private[xa]=xb
+    assert d.read(xa,12)==k.read(private[xa],12)
+    private[cfg['decoder']]=parser
     nn,_=fast_symbols(k);on,oa=fast_symbols(d)
     # Rebuild all local class virtual tables from the native16 root parents.
     tables={};table_reports={}
@@ -116,9 +135,7 @@ def prepare(d,k,profile):
         if old_header-16<=target<old_vt+8:
             materializations.append({'pc':p+4,'reg':reg,'old_target':target,
                                      'new_target':moved_header+target-old_header})
-    assert [p['pc'] for p in materializations]==[
-        0xfffffff006bc23c8,0xfffffff006bc24a8,0xfffffff006bcbb08,
-        0xfffffff006bcbb28,0xfffffff006bcbbf8,0xfffffff006bcbc3c],materializations
+    assert [p['pc'] for p in materializations]==cfg['materializations'],materializations
     # Typed allocation signatures describe pointer/nonpointer words. Rebuild
     # native parent prefixes as well as updating the byte counts; do not leave
     # a392-word signature attached to the new393-word main object.
@@ -179,7 +196,7 @@ def prepare(d,k,profile):
         newfix.extend([const_extra,const_extra+8]);newfix.extend(range(moved_vt,moved_vt+len(values)*8,8))
         assert const_extra+len(blob)<=os['__DATA_CONST']['addr']+os['__DATA_CONST']['size']
         # Preserve the original legacy decoder, including cases removed in16.
-        start=0xfffffff005f78f10;size=1592;raw=bytearray(d.read(start,size));words=list(struct.unpack('<398I',raw))
+        start=cfg['decoder'];size=1592;raw=bytearray(d.read(start,size));words=list(struct.unpack('<398I',raw))
         strings={};pool=bytearray();targets=set()
         for i,w in enumerate(words):
             pc=start+4*i
@@ -201,7 +218,7 @@ def prepare(d,k,profile):
                 real=struct.unpack('<Q',d.read(adrp_page(a,target)+((b>>10)&4095)*8,8))[0]
                 vals={nn[n] for n in oa.get(real,[]) if n in nn}
                 if vals:assert len(vals)==1;value=vals.pop()
-                else:assert real==0xfffffff005acf468;value=0xfffffff0059f8468
+                else:assert real==cfg['decoder_private'][0];value=cfg['decoder_private'][1]
                 struct.pack_into('<I',raw,4*i,struct.unpack('<I',bl(npc,value))[0])
         assert parser+len(raw)+len(pool)<trace
         edit(parser,bytes(raw)+pool,'Retain all original CS codec configuration decoder cases')
@@ -221,8 +238,8 @@ def prepare(d,k,profile):
             edit(a,code,'Call real '+name+' with all x0-x7 arguments preserved; trace boolean return')
             for addr,label in [(begin,' begin'),(okay,' success'),(fail,' failure')]:
                 edit(addr,b'\x1b[36mMC1 CS42L71 '+name.encode()+label.encode()+b'\x1b[0m\n\0','Cyan hardware path checkpoint')
-        trace_wrapper(trace,0xfffffff006bc1214,'start')
-        trace_wrapper(trace+0x200,0xfffffff006bc1284,'handleStart')
+        trace_wrapper(trace,cfg['trace_start'],'start')
+        trace_wrapper(trace+0x200,cfg['trace_handle_start'],'handleStart')
         init=next(t for s in ds.values() for t in s['sections'] if t['name']=='__mod_init_func')
         original=struct.unpack('<Q',d.read(init['addr']+8,8))[0]
         text=b'\x1b[33mMC1 CS42L71 classes ready; ABI adapted\x1b[0m\n\0'

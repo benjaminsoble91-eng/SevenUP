@@ -49,6 +49,8 @@ def rebuild(project, through=None, *, fresh=False, attempt_unported=False):
 SLOT_TRANSPLANTS = {'NT2', 'NT3', 'NT5'}
 # N66 stages that swap a codeless personality kext (prelink XML only).
 PERSONALITY_SWAPS = {'NT4'}
+# N66 CS42L71: upstream MC1's engine with the N66 translated profile (cs42l71-abi.json).
+CODEC_TRANSPLANTS = {'NT6'}
 
 
 def final_stage(project):
@@ -87,7 +89,7 @@ def _rebuild(project, through, attempt_unported=False):
             # A stage with "base" reuses one upstream base patch (D..O) through kernel_base's
             # derived site map. It never routes to transplant code written for another phone.
             require(stage.get('base') in {*kernel_base.FUNCTIONS, 'I'} if 'base' in stage else
-                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
+                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, *CODEC_TRANSPLANTS, 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
                     f"Stage {stage['id']} is not ported yet. Earlier verified checkpoints are preserved; no final kernel was published.")
             if stage.get('ported') is False:
                 require(attempt_unported, f"Stage {stage['id']} has not been ported to {project.target} yet. "
@@ -97,6 +99,21 @@ def _rebuild(project, through, attempt_unported=False):
             try:
                 if 'base' in stage:
                     data, edits = kernel_base.apply(stage['base'], source, project, staging)
+                elif stage['id'] in CODEC_TRANSPLANTS:
+                    require(stage.get('engine') == 'mc1-codec' and stage['slot'] == kernel_microphone.OLD,
+                            f"Stage {stage['id']} must use MC1's slot geometry ({kernel_microphone.OLD}).")
+                    prepare_research_input(project, stage['donor_role'])
+                    donor = project.work / 'kernel-inputs' / stage['donor_role'] / 'kernel.research.raw'
+                    profile = project.profile_path(stage['bindings'])
+                    plan = load_json(profile)
+                    cfg = kernel_microphone.config_from_profile(plan)
+                    private, review, slots, patches, extra, skip, finish = kernel_microphone.prepare(KC(donor), KC(source), profile, cfg)
+                    before_marker, after_marker = (b'\x1b[36m' + m.encode() + b':%.128s\x1b[0m\n\0' for m in stage['markers'])
+                    data, edits = kernel_transplant.apply(source, donor, staging,
+                        kernel_microphone.OLD, kernel_microphone.NAME, before_marker, after_marker,
+                        private_bindings=private, private_review=review, slot_overrides=slots, donor_word_patches=patches,
+                        finalize=finish, extra_donor_slots=extra, skip_donor_slots=skip, expanded_segments={'__DATA_CONST': 0x6000+32+285*8},
+                        non_instruction_words={int(a, 16): v for a, v in plan['config']['non_instruction_words'].items()})
                 elif stage['id'] in PERSONALITY_SWAPS:
                     require(stage.get('engine') == 'personality-swap', f"Stage {stage['id']} has no personality-swap recipe.")
                     prepare_research_input(project, stage['donor_role'])
@@ -232,7 +249,7 @@ def _rebuild(project, through, attempt_unported=False):
                 raw = staging / 'kernelcache.raw'
                 raw.write_bytes(data)
                 before, after = KC(source), KC(raw)
-                require(before.segments == after.segments and (stage['id'] in {'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
+                require(before.segments == after.segments and (stage['id'] in {'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, *CODEC_TRANSPLANTS, 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
                         f"Unexpected base-stage Mach-O or prelink change: {stage['id']}")
                 receipt = {**stage, 'edits': edits, 'full_raw_hash_match': expected_out is not None,
                            'observed_input_raw_sha256': actual, 'observed_output_raw_sha256': result,

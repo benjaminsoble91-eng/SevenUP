@@ -53,3 +53,17 @@ class NT1Tests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class NT6Tests(unittest.TestCase):
+    def test_mc1_config_default_and_n66_profile(self):
+        from iphone7_port import kernel_microphone
+        self.assertEqual(kernel_microphone.MC1_CONFIG['decoder'], 0xfffffff005f78f10)
+        plan = json.loads((ROOT / 'profiles/targets/n66ap-20B82/cs42l71-abi.json').read_text())
+        cfg = kernel_microphone.config_from_profile(plan)
+        self.assertEqual(len(cfg['materializations']), 6)
+        self.assertEqual((len(plan['bindings']), len(plan['instruction_fields'])), (735, 1009))
+        self.assertEqual(sorted(plan['classes16_not_in_target']),
+                         ['AppleCSCodecLineOutMikeyBus', 'AppleCSCodecMikeyBus', 'AppleCSCodecMikeyBusAudio', 'AppleCSCodecMikeyBusV11'])
+        stages = {s['id']: s for s in json.loads((ROOT / 'profiles/targets/n66ap-20B82/kernel-stages.json').read_text())['stages']}
+        self.assertEqual(stages['NT6']['slot'], kernel_microphone.OLD)
