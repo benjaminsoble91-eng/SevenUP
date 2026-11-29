@@ -7,6 +7,8 @@ from .core import digest_file, require
 ASSETS = {
     'ssh.tar.gz': 'ddfa230acd2789c7e61ddb0d2ec3df9a6c741f2ddcab58fc1a826d278be1d74d',
     '0x8010.shsh': '44063c69e41a463d573fe9f524fe615e467fe245d8967c1d2951d724e1baac7d',
+    '0x8000.shsh': '5f2aa6695d46aa2b1f761bef621560971f4f9b6ac0845d9cd60f342660c77f39',
+    '0x8003.shsh': '49038c36630a57cfff6f7888e62519d8bd60d13051add36f72fe2c9d6ddc5035',
 }
 
 

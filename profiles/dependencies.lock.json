@@ -60,6 +60,26 @@
       "revision": "d99ec4a19172b87d80fd9dea25eabf39291425a0",
       "distribution": "runtime-download-only",
       "license_status": "Upstream mixed/preset asset; not included in the SevenUP source repository."
+    },
+    "resources/sshrd/0x8000.shsh": {
+      "url": "https://raw.githubusercontent.com/verygenericname/SSHRD_Script/d99ec4a19172b87d80fd9dea25eabf39291425a0/other/shsh/0x8000.shsh",
+      "sha256": "5f2aa6695d46aa2b1f761bef621560971f4f9b6ac0845d9cd60f342660c77f39",
+      "size": 67630,
+      "mode": 420,
+      "repository": "https://github.com/verygenericname/SSHRD_Script",
+      "revision": "d99ec4a19172b87d80fd9dea25eabf39291425a0",
+      "distribution": "runtime-download-only",
+      "license_status": "Upstream mixed/preset asset; not included in the SevenUP source repository."
+    },
+    "resources/sshrd/0x8003.shsh": {
+      "url": "https://raw.githubusercontent.com/verygenericname/SSHRD_Script/d99ec4a19172b87d80fd9dea25eabf39291425a0/other/shsh/0x8003.shsh",
+      "sha256": "49038c36630a57cfff6f7888e62519d8bd60d13051add36f72fe2c9d6ddc5035",
+      "size": 67707,
+      "mode": 420,
+      "repository": "https://github.com/verygenericname/SSHRD_Script",
+      "revision": "d99ec4a19172b87d80fd9dea25eabf39291425a0",
+      "distribution": "runtime-download-only",
+      "license_status": "Upstream mixed/preset asset; not included in the SevenUP source repository."
     }
   }
 }

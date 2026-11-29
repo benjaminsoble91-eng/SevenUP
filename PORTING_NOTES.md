@@ -327,6 +327,51 @@ precomputed delta.
 
 Not included: `usr/lib/bbmasks/N66_*.dmc` (baseband diagnostics; cellular is deferred).
 
+### First SSHRD boot prep (2026-11-29, no phone touched)
+
+Everything that can be readied for the first boot without the phone is ready and verified:
+
+- **Ported kernel:** NT6 built and packaged (A9 LZSS IM4P `39b9438f…`, KPP trailer kept).
+- **n66 boot ticket, no phone needed.** SSHRD_Script ships generic per-CPID blobs including
+  `0x8000.shsh` (Samsung) and `0x8003.shsh` (TSMC) — our two boards. Pinned both as
+  runtime-download deps (same revision as `0x8010`) and registered them in `assets.py`. In
+  pwned DFU the IM4M signature isn't checked, so these boot checkm8 images the same way the
+  iPhone 7 used `0x8010`. `bootstrap_ticket` now resolves for n66ap/n66map (valid IM4M, 6105/6123 B).
+- **Inputs present (verified via the engine):** iPad 16.1 `iBSS/iBEC/DeviceTree/KernelCache/
+  RestoreRamDisk/RestoreTrustCache`, and the phone's own 15.8.8 `iBSS/iBEC/DeviceTree/
+  KernelCache/RestoreRamDisk/RestoreTrustCache`. SSH payload (`ssh.tar.gz`) present. `doctor` green.
+
+**Two engine gaps block a capture-free first boot (design decision, not yet coded):**
+1. **No SEP extracted.** `sep-firmware.n66.RELEASE.im4p` is referenced in the phone's 15.8.8
+   BuildManifest but `prepare` extracts only the 6 boot components, so no SEP resource exists.
+   A ramdisk boot that loads SEP (`rsepfirmware`) needs it; a bootstrap-style boot (iPhone 7's
+   `bootstrap` stage) skips SEP entirely.
+2. **The capture/build flow is iPhone-7-shaped.** `build ios16-sshrd` requires a device
+   `capture` (stock SEP + device IM4M) and the D10 `bootstrap` folder; `capture` requires a
+   booted `boot-bootstrap`. n66 has no 15.6 D10 bootstrap. So there is no capture-free n66 SSHRD
+   builder today; adding one is the next step, and its shape is the decision below.
+
+**First-boot options (all boot the SSHRD only, short session, under the NT1 checklist):**
+- **(A) Stock-kernel SSHRD first (safest validation).** Phone's 15.8.8 iBSS/iBEC/DeviceTree +
+  15.8.8 ramdisk + SSH + generic `0x8000` ticket + the phone's own KPlooshFinder-patched 15.8.8
+  kernel (no SEP, like the iPhone 7 `bootstrap` stage). Proves checkm8 + the SSHRD pipeline + USB
+  SSH on *this* phone before any ported code runs. Does not test NT1.
+- **(B) Ported-kernel SSHRD (tests NT1 directly).** iPad 16.1 ramdisk + phone's 15.8.8 boot
+  chain + the ported NT-kernel + generic ticket (+ SEP if the 16.1 ramdisk needs it). This is the
+  boot the NT1 checklist is written for (expect `NT1 D2255 provider=…`, `ioreg` AppleD2255PMU on
+  i2c0/pmu). Higher risk: first contact for the PMU transplant.
+- **Through-stage:** NT6 (full audio/display/touch/charger stack) or stop earlier (e.g. NB6
+  base-only, or NT1 PMU-only) to narrow what a first panic could be blamed on.
+
+**Runbook once a build path and the phone are approved (nothing here is run yet):**
+1. Build the chosen SSHRD bundle (no phone): wrap each image with the generic ticket.
+2. Phone to pwned DFU: `gaster pwn` (checkm8; bootrom-safe, reversible by DFU restore).
+3. `irecovery` the chain: iBSS → iBEC (`go`) → ramdisk (`ramdisk`) → devicetree → [sep
+   `rsepfirmware`] → trustcache (`firmware`) → kernelcache (`bootx`). Keep the session short;
+   hand on the phone for heat (no charger driver until NT5; don't leave it charging).
+4. Verify USB SSH, read the verbose log for the NT1 markers, `ioreg` for AppleD2255PMU + PMURTC.
+5. On any panic: capture the log (panic-wait-forever + -v are set), don't retry blindly.
+
 ### N66 rootfs recipe (2026-11-29)
 
 **All iPad 5 and iPad 6 variants (J71b/s/t, J72b/s/t) use the same 16.1 system image and
@@ -794,3 +839,9 @@ Each is tested on 16.1 first and then carried to 17.
   so they become KPP's boot-time snapshot and should not trip it; the risk is runtime
   `__TEXT`/`__const` divergence. Decision tree (Pangu9 data-patch / kok3shi9 monitor-patch /
   checkra1n EL3) recorded for if a KPP panic appears on the first full boot.
+- 2026-11-29: First-boot prep (no phone). Pinned the n66 generic boot tickets 0x8000/0x8003 from
+  SSHRD_Script (no capture needed to get a valid-format IM4M); bootstrap_ticket now resolves for
+  both boards. Verified all iPad and phone SSHRD inputs are extracted and the NT6 kernel is
+  packaged. Found two gaps for a capture-free first boot (SEP not extracted; the capture/build
+  flow is still iPhone-7-shaped) and wrote up the first-boot options + runbook. STOP: waiting on
+  the user for the first-boot strategy before anything touches the phone.
