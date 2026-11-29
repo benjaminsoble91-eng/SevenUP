@@ -13,8 +13,13 @@ from .install import TARGET, verify_target
 from .install_media import archive_entries
 from .signing import verify_detached
 
-PATCHES = 'work/install-patches'
 CACHE = 'System/Library/xpc/launchd.plist'
+
+
+def launchd_job(path):
+    # jetsamproperties.<board>.plist lives beside the jobs but is memory-limit data, not a job.
+    return path.startswith('System/Library/LaunchDaemons/') and \
+        not path.startswith('System/Library/LaunchDaemons/com.apple.jetsamproperties.')
 
 
 def import_patches(project: Project, source_tree: Path):
@@ -22,7 +27,7 @@ def import_patches(project: Project, source_tree: Path):
     lock = load_json(project.profile_path('rootfs-reference.json'))
     root = source_tree.expanduser().resolve()
     require(lock.get('schema') == 1 and lock.get('build') == project.profile['target']['build'], 'Invalid rootfs reference profile.')
-    folder = project.root / PATCHES
+    folder = project.work / 'install-patches'
     require(not folder.exists(), 'Rootfs patches are already staged. Preserve or explicitly move them aside before importing again.')
     # Check every source before staging any output.
     for record in lock['files']:
@@ -67,7 +72,7 @@ def import_patches(project: Project, source_tree: Path):
         jobs = cache['LaunchDaemons']
         require(len(jobs) == (506 if ssh else 503), 'Unexpected final launchd service count.')
         for row in records:
-            if row['path'].startswith('System/Library/LaunchDaemons/'):
+            if launchd_job(row['path']):
                 require(jobs['/' + row['path']] == plistlib.loads((stage / row['path']).read_bytes()),
                         f'On-disk job differs from the final launchd cache: {row["path"]}')
         signature = verify_detached((stage / (CACHE + '.sig')).read_bytes(), cache_data)
@@ -97,7 +102,7 @@ def import_patches(project: Project, source_tree: Path):
 
 
 def verify_patches(project):
-    folder = project.root / PATCHES
+    folder = project.work / 'install-patches'
     require((folder / 'patches.json').is_file(), 'Rootfs patches are not prepared. Run ./run.sh prepare-rootfs-patches first.')
     record = load_json(folder / 'patches.json')
     require(record.get('schema') == 1 and record.get('build') == project.profile['target']['build'], 'Unexpected rootfs patch profile.')
@@ -134,7 +139,7 @@ def verify_patches(project):
         jobs = plistlib.loads(small[CACHE])['LaunchDaemons']
         require(len(jobs) == (506 if name == 'with-ssh' else 503), 'Unexpected final launchd service count.')
         for path, data in small.items():
-            if path.startswith('System/Library/LaunchDaemons/'):
+            if launchd_job(path):
                 require(jobs['/' + path] == plistlib.loads(data), 'A staged launchd job differs from its signed cache.')
     return record
 
@@ -184,7 +189,7 @@ def install_patches(project, ssh, record, with_ssh=True):
     base = TARGET + '/.iphone7-ios16-patches'
     remote_archive = base + '/payload.tar.gz'
     ssh.script(f'[ ! -e {base} ] && [ ! -L {base} ]\nmkdir -m 700 {base}\n')
-    ssh.upload(project.root / PATCHES / item['filename'], remote_archive)
+    ssh.upload(project.work / 'install-patches' / item['filename'], remote_archive)
     ssh.script(f'mkdir {base}/payload\ntar -zxpf {remote_archive} -C {base}/payload\n', timeout=1200)
     ssh.script(patch_script(record, variant, base + '/payload'), timeout=1800,
                label=f'ssh: install {len(item["files"])} rootfs patch files; preserve .bak; set ownership and modes', live=True)

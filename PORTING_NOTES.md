@@ -246,6 +246,45 @@ precomputed delta.
 
 Not included: `usr/lib/bbmasks/N66_*.dmc` (baseband diagnostics; cellular is deferred).
 
+### N66 rootfs recipe (2026-11-29)
+
+**All iPad 5 and iPad 6 variants (J71b/s/t, J72b/s/t) use the same 16.1 system image and
+Cryptexes** (`078-65701-105`, `078-64804-105`, `078-64825-107`). So every iPad-side delta
+in the iPhone 7 recipe applies to the same source bytes. A scan of all 17 deltas found
+no D10-specific content except the Wi-Fi pair (`kristoff`) and the D10
+`AVCaptureSession.plist` rewrite. The `D20` in the launchd.plist delta is one daemon's
+device allowlist copied from the iPhone 8.
+
+`tools/derive_n66_rootfs.py` derives `rootfs-recipes.json` and `rootfs-reference.json` for
+both boards (631 files):
+- **Dropped:** the 248 stock-d10 rows, plus the kristoff dext binary and CodeResources
+  deltas (component WL3_DRIVER).
+- **Added:** this board's stock files (audio 176, Wi-Fi C2+C5 into the dext, touch, camera
+  ×2, thermal); `jetsamproperties.<N66|N66m>.plist` from the iPhone 8 16.1 D20 file;
+  `pinotnoir-PlatformConfig.plist` (a copy of figaroa). New components: TM1_THERMAL,
+  TM2_JETSAM.
+- **Unchanged:** the 386 iPhone 8 files, all iPad deltas, SSH, and project files. Origin
+  `stock-d10` is kept as the engine's name for "this phone's captured stock files".
+
+**End-to-end check (n66ap):** the engine's own `reconstruct` rebuilt all 631 files and
+every hash matched the reference. The stock-files folder came from the 15.8.8 image
+instead of a phone capture; `verify_stock` checked it the same way. Then
+`import_patches` + `verify_patches` built and verified both variants (613 files without
+SSH, 631 with; launchd cache re-signed, service counts correct). n66map was not run
+end to end, to save disk (its recipe differs in 4 files whose stock hashes are verified).
+
+**Engine fixes found by this run:**
+- `rootfs_patches` wrote to `project.root / 'work/install-patches'`, which is the iPhone 7
+  workspace, for every target. It now writes to `project.work / 'install-patches'`; the
+  iPhone 7 path is the same as before.
+- The launchd job check treated every file in `LaunchDaemons/` as a job. Jetsam
+  properties live there but are data, so `launchd_job()` exempts them.
+
+**Still open in the rootfs:** the Wi-Fi dext seal (CodeResources and an ad-hoc signature
+for the added firmware; C5 also needs 3 allowlist slots), the camera
+`AVCaptureSession.plist` tweak (the D10 change isn't decoded yet), and @3x/5.5" UI
+assets (the iPhone 8 donor is 4.7" @2x).
+
 ---
 
 # iPhone 7 notes (paused): iOS 17 on iPhone 7 Global
@@ -435,3 +474,6 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: Thermal and jetsam checks. The 16.1 thermalmonitord supports N66's
   plist format (the iPhone 8 16.1 uses the same CPU-controller form), so use it
   unchanged. Use the iPhone 8 16.1 jetsam file for N66 (same RAM, has the iOS 16 daemons).
+- 2026-11-29: N66 rootfs recipe for both boards (631 files). On n66ap the engine's
+  reconstruct + import + verify ran clean end to end. Fixed rootfs_patches writing into the
+  iPhone 7 workspace, and exempted jetsam from the launchd job check.
