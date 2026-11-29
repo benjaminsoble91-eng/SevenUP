@@ -58,8 +58,22 @@ def build_ramdisk(project: Project, role: str, work: Path, output: Path, ticket:
         project.run([project.tool("gtar"), "-x", "--no-overwrite-dir", "-f", ssh_archive(project), "-C", mount])
         require((mount / "usr/bin/mount_filesystems").is_file(), "The SSH payload does not provide mount_filesystems.")
         require((mount / "usr/local/bin/dropbear").is_file(), "The SSH payload does not provide Dropbear.")
+        install_statfs_helper(project, work, mount / "usr/local/bin/sevenup-statfs")
     project.run(["hdiutil", "resize", "-sectors", "min", writable])
     make_image(project, writable, output, ticket, "rdsk", raw=True)
+
+
+def install_statfs_helper(project: Project, work: Path, destination: Path):
+    """Build tools/statfs/sevenup-statfs.c for arm64 iOS, ad-hoc sign it, and place it in the ramdisk.
+    The 16.1 SSHRD has no df; the install free-space preflight needs statfs(2)."""
+    source = project.root / 'tools/statfs/sevenup-statfs.c'
+    require(source.is_file(), 'Missing tools/statfs/sevenup-statfs.c.')
+    binary = work / 'sevenup-statfs'
+    project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=12.0', '-O2',
+                 '-o', binary, source])
+    project.run(['ldid', '-S', binary])
+    shutil.copyfile(binary, destination)
+    destination.chmod(0o755)
 
 
 def make_image(project: Project, source: Path, output: Path, ticket: bytes, kind: str, *, raw=False):

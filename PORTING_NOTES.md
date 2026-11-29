@@ -1224,3 +1224,28 @@ retained chain is valid and reusable).
     `rd=disk1s8` in n66 `system_boot_args`, copied from D10, vs. the A9 15.8.8 layout seen today: disk0s1s1 System,
     s2 Data, s3, s6 Preboot; hw.machine check; Preboot layout with the 40-hex SHA-1 boot directory), then the A9
     full-system boot bundle (`build ios16` is still D10-only).
+
+- 2026-11-29 (session 4): **install.py audit for n66 + free-space preflight. Result: 16.1 does not fit yet (5.46 GiB
+  free, about 9.4 GiB needed).** Nothing written to the phone's storage.
+  - Layout: install.py hard-codes the iPhone 7 container (disk0s1 shown as disk1, exactly seven volumes
+    disk1s1-s7 with roles [1,64,256,128,320,16,192]; creates disk1s8; `apfs_invert -s 8`). Read from the NT6 16.1
+    ramdisk ioreg: **the 6s Plus under the 16.1 kernel has exactly that layout** (System, Data, xART, Baseband Data,
+    Hardware, Preboot, Update; same roles). Under the stock 15.8.8 kernel the same volumes are named disk0s1s1-s7.
+    So the guard passes legitimately and `rd=disk1s8` in the n66 profile is correct. The phone is **16 GB**
+    (disk0 16,000,000,000 B; container 15,999,954,944 B).
+  - **Gap fixed:** install never checked free space. The rootfs step uploads root.dmg (4.48 GiB) into the new
+    volume, inverts it, then unpacks the SystemOS Cryptex (2.94 GiB). Added `require_install_space` before any
+    confirmation: need = root.dmg + unpacked Cryptex files + 2 GiB margin (about 9.43 GiB here); refuses with
+    nothing changed if short. (Skipped only when old extra volumes are deleted first, since their space is then
+    reclaimed.) Measures the container via a mounted container volume, or mounts Preboot read-only at /mnt6,
+    measures, unmounts.
+  - The 16.1 SSHRD has **no df** (also no sort/uniq/tr/uptime; its `stat` is BSD and has no filesystem mode). Added
+    `tools/statfs/sevenup-statfs.c` (statfs(2), prints available bytes); `build_ramdisk` now compiles it with the
+    iOS SDK (`xcrun --sdk iphoneos clang -arch arm64`), signs it with `ldid -S` (host needs Homebrew ldid), and
+    installs it at /usr/local/bin/sevenup-statfs. The preflight prefers it, else df, else refuses. Existing bundles
+    predate it, so the next ramdisk rebuild picks it up.
+  - **Measured on the phone** (DT1 16.1 SSHRD still up; RAM tmpfs at /mnt9 for the helper, Preboot mounted
+    `-o ro`, then both unmounted; mount table back to `/` + devfs): helper self-test on `/` OK; **container
+    available 5,867,249,664 B = 5.46 GiB**, 3,898,559 x 4 KiB blocks.
+  - **So the install can't proceed as is: about 4 GiB short.** Options for the user: free about 4+ GiB on stock
+    15.8.8 (delete apps/media), or erase the stock data (restore; wipes the current setup). 174 tests pass.

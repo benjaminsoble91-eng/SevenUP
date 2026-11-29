@@ -45,6 +45,9 @@ class Phone:
         self.commands = []
         self.fail_unmount = False
         self.fail_upload = False
+        self.free_kib = 12 * 1024 * 1024          # 12 GiB free in the container by default
+        self.has_df = True
+        self.has_helper = False
 
     def info(self):
         return inventory(plistlib.dumps(registry(self.volumes)))
@@ -69,12 +72,24 @@ class Phone:
             assert not self.mounted
         elif command.startswith('if [ -d /mnt6/'):
             return 'FOUND'
+        elif command.startswith('/usr/local/bin/sevenup-statfs '):
+            path = command.split(' ', 1)[1]
+            assert path in self.mounted, path
+            return f'{self.free_kib * 1024} 4096 3898559 {path}\n'
+        elif command.startswith('/bin/df -k '):
+            path = command.split(' ', 2)[2]
+            assert path in self.mounted, path
+            return f'Filesystem 1024-blocks Used Available Capacity Mounted on\n{self.mounted[path]} 15624960 1 {self.free_kib} 1% {path}\n'
         return ''
 
     def script(self, script, **kwargs):
         self.commands.append(script)
         if 'for p in /sbin/apfs_deletefs' in script:
             return '/sbin/apfs_deletefs\n'
+        if 'for p in /usr/local/bin/sevenup-statfs' in script:
+            return ('/usr/local/bin/sevenup-statfs\n' if self.has_helper else '/bin/df\n' if self.has_df else '')
+        if '/sbin/mount_apfs -o ro /dev/disk1s6 /mnt6' in script:
+            self.mounted['/mnt6'] = '/dev/disk1s6'
         if '/sbin/mount_apfs /dev/disk1s8 /mnt8' in script:
             self.mounted['/mnt8'] = '/dev/disk1s8'
         if '/sbin/mount_apfs /dev/disk1s6 /mnt6' in script:
@@ -103,8 +118,12 @@ class InstallTests(unittest.TestCase):
         (media / 'root.dmg').write_bytes(b'raw APFS fixture')
         return project
 
+    MEDIA = {'artifacts': {'root': {'sha256': 'root-hash', 'size': int(4.48 * 1024**3)},
+                           'system': {'entries': [{'kind': 'file', 'size': int(2.94 * 1024**3)}]},
+                           'app': {'entries': [{'kind': 'file', 'size': 10 * 1024**2}]}}}
+
     def deploy(self, project, phone):
-        media = {'artifacts': {'root': {'sha256': 'root-hash'}}}
+        media = self.MEDIA
         with patch('iphone7_port.install.verify_ramdisk', return_value=phone.info()), patch('iphone7_port.install.confirm_action') as confirm:
             result = install_rootfs(project, phone, media)
             return result, confirm
@@ -144,10 +163,50 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(confirm.call_args.args[1], 'INSTALL DISK1S8')
             self.assertFalse(any('apfs_deletefs /dev/' in command for command in phone.commands))
 
+    def test_not_enough_free_space_refuses_before_confirmation_or_any_change(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            project, phone = self.project(temp), Phone()
+            phone.free_kib = 6 * 1024 * 1024        # 6 GiB free: image + Cryptex + margin is ~9.4 GiB
+            with patch('iphone7_port.install.verify_ramdisk', return_value=phone.info()), \
+                 patch('iphone7_port.install.confirm_action') as confirm:
+                with self.assertRaisesRegex(PortError, 'Not enough free space'):
+                    install_rootfs(project, phone, self.MEDIA)
+            confirm.assert_not_called()
+            changing = ('/sbin/newfs_apfs ', '/sbin/apfs_deletefs ', 'UPLOAD ', '/sbin/umount ',
+                        '/System/Library/Filesystems/apfs.fs/apfs_invert -d')
+            self.assertFalse([c for c in phone.commands if c.startswith(changing)])
+            self.assertEqual([c for c in phone.commands if not c.startswith('[ -x ')],
+                             [c for c in phone.commands if c.startswith(('for p in /usr/local/bin/sevenup-statfs', '/sbin/mount', '/bin/df -k '))])
+
+    def test_missing_df_refuses_and_space_probe_is_read_only(self):
+        from iphone7_port.install import install_space_needed, parse_df_available
+        self.assertAlmostEqual(install_space_needed(self.MEDIA) / 1024**3, 4.48 + 2.94 + 0.01 + 2, places=1)
+        self.assertEqual(parse_df_available('Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+                                            '/dev/disk1s6 15624960 1 2048 1% /mnt6\n'), 2048 * 1024)
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            project, phone = self.project(temp), Phone()
+            phone.has_df = False
+            with patch('iphone7_port.install.verify_ramdisk', return_value=phone.info()), \
+                 patch('iphone7_port.install.confirm_action') as confirm:
+                with self.assertRaisesRegex(PortError, 'Neither sevenup-statfs nor df'):
+                    install_rootfs(project, phone, self.MEDIA)
+            confirm.assert_not_called()
+            # nothing mounted: the probe mounts Preboot read-only, measures, and unmounts it again
+            phone2 = Phone(); phone2.mounted = {}
+            from iphone7_port.install import container_free_bytes
+            self.assertEqual(container_free_bytes(phone2), 12 * 1024**3)
+            self.assertTrue(any('/sbin/mount_apfs -o ro /dev/disk1s6 /mnt6' in c for c in phone2.commands))
+            self.assertNotIn('/mnt6', phone2.mounted)
+            self.assertFalse(any('mount_apfs -o rw' in c for c in phone2.commands))
+            # the bundled helper is preferred and parsed (real output measured on the phone, session 4)
+            phone3 = Phone(); phone3.has_helper = True; phone3.free_kib = 5729736   # 5,867,249,664 bytes
+            self.assertEqual(container_free_bytes(phone3), 5867249664)
+            self.assertTrue(any(c.startswith('/usr/local/bin/sevenup-statfs ') for c in phone3.commands))
+
     def test_cancel_or_busy_unmount_stops_before_delete_create_or_invert(self):
         with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
             project, phone = self.project(temp), Phone((8,))
-            media = {'artifacts': {'root': {'sha256': 'root-hash'}}}
+            media = self.MEDIA
             with patch('iphone7_port.install.verify_ramdisk', return_value=phone.info()), patch('iphone7_port.install.confirm_action', side_effect=PortError('cancelled')):
                 with self.assertRaisesRegex(PortError, 'cancelled'):
                     install_rootfs(project, phone, media)

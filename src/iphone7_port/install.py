@@ -178,6 +178,69 @@ def mount_target(ssh):
     require((VOLUME, TARGET) in mounts(ssh.run('/sbin/mount')), 'disk1s8 did not mount on /mnt8.')
 
 
+# Free-space preflight (session 4): the iPhone 7 path never checked space. On a 16 GB 6s Plus the image upload,
+# apfs_invert and Cryptex extraction could fill the container mid-install. Margin covers invert overhead,
+# rootfs patches and APFS metadata; it is an estimate, deliberately generous.
+INSTALL_SPACE_MARGIN = 2 * 1024**3
+DF_CANDIDATES = ('/bin/df', '/usr/bin/df', '/sbin/df', '/usr/sbin/df')
+SPACE_PROBE = '/mnt6'
+PREBOOT = '/dev/disk1s6'
+
+
+def install_space_needed(media) -> int:
+    unpacked = sum(entry['size'] for key in ('system', 'app')
+                   for entry in media['artifacts'].get(key, {}).get('entries', []) if entry['kind'] == 'file')
+    return media['artifacts']['root']['size'] + unpacked + INSTALL_SPACE_MARGIN
+
+
+def parse_df_available(text: str) -> int:
+    """Available bytes from POSIX 'df -k <path>' output (last line, 4th column, 1K blocks)."""
+    rows = [line.split() for line in text.strip().splitlines() if line.strip()]
+    require(len(rows) >= 2 and len(rows[-1]) >= 4 and rows[-1][3].isdigit(), f'Cannot parse df output: {text!r}')
+    return int(rows[-1][3]) * 1024
+
+
+STATFS_HELPER = '/usr/local/bin/sevenup-statfs'   # tools/statfs, built into the SSH ramdisk (16.1 SSHRD has no df)
+
+
+def parse_statfs_available(text: str) -> int:
+    """'<available-bytes> <block-size> <total-blocks> <mount>' from sevenup-statfs."""
+    fields = text.strip().split()
+    require(len(fields) >= 3 and fields[0].isdigit(), f'Cannot parse sevenup-statfs output: {text!r}')
+    return int(fields[0])
+
+
+def container_free_bytes(ssh) -> int:
+    """Free space of the APFS container (all volumes share it), read-only."""
+    command = ('for p in ' + ' '.join((STATFS_HELPER,) + DF_CANDIDATES) +
+               '; do if [ -x "$p" ]; then printf "%s\\n" "$p"; break; fi; done\n')
+    tool = ssh.script(command).strip()
+    require(tool in (STATFS_HELPER,) + DF_CANDIDATES,
+            'Neither sevenup-statfs nor df is in this SSHRD, so free space cannot be verified. Refusing to install. '
+            'Rebuild the 16.1 SSHRD (its ramdisk now bundles sevenup-statfs).')
+    measure = ((lambda path: parse_statfs_available(ssh.run(f'{tool} {shlex.quote(path)}'))) if tool == STATFS_HELPER
+               else (lambda path: parse_df_available(ssh.run(f'{tool} -k {shlex.quote(path)}'))))
+    mounted = container_mounts(ssh.run('/sbin/mount'))
+    if mounted:
+        return measure(mounted[0][1])
+    require(not any(path == SPACE_PROBE for _, path in mounts(ssh.run('/sbin/mount'))), f'{SPACE_PROBE} is occupied.')
+    ssh.script(f'[ ! -L {SPACE_PROBE} ]\nmkdir -p {SPACE_PROBE}\n/sbin/mount_apfs -o ro {PREBOOT} {SPACE_PROBE}\n')
+    try:
+        return measure(SPACE_PROBE)
+    finally:
+        ssh.run(f'/sbin/umount {SPACE_PROBE}')
+
+
+def require_install_space(ssh, media):
+    need, free = install_space_needed(media), container_free_bytes(ssh)
+    gib = 1024**3
+    say(f'APFS container free space: {free / gib:.2f} GiB; this install needs about {need / gib:.2f} GiB '
+        f'(image + unpacked Cryptexes + {INSTALL_SPACE_MARGIN / gib:.0f} GiB margin).', 'info')
+    require(free >= need, f'Not enough free space in the APFS container: {free / gib:.2f} GiB free, about {need / gib:.2f} GiB '
+            'needed. Nothing was changed. Free space on the stock system first (this phone is 16 GB).')
+    return free, need
+
+
 def delete_tool(ssh):
     candidates = ['/sbin/apfs_deletefs', '/usr/sbin/apfs_deletefs', '/usr/bin/apfs_deletefs',
                   '/sbin/apfs_delfs', '/usr/sbin/apfs_delfs', '/usr/bin/apfs_delfs']
@@ -192,6 +255,10 @@ def install_rootfs(project, ssh, media):
     old = deletion_plan(info)
     tool = delete_tool(ssh) if old else None
     ssh.script('[ -x /sbin/newfs_apfs ]\n[ -x /sbin/mount_apfs ]\n[ -x /System/Library/Filesystems/apfs.fs/apfs_invert ]\n')
+    if not old:
+        # Before any confirmation: refuse early if the image and Cryptexes cannot fit. (When old extra volumes
+        # are deleted first, their space is reclaimed, so the check would under-count; it is skipped there.)
+        require_install_space(ssh, media)
     if old:
         for volume in old:
             say(f"DELETE: {volume['device']}  name={volume['name']}  role={volume['role']}  UUID={volume['uuid']}", 'warning')
