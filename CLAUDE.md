@@ -41,28 +41,33 @@ pattern) and NT1–NT6 (PMU, Chestnut, Pinot, touch, charger, codec) build throu
 `./run.sh --target n66ap-20B82 kernel-build --through NT6` with every upstream-grade check;
 none boot-tested. NB7 (firmware validation off) is held; NT7 (CS35L19 amp/Taptic) is scoped
 and deferred. Rootfs: a 633-file recipe for both boards reconstructs and verifies end
-to end. 144 tests pass (`.venv/bin/python -m pytest`; make the venv with pytest if missing).
+to end. Tests: `PYTHONPATH=src .venv/bin/python -m pytest -q tests` (make the venv with pytest if missing).
 
 A9 packaging is done (`kernel-build --through NT6 --package`: LZSS IM4P, KPP trailer kept).
-KPP plan is written but is a hypothesis (yigitzra1n's "KPP extra" is counter-evidence).
-First boot (user chose stock 15.8.8 first): the n66 generic tickets 0x8000/0x8003 are pinned, and
-`prepare-stock-sshrd` built the phone-free bundle in `output/targets/n66ap-20B82/stock-sshrd/`
-(it needs an interactive admin-password approval for the ramdisk step). **Not written:** the
-on-phone boot step for that bundle; for now the user runs the stock boot test with SSHRD_Script.
-Next, without the phone: read yigitzra1n's KPP extra and Samsung boot-loop note; fix the
-`bootstrap-donor` / NT1 shared-path clash; SEP extraction for the ported 16.1 boot; n66map pass;
-NT7. With the phone (ask the user first): every boot, capture, restore.
+KPP plan is a hypothesis. yigitzra1n's "KPP extra" turned out to be the same unchanged trailer we
+keep, and it boots via PongoOS (monitor skipped), so it isn't counter-evidence (PORTING_NOTES).
+First boot (user chose stock 15.8.8 first): `prepare-stock-sshrd` built the phone-free bundle in
+`output/targets/n66ap-20B82/stock-sshrd/` (it needs an interactive admin-password approval for
+the ramdisk step). The on-phone step is written: `boot-stock-sshrd` (`--plan` checks everything
+without USB; A9 sends no `go`). **Not run on the phone yet. Ask the user before running it.**
+The bootstrap-donor / NT1 path clash is fixed. 155 tests pass.
+Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; NT7 (yigitzra1n's
+`relink_cs35l19.py` is the reference). With the phone (ask first): every boot, capture, restore.
 
 ## Prior art (researched 2026-11-29): read before solving KPP or NT7
 
 - **yigitzra1n** (github.com/yigitocak0-sys/yigitzra1n, MIT): an iOS 16.7.16
-  (20H392) tethered port for the **iPhone 6s, N71mAP (TSMC) only**. Samsung N71AP is
-  blocked by default "to avoid boot loops". It uses iPad 5 + iPhone 8 16.7.16
+  (20H392) tethered port for the **iPhone 6s, N71mAP (TSMC) verified**. The README says
+  Samsung N71AP is blocked "to avoid boot loops", but in v1.25 the code only warns and
+  continues, with no technical cause given (it blocks the 6s Plus outright). It uses iPad 5 + iPhone 8 16.7.16
   donors and the 15.8.8 bootchain/SEP baseline. It claims display, touch, Wi-Fi/BT,
   **speaker + Taptic + mic**, camera, charging and SSH work; SEP/Touch ID/passcode and
   cellular don't. Its kernel approach is 23 base patches, kext relinks from 15.8.8
   (multitouch, **amp** via `scripts/relink_cs35l19.py`, codec), AppleARMPMU sites, AOP,
-  and a **"KPP extra"**. About 34 commits since Nov 24, 2026, v1.25. **No public proof of
+  and a **"KPP extra"**, which (read from source at `c590520`) is just the iPad kernel's
+  0xC000 monitor trailer re-attached unchanged, like ours. It boots via turdus_m3rula +
+  PongoOS, which skips the monitor, so it is not KPP counter-evidence. Full read:
+  PORTING_NOTES "yigitzra1n reference read". About 34 commits since Nov 24, 2026, v1.25. **No public proof of
   boot**, and the only public issue (#1, a 6s with local changes) ended in a black
   screen. **Treat its claims as unverified**, but it's the closest reference for our
   **KPP plan** and **NT7**. **Reference only: do NOT run its scripts.** They send

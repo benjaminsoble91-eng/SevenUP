@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from .core import digest_file, load_json, publish_directory, require, save_json
-from .kernel import prepare_research_input, prepare_bootstrap_donor
+from .kernel import bootstrap_donor_folder, prepare_research_input, prepare_bootstrap_donor
 from . import kernel_base, kernel_d2255, kernel_personality
 from . import kernel_chestnut, kernel_ch2, kernel_d2333, kernel_ag1, kernel_transplant, kernel_vmca, kernel_aop
 from . import kernel_maggie, kernel_ak1, kernel_ak2
@@ -156,7 +156,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                     data, edits = kernel_ch2.apply(source, project, staging)
                 elif stage['id'] == 'DS2':
                     prepare_bootstrap_donor(project)
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     data, edits = kernel_d2333.apply(source, donor, project.profile_path('d2333-bindings.json'), staging)
                 elif stage['id'] == 'AG1':
                     data, edits = kernel_ag1.apply(source, project, staging)
@@ -167,7 +167,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                         'com.apple.driver.AppleOrion', 'com.apple.driver.AppleCS35L26Amp', b'\x1b[33mAG1:%.128s\x1b[0m\n\0')
                 elif stage['id'] == 'AU4':
                     prepare_bootstrap_donor(project)
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     bindings, review = kernel_vmca.bind(KC(donor), KC(source), project.profile_path('virtualmca-bindings.json'))
                     data, edits = kernel_transplant.apply(source, donor, staging,
                         'com.apple.driver.AppleDPDisplay', 'com.apple.driver.AppleVirtualMCA',
@@ -183,7 +183,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                         b'\x1b[35mAU4:%.128s\x1b[0m\n\0', b'\x1b[35mAU6:%.128s\x1b[0m\n\0')
                 elif stage['id'] == 'MG1':
                     prepare_bootstrap_donor(project)
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     private, review, slots, extra, patches, finish = kernel_maggie.prepare(KC(donor), KC(source), project.profile_path('maggie-abi.json'))
                     data, edits = kernel_transplant.apply(source, donor, staging,
                         kernel_maggie.OLD, kernel_maggie.NAME, b'\x1b[35mAU6:%.128s\x1b[0m\n\0', b'\x1b[35mMG1:%.128s\x1b[0m\n\0',
@@ -194,7 +194,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                     data, edits = (kernel_ak1 if stage['id'] == 'AK1' else kernel_ak2).apply(source, staging)
                 elif stage['id'] == 'BT1':
                     prepare_bootstrap_donor(project)
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     private, review = kernel_battery.prepare(KC(donor), KC(source), project.profile_path('d2333-bindings.json'), project.profile_path('battery-bindings.json'))
                     def tag(entry):
                         entry['IOKitPersonalities']['Tigris']['BT1-PortSource'] = 'D10 iOS15.6 SN2400, native16 dependencies'
@@ -204,7 +204,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                         private_bindings=private, private_review=review, entry_transform=tag)
                 elif stage['id'] == 'MC1':
                     prepare_bootstrap_donor(project)
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     private, review, slots, patches, extra, skip, finish = kernel_microphone.prepare(KC(donor), KC(source), project.profile_path('microphone-abi.json'))
                     data, edits = kernel_transplant.apply(source, donor, staging,
                         kernel_microphone.OLD, kernel_microphone.NAME, b'\x1b[32mBT1:%.128s\x1b[0m\n\0', b'\x1b[33mMC1:%.128s\x1b[0m\n\0',
@@ -216,21 +216,21 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                     data, edits = kernel_panic.apply(source, battery, project, staging)
                 elif stage['id'] == 'MC2D':
                     prepare_bootstrap_donor(project)
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     data, edits = kernel_mc2.apply(source, donor, project, staging)
                 elif stage['id'] == 'HU9':
                     prepare_bootstrap_donor(project)
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     data, edits = kernel_uart.apply(source, donor, project, staging)
                 elif stage['id'] in {'HU10', 'HU11'}:
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     meta = load_json(target / 'HU9_MC2D_UART_ABI_trace/receipt.json')['edits']
                     function = kernel_uart_fixes.hu10 if stage['id'] == 'HU10' else kernel_uart_fixes.hu11
                     data, edits = function(source, donor, meta)
                 elif stage['id'] == 'HU12':
                     data, edits = kernel_uart_fixes.hu12(source, project.profile_path('homer-management.json'))
                 elif stage['id'] == 'HC1':
-                    donor = project.work / 'kernel-inputs/iphone7_bootstrap/kernel.sshrd.raw'
+                    donor = bootstrap_donor_folder(project) / 'kernel.sshrd.raw'
                     data, edits = kernel_homer_consumer.apply(source, donor, project, staging)
                 elif stage['id'] == 'HC3':
                     original = target / 'HU12_management_dispatch/kernelcache.raw'

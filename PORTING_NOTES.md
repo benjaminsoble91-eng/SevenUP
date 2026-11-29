@@ -222,7 +222,15 @@ to disable codesigning) — which is exactly what trips KPP and why checkra1n/po
 skip the monitor. **Static patches alone should not trip KPP, on a short SSHRD boot or a full
 one.** (This refines the earlier conservative "long boot may panic" note.)
 
-**Caveat (counter-evidence, 2026-11-29):** this is a hypothesis, not a result. yigitzra1n, the
+**Update (session 3): yigitzra1n's "KPP extra" is NOT counter-evidence.** Read from source
+(see "yigitzra1n reference read" below): its `03_build_kernel_v6.py` takes the iPad kernel IM4P's
+49,152-byte (0xC000) payload `extra`, asserts its size, writes it back **unchanged** after static
+patches, and asserts it survives the LZSS round trip. That is exactly what `kernel_image.package`
+does. It boots through PongoOS (`kpf-tethered`, `bootux`), which on A8/A9 keeps EL3 and never
+launches the monitor, so its boots say nothing either way about whether the monitor tolerates
+static patches. The snapshot model is still a hypothesis, now with no evidence against it.
+
+**Original caveat (2026-11-29):** this is a hypothesis, not a result. yigitzra1n, the
 closest real A9 iOS 16 port (see CLAUDE.md "Prior art"), ships a **"KPP extra"** and boots through
 PongoOS. That suggests KPP did need handling there: either the snapshot model above is wrong for
 iOS 16 (for example, the monitor verifying against hashes iBoot hands it), or their patches write
@@ -898,3 +906,64 @@ Each is tested on 16.1 first and then carried to 17.
   iBSS/iBEC (both carry a KBAG, so the on-phone decrypt is needed) and every tool, and sends
   nothing. `tests/test_stock_sshrd_boot.py` (8 tests: order, no `go` on A9, tamper refusal,
   chain reuse, SSH retry). 152 pass. **Not run on the phone.**
+
+### yigitzra1n reference read (2026-11-29, session 3; read only, nothing run)
+
+Source: github.com/yigitocak0-sys/yigitzra1n, MIT, (c) 2026 Yigit Ocak, at `c590520` (v1.25), cloned
+into a scratch folder and only read. **None of its scripts were run**: `scripts/telemetry.sh` sends
+events on first launch and on every success/failure/guard unless `YIGITZRA1N_NO_TELEMETRY=1`.
+No code was copied. Credit it if any idea below is reused.
+
+**KPP extra.** It's the stock iPad 16.7.16 monitor trailer (49,152 B), extracted with pyimg4 as
+`payload.extra` and re-attached unchanged after 23 static base patches + CS35L19/CS42L71 relinks +
+AppleARMPMU sites. No byte of the monitor is patched. Same as our packaging. Their boot goes through
+turdus_m3rula + PongoOS: `sep xargsadd <args>`, a KPF module, `tethered_flags 1`, `kpf-tethered`,
+`xfb`, `bootux`. PongoOS owns EL3 on A9, so the monitor never runs there. That's our KPP plan's route A.
+So: our first full boot (iBEC `bootx`, monitor launched) will be the first real test of static
+patches under KPP. The decision tree in "KPP plan" stands.
+
+**Samsung "boot loop" note.** The README still says Samsung N71AP (0x8000) "is blocked by default to
+avoid boot loops", but in v1.25 the code no longer blocks it: `00_check_env.sh check_device_cpid` and
+`pongo_wifi_boot.py` only warn ("EXPERIMENTAL (primary verified target: TSMC s8003)") and continue.
+No technical cause is given anywhere in the repo (README, tutorial, scripts, commit). Best reading:
+the author's only verified device is TSMC, and Samsung was untested, not shown to be broken. One
+board-specific thing it does per chip is the **hybrid DeviceTree** below (J71s for Samsung, J71t for
+TSMC). A mismatched DT/chip pair is a plausible boot-loop source, and our targets already pair N66AP
+with J71sAP. It also blocks the 6s Plus (BDID 0x06) outright: "N71 images onto a 6s Plus fails
+BuildManifest/panel/touch compatibility". That applies to *their* N71 images, not to an N66 build.
+
+**Ideas worth knowing for later (not for the stock SSHRD boot):**
+- Hybrid DeviceTree (`04_build_dtree_v5.py`): phone 15.8.8 DT as base, iPad 16 DT props merged in
+  where the phone node lacks them, except `i2c0/pmu`, `spi1/audio-codec`, `uart1`.
+  `target-type` set to `J71s`/`J71t`, `target-sub-type` kept as the phone. The `baseband-vol` fstab
+  entry is dropped. The `mipi-dsim` node is set to `compatible = mipi-dsim-1,disabled`, and
+  `disp0 display-timing-info` is set to 750x1334. We boot the phone's own DT unchanged; if the 16.1
+  userland needs iPad-only DT props, this is the reference.
+- Kernel: gas-gauge (AppleHDQGasGaugeControl) and AppleARMPMU charging-state patches; an IOWatchdog
+  disable; AMFI/AppleKeyStore "SEP-less" patches; an `AppleSEPManager` sleep power-gate bypass.
+  Address-pinned to the 16.7.16 kernel, so not portable as written; they're hints for 16.1 issues.
+- `relink_cs35l19.py`: an in-place CS35L19 15.8.8 → 16.7.16 relink, the closest reference for NT7.
+
+### bootstrap-donor / NT1 path clash (2026-11-29, session 3, fixed)
+
+n66 declares the phone's stock kernel as a **pristine** NT1 donor, which `prepare_research_input`
+stores in `kernel-inputs/iphone7_bootstrap/` (receipt `{role, mode, raw_sha256}`).
+`prepare_bootstrap_donor` (the `bootstrap-donor` command, and DS2/BT1/... on the iPhone 7) used the
+same folder for the SSHRD-patched donor and read `receipt['files']` → `KeyError 'files'`
+(reproduced). Fix: `kernel.bootstrap_donor_folder()`. When the target's `iphone7_bootstrap` recipe is
+`pristine`, the patched donor lives in `kernel-inputs/iphone7_bootstrap-sshrd/` and is recorded under
+its own research key (`kernel-input/iphone7_bootstrap-sshrd/raw_sha256`, optional pin
+`sshrd_donor_raw_sha256`), because on n66 `research_input_raw_sha256.iphone7_bootstrap` means the
+pristine input. A wrong receipt in the donor folder now gives a clear error. The iPhone 7 path and
+pins are unchanged (test). All 9 `kernel.sshrd.raw` references in `kernel_chain` and the one in
+`build_bootstrap` go through the helper.
+Checks: `bootstrap-donor` on n66 builds `407e192b…`, **byte-identical to the kernel inside the stock
+SSHRD bundle** (same KPlooshFinder on the same 15.8.8 kernel). A second run hits the cache. NT1's
+pristine input files are unchanged (sha256 before/after). `kernel-build --fresh --through NT6`
+reproduces NB6 `9dfb9a88…` and NT6 `f920be44…`. Not re-run: an iPhone 7 (20B82) kernel build, since
+its path is literally unchanged and the 20B82 inputs aren't the focus. 155 tests pass.
+- 2026-11-29 (session 3): Read yigitzra1n (MIT, read only, telemetry script never run). Its KPP extra
+  is the unchanged 0xC000 monitor trailer, the same as ours, and it boots via PongoOS (monitor skipped),
+  so it isn't counter-evidence. Its Samsung block is now only a warning, with no technical cause given.
+  Fixed the bootstrap-donor / NT1 path clash (own folder + own research key); donor equals the stock
+  SSHRD kernel; NT6 reproduces. 155 tests pass.

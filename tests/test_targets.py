@@ -150,3 +150,34 @@ class DriverDiffTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class BootstrapDonorPathTests(unittest.TestCase):
+    """The SSHRD-patched donor must never share a folder with a pristine NT1-style input."""
+
+    def test_iphone7_keeps_its_historical_path(self):
+        from iphone7_port.kernel import bootstrap_donor_folder
+        project = Project(ROOT)
+        self.assertEqual(bootstrap_donor_folder(project), project.work / 'kernel-inputs/iphone7_bootstrap')
+
+    def test_pristine_targets_get_a_separate_donor_folder(self):
+        from iphone7_port.kernel import bootstrap_donor_folder
+        for target in ('n66ap-20B82', 'n66map-20B82'):
+            project = Project(ROOT, target)
+            self.assertEqual(bootstrap_donor_folder(project), project.work / 'kernel-inputs/iphone7_bootstrap-sshrd')
+
+    def test_a_pristine_receipt_in_the_donor_folder_is_refused_clearly(self):
+        from unittest.mock import patch
+        from iphone7_port.core import save_json
+        from iphone7_port.kernel import bootstrap_donor_folder, prepare_bootstrap_donor
+        with tempfile.TemporaryDirectory() as temp:
+            project = Project(ROOT, 'n66ap-20B82')
+            project.work = Path(temp)
+            folder = bootstrap_donor_folder(project)
+            folder.mkdir(parents=True)
+            save_json(folder / 'receipt.json', {'role': 'iphone7_bootstrap', 'mode': 'pristine'})
+            source = Path(temp) / 'kc.im4p'
+            source.write_bytes(b'kc')
+            with patch('iphone7_port.kernel.resource', return_value=source):
+                with self.assertRaisesRegex(PortError, 'does not hold an SSHRD-patched donor'):
+                    prepare_bootstrap_donor(project)

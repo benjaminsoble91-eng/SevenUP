@@ -22,14 +22,38 @@ def pinned(project: Project, expected, actual: str, key: str, message: str) -> b
     return True
 
 
+def pristine_bootstrap_input(project: Project) -> bool:
+    """True when the target uses the phone's stock kernel as a PRISTINE donor (N66: NT1)."""
+    lock = load_json(project.profile_path("kernel-reference.json"))
+    return lock.get("input_recipes", {}).get("iphone7_bootstrap", {}).get("mode") == "pristine"
+
+
+def bootstrap_donor_folder(project: Project) -> Path:
+    """Where the SSHRD-patched bootstrap donor lives.
+
+    The iPhone 7 keeps its historical path. A target whose iphone7_bootstrap input is pristine
+    stores that pristine input in kernel-inputs/iphone7_bootstrap (prepare_research_input), so the
+    SSHRD-patched donor gets its own folder and never collides with it."""
+    if pristine_bootstrap_input(project):
+        return project.work / "kernel-inputs/iphone7_bootstrap-sshrd"
+    return project.work / "kernel-inputs/iphone7_bootstrap"
+
+
 def prepare_bootstrap_donor(project: Project) -> dict:
     """Apply SSHRD changes once and require the exact historical 15.6 donor."""
     source = resource(project, "iphone7_bootstrap", "KernelCache")
     lock = load_json(project.profile_path("kernel-reference.json"))
-    expected = lock["research_input_raw_sha256"]["iphone7_bootstrap"]
-    destination = project.work / "kernel-inputs/iphone7_bootstrap"
+    separate = pristine_bootstrap_input(project)
+    # On a pristine-input target, research_input_raw_sha256.iphone7_bootstrap pins the PRISTINE
+    # NT1 input, not this patched donor, so the donor has its own (optional) pin and record key.
+    expected = lock.get("sshrd_donor_raw_sha256") if separate else lock["research_input_raw_sha256"]["iphone7_bootstrap"]
+    observed_key = ("kernel-input/iphone7_bootstrap-sshrd/raw_sha256" if separate
+                    else "kernel-input/iphone7_bootstrap/research_input_raw_sha256")
+    destination = bootstrap_donor_folder(project)
     if destination.exists():
         record = load_json(destination / "receipt.json")
+        require(record.get("kind") == "sshrd-patched-donor" and "files" in record,
+                f"{destination} does not hold an SSHRD-patched donor. Move it aside and rerun.")
         require(record["source_sha256"] == digest_file(source, ("sha256",))["sha256"], "Bootstrap donor source changed.")
         for name, hashes in record["files"].items():
             require(Path(name).name == name, "Unexpected donor artifact path.")
@@ -46,7 +70,7 @@ def prepare_bootstrap_donor(project: Project) -> dict:
                "kernel-input/iphone7_bootstrap/pristine_raw_sha256", "The pristine bootstrap kernel does not match the pinned input.")
         project.run([project.tool("KPlooshFinder"), raw, patched])
         actual = digest_file(patched, ("sha256",))["sha256"]
-        matched = pinned(project, expected, actual, "kernel-input/iphone7_bootstrap/research_input_raw_sha256",
+        matched = pinned(project, expected, actual, observed_key,
                          "The SSHRD-patched bootstrap donor differs from the historical donor. Stop before transplanting drivers.")
         project.run([project.tool("kerneldiff"), raw, patched, patch])
         source_info = next(s for s in project.sources if s["role"] == "iphone7_bootstrap")

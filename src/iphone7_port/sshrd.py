@@ -22,7 +22,7 @@ from .core import PortError, Project, digest_file, load_json, publish_directory,
 from .device import parse_query, query_device
 from .firmware import fetch_bootstrap, resource
 from .img4 import im4p_type, reticket, split_image, wrap
-from .kernel import prepare_bootstrap_donor, reference
+from .kernel import bootstrap_donor_folder, prepare_bootstrap_donor, reference
 
 
 @contextmanager
@@ -117,7 +117,7 @@ def build_bootstrap(project: Project):
                 command += ["-b", project.profile["ramdisk_boot_args"], "-n"]
             project.run(command)
             make_image(project, patched, images / f"{component}.img4", ticket, kind, raw=True)
-        donor_folder = project.work / "kernel-inputs/iphone7_bootstrap"
+        donor_folder = bootstrap_donor_folder(project)
         patched, patch = donor_folder / "kernel.sshrd.raw", donor_folder / "kernel.bpatch"
         source_kernel = resource(project, "iphone7_bootstrap", "KernelCache")
         ticket_file = images / "build.im4m"
