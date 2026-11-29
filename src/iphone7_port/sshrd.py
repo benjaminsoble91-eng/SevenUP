@@ -478,7 +478,13 @@ def check_stock_chain(project: Project, ticket: bytes) -> Path | None:
 
 def stock_boot_sequence(bundle: Path, chain: Path, cpid: str) -> list[tuple]:
     """The exact device steps after 'gaster pwn' + 'gaster reset', as data (tested without a phone)."""
-    steps = [('send', chain / 'iBSS.img4'), ('sleep', 2), ('wait', 'Recovery'),
+    # After iBSS there is NO Recovery mode to wait for: on checkm8 the pwned bootrom jumps to iBSS,
+    # which re-presents a DFU/upload interface and takes iBEC via 'irecovery -f' (SSHRD_Script d99ec4a
+    # just does `-f iBSS; sleep 2; -f iBEC`). Recovery mode only appears once iBEC runs, so the wait
+    # belongs after iBEC, not after iBSS. A post-iBSS 'wait Recovery' can never be satisfied and stalls
+    # the boot in DFU (session 3 first on-phone run: iBSS reached 100%, then timed out waiting for a
+    # Recovery that iBSS does not produce; iBEC was never sent). See PORTING_NOTES session 4.
+    steps = [('send', chain / 'iBSS.img4'), ('sleep', 2),
              ('send', chain / 'iBEC.img4')]
     if cpid in GO_AFTER_IBEC_CPIDS:
         steps.append(('command', 'go'))

@@ -101,6 +101,14 @@ class StockSSHRDBootTests(unittest.TestCase):
             ('send', self.bundle / 'kernelcache.img4'), ('command', 'bootx')])
         self.assertIn(('command', 'go'), stock_boot_sequence(self.bundle, chain, '0x8010'))
         self.assertNotIn(('command', 'go'), stock_boot_sequence(self.bundle, chain, '0x8003'))
+        # iBEC must be sent straight after iBSS (a short settle only): there is no Recovery mode
+        # between them on checkm8, so no 'wait' step may sit before the iBEC send (session 4 fix).
+        ibss_i = sequence.index(('send', chain / 'iBSS.img4'))
+        ibec_i = sequence.index(('send', chain / 'iBEC.img4'))
+        self.assertFalse(any(kind == 'wait' for kind, _ in sequence[ibss_i:ibec_i]),
+                         'No Recovery wait may precede iBEC; iBSS hands off to iBEC from DFU.')
+        # Recovery is still waited for once, after iBEC (it does appear there).
+        self.assertEqual(sum(1 for kind, value in sequence if kind == 'wait' and value == 'Recovery'), 1)
 
     def test_changed_image_or_foreign_ticket_is_refused_before_any_device_step(self):
         (self.bundle / 'ramdisk.img4').write_bytes(wrap(im4p(b'rdsk', b'other', kbag=False), TICKET))

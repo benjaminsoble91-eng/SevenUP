@@ -977,3 +977,37 @@ its path is literally unchanged and the 20B82 inputs aren't the focus. 155 tests
   phone. Cause not diagnosed (the session ended before that). Per-command logs: `logs/command-*.json`
   around 21:47 UTC. Before the next attempt, consider moving `stock-sshrd-chain/` aside so iBSS/iBEC
   are decrypted fresh.
+
+### Session 4 (2026-11-29): diagnosed the stock-SSHRD DFU stall — post-iBSS Recovery wait was wrong
+
+Diagnosis of the session-3 stall (iBSS to 100%, then timeout), done phone-free from the logs and the
+pinned SSHRD_Script (d99ec4a). **Root cause: `stock_boot_sequence` waited for Recovery mode *after
+iBSS*, before sending iBEC. On checkm8 there is no Recovery at that point, so the wait always times
+out and iBEC is never sent — the phone just idles in pwned DFU.** Not an image, ticket, pwn or
+Recovery-detection fault.
+
+Evidence:
+- **SSHRD_Script d99ec4a `boot` (ground truth, read from a local clone):** `gaster pwn; gaster reset;
+  irecovery -f iBSS; sleep 2; irecovery -f iBEC; [irecovery -c go ONLY if CPID 0x8010/8011/8012/8015];
+  sleep 2; -f ramdisk; -c ramdisk; ...`. It **never polls for Recovery between iBSS and iBEC** — it
+  blind-sends iBEC with only a 2 s settle. The pwned bootrom jumps to iBSS, which re-presents a
+  DFU/upload interface and accepts iBEC over `-f`. Recovery mode appears only once iBEC runs.
+- **Our deviation:** session 3 added `('wait','Recovery')` right after iBSS (and after iBEC). The
+  post-iBEC one is fine (Recovery does appear there); the **post-iBSS one can never be satisfied on
+  A9** and is what stalled the boot.
+- **Serial readings corrected the premise.** First attempt (logs ~16:47 local / 21:47 UTC): pre-pwn
+  `irecovery -q` = IBFL 0x1c, SRTG `iBoot-2234.0.0.3.3`, NONC `9cdbdbb2…`. After `-f iBSS` and through
+  the 30 s wait = IBFL 0x1d, **SRTG `N/A`, NONC `9cdbdbb2…` unchanged**. SRTG N/A + stable nonce = pwn
+  intact, device sitting in pwned DFU waiting for the next image — not a wiped pwn (that would show the
+  SecureROM `iBoot-2234` SRTG) and not a crash. iBSS was accepted; iBEC was simply never offered. So
+  "iBSS never started" was the misread: it was idling where SSHRD_Script would have fed it iBEC.
+- **Image wrapping verified correct:** our `img4 -i iBSS.patched -o iBSS.img4 -M <IM4M> -A -T ibss`
+  (and `-T ibec`) matches SSHRD_Script's flags exactly. iBoot64Patcher applied the standard iOS-15
+  sigcheck patches to iBSS and wrote the boot args into iBEC. `gaster reset` placement is fine.
+
+Fix (one variable): removed the post-iBSS `('wait','Recovery')` in `stock_boot_sequence`; iBEC is now
+sent after the `sleep 2` settle, matching SSHRD_Script. The single post-iBEC Recovery wait stays.
+Pinned by `test_stock_sshrd_boot.py` (no `wait` step may precede the iBEC send; exactly one Recovery
+wait, after iBEC). 155 tests pass. Not yet re-run on the phone — next step is another `boot-stock-sshrd`
+attempt (ask the user first; move `stock-sshrd-chain/` aside only if a fresh decrypt is wanted — the
+retained chain is valid and reusable).
