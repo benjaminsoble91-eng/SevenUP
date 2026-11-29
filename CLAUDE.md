@@ -50,6 +50,27 @@ Next, without the phone: the n66map (TSMC) pass, NT7 research. With the phone (a
 capture, then the first SSHRD boot under the NT1 boot checklist. With the phone (ask the
 user first): capture, then the first SSHRD boot under the NT1 boot checklist.
 
+## Prior art (researched 2026-11-29): read before solving KPP or NT7
+
+- **yigitzra1n** (github.com/yigitocak0-sys/yigitzra1n, MIT): an iOS 16.7.16
+  (20H392) tethered port for the **iPhone 6s, N71mAP (TSMC) only**. Samsung N71AP is
+  blocked by default "to avoid boot loops". It uses iPad 5 + iPhone 8 16.7.16
+  donors and the 15.8.8 bootchain/SEP baseline. It claims display, touch, Wi-Fi/BT,
+  **speaker + Taptic + mic**, camera, charging and SSH work; SEP/Touch ID/passcode and
+  cellular don't. Its kernel approach is 23 base patches, kext relinks from 15.8.8
+  (multitouch, **amp** and codec), AppleARMPMU sites, AOP, and a **"KPP extra"**. It
+  uses turdus_m3rula + PongoOS. It's young: one commit, a few stars, and an open
+  issue (#1) where a 6s install ends in a black screen. **Treat its claims as
+  unverified**, but it's the closest reference for our **KPP plan** and **NT7
+  (CS35L19 amp/Taptic)**. Study it, and credit it if we reuse anything.
+- **Peter Dobby** reportedly booted iOS 16.0 beta (20A5303i) on an iPhone 6s
+  (N71AP), per onejailbreak.com.
+- **OrchardLinux** (Linux, not iOS) has hardware notes for n66: the speaker is a
+  CS35L21 run by the CS35L19 driver on I2C1/MCA2, plus S8000 PCIe, AOP and charger
+  (SN2400 input limit) findings. Useful for hardware facts.
+- **No public iOS 16 port for the iPhone 6s Plus (N66) was found.** A Samsung-A9 6s
+  Plus on iOS 16 would be a first.
+
 ## Engine changes on this branch (see the git log)
 
 - `--target` / `SEVENUP_TARGET`, with per-target profiles in

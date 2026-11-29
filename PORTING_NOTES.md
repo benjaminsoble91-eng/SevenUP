@@ -845,3 +845,7 @@ Each is tested on 16.1 first and then carried to 17.
   packaged. Found two gaps for a capture-free first boot (SEP not extracted; the capture/build
   flow is still iPhone-7-shaped) and wrote up the first-boot options + runbook. STOP: waiting on
   the user for the first-boot strategy before anything touches the phone.
+- 2026-11-29: Prior-art search (planning chat). yigitzra1n ports 16.7.16 to the iPhone 6s
+  N71mAP (unverified, one commit; it has a KPP extra and amp/codec relinks, so it's a
+  reference for KPP and NT7). Peter Dobby booted 16.0 beta on a 6s. No 6s Plus (N66) iOS 16
+  port was found. Details are in CLAUDE.md, "Prior art".
