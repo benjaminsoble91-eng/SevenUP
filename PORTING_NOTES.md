@@ -698,3 +698,9 @@ Each is tested on 16.1 first and then carried to 17.
 - 2026-11-29: NT4 touch personality swap built; it matches spi2/multi-touch.
 - 2026-11-29: NT5 (SN2400 charger) built with every BT1 check re-proven on N66/A9; it matches i2c1/tigris.
 - 2026-11-29: NT6 (CS42L71 codec) built via MC1's engine and a proven translated profile; structurally identical to MC1.
+- 2026-11-29 (new session): Reproduction check on the Mac mini (Python 3.15.2; pytest in a
+  gitignored `.venv`, since the engine is stdlib-only). 139 tests pass, 0 fail, 0 skipped
+  (CLAUDE.md said "140+"; 139 is the real count at `66b35b0`). `kernel-build --fresh --through
+  NT6` rebuilt all 12 stages from the extracted IPSWs in an empty workspace in 17 s, and every
+  output is byte-identical to the cached chain and to `research-observed.json` (NB6
+  `9dfb9a88…`, NT6 `f920be44…`).

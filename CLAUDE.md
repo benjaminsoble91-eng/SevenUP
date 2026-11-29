@@ -41,7 +41,7 @@ pattern) and NT1–NT6 (PMU, Chestnut, Pinot, touch, charger, codec) build throu
 `./run.sh --target n66ap-20B82 kernel-build --through NT6` with every upstream-grade check;
 none boot-tested. NB7 (firmware validation off) is held; NT7 (CS35L19 amp/Taptic) is scoped
 and deferred. Rootfs: a 633-file recipe for both boards reconstructs and verifies end
-to end. 140+ tests pass.
+to end. 139 tests pass (`.venv/bin/python -m pytest`; make the venv with pytest if missing).
 
 Next, without the phone: kernel packaging for the A9 container (LZSS, keep the 0xC000
 trailer; see the notes), the n66map (TSMC) pass, NT7 research. With the phone (ask the
