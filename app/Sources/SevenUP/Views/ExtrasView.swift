@@ -1,0 +1,35 @@
+import SwiftUI
+
+struct ExtrasView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Screen(title: "Extras", subtitle: "Optional add-ons. Off by default, backed up on install, fully removable.") {
+            ForEach(model.extras) { extra in
+                Card {
+                    HStack(spacing: 16) {
+                        Image(systemName: extra.symbol)
+                            .font(.title2)
+                            .foregroundStyle(extra.available ? Theme.accent : .secondary)
+                            .frame(width: 44, height: 44)
+                            .background((extra.available ? Theme.accent : Color.secondary).opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 8) {
+                                Text(extra.title).font(.headline)
+                                if !extra.available { Pill(text: "Coming soon", color: .secondary) }
+                                if extra.id == "home-button" { Pill(text: "Modifies system files", color: Theme.warn) }
+                            }
+                            Text(extra.detail).font(.callout).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Toggle("", isOn: Binding(get: { extra.enabled }, set: { _ in model.toggle(extra) }))
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                            .disabled(!extra.available || model.busy)
+                    }
+                }
+            }
+        }
+    }
+}

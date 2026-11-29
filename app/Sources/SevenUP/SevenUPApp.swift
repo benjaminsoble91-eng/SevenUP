@@ -1,0 +1,81 @@
+import SwiftUI
+
+@main
+struct SevenUPApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup("SevenUP") {
+            RootView()
+                .environmentObject(model)
+                .frame(minWidth: 900, minHeight: 620)
+        }
+        .windowToolbarStyle(.unified)
+    }
+}
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case boot = "Boot", dfu = "DFU guide", install = "Install", extras = "Extras", research = "Research", log = "Log"
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .boot: return "power"
+        case .dfu: return "hand.point.up.left"
+        case .install: return "square.and.arrow.down"
+        case .extras: return "puzzlepiece.extension"
+        case .research: return "flask"
+        case .log: return "text.alignleft"
+        }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var section: AppSection? = .boot
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $section) {
+                ForEach(AppSection.allCases) { item in
+                    Label(item.rawValue, systemImage: item.symbol).tag(item)
+                }
+            }
+            .safeAreaInset(edge: .bottom) { SidebarFooter() }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+        } detail: {
+            switch section ?? .boot {
+            case .boot: BootView(openDFUGuide: { section = .dfu })
+            case .dfu: DFUGuideView()
+            case .install: InstallView()
+            case .extras: ExtrasView()
+            case .research: ResearchView()
+            case .log: LogView()
+            }
+        }
+        .alert("Something went wrong", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.alert ?? "")
+        }
+    }
+}
+
+struct SidebarFooter: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "7.circle.fill")
+                .font(.title)
+                .foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("SevenUP").fontWeight(.bold)
+                Text("\(model.target.version) · \(model.target.status.rawValue)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(12)
+    }
+}
