@@ -1653,3 +1653,18 @@ Not built yet; nothing about NT7 has run on the phone.
   while reading the log; (2) if the SEP never boots: loading order / DT flags; (3) if it boots but keystore traffic
   fails: transplant the N66 15.8.8 SEP kexts (SEPManager, SEPKeyStore, ...) into the 16.1 kernel like NT1–NT7;
   (4) only then SEP-less (loses passcode/Touch ID/Apple Pay/Data encryption; see the yigitzra1n notes).
+- 2026-11-30 (session 4): **SEP diagnosis on the 16.1 SSHRD (RAM only).** After a normal `boot ios16-sshrd`:
+  AppleSEPManager attached with only AppleSEPARTService (+ an unregistered NVMeSEPNotifier) under it, no keystore /
+  Mesa / credential drivers; `"sep-booted" = No`; `seputil --ping` fails, `--securitymode` e00002d8, mailbox raw log
+  empty (no kernel↔SEP traffic at all); kernel: `attempt to send message to SEP in non-receptive state 2`. The live
+  DT memory-map has `SEPFW` and the nub gained `rsepfirmware = 0` (absent in the stock DT): iBEC did hand the image
+  over. The kernel does not boot SEP by itself; userland does (`seputil --load`). Loading
+  `/mnt6/<preboot hash>/usr/standalone/firmware/sep-firmware.img4` (Preboot mounted read-only) from the SSHRD:
+  `SEP accepted Tz0` → `SEP booting` → `SEP accepted IMG4` → `sep-booted = Yes`. **The 16.1 kernel accepts and boots
+  the 15.8.8 sepOS.** Seconds later the phone hung: SSH reset, off USB, screen backlit blank, no panic text: the
+  same symptom as the full 16.1 boot. Conclusion: the full-boot hang is most likely this, iOS loading the SEP early
+  in boot and the system locking up right after the SEP starts. Next: repeat with the kernel log streamed live to
+  the Mac during `seputil --load`, to capture the last lines before the hang. (Ramdisk root and /var/tmp are
+  read-only and there is no /dev/stdin; load from Preboot.)
+- 2026-11-30 (session 4): DFU entry from Recovery needs longer holds (8 s + 5 s failed repeatedly; 10 s + 15 s
+  worked); from normal iOS 8 s + 8 s works. The app's `DFUTiming` holds both.
