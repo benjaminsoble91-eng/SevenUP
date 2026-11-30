@@ -14,14 +14,17 @@ class BaseSiteMapTests(unittest.TestCase):
         source = (ROOT / 'src/iphone7_port/kernel_base.py').read_text()
         used = {int(x, 16) for x in re.findall(r'A\((0xfffffff0[0-9a-f]{8})\)', source)}
         offsets = {int(x, 16) for x in re.findall(r'OFFSET\((0x[0-9a-f]+)\)', source)}
-        unwrapped = re.findall(r'(?<!A\()0xfffffff0[0-9a-f]{8}', source.partition('def watchdog_usb')[2])
+        unwrapped = re.findall(r'(?<!A\()(?<!ORIG\()0xfffffff0[0-9a-f]{8}', source.partition('def watchdog_usb')[2])
+        keys = {int(x, 16) for x in re.findall(r'ORIG\((0xfffffff0[0-9a-f]{8})', source)}
+        self.assertLessEqual(keys, used, 'ORIG keys must be derived base sites')
         self.assertEqual(unwrapped, [], 'every base-stage address must go through A()')
-        sites, offs = kernel_base.load_sites(Project(ROOT, 'n66ap-20B82'))
+        sites, offs, original = kernel_base.load_sites(Project(ROOT, "n66ap-20B82"))
+        self.assertEqual(original, {})
         self.assertEqual(set(sites), used)
         self.assertEqual(set(offs), offsets)
 
     def test_original_kernel_uses_constants_as_written(self):
-        self.assertEqual(kernel_base.load_sites(Project(ROOT)), (None, None))
+        self.assertEqual(kernel_base.load_sites(Project(ROOT)), (None, None, None))
         self.assertEqual(kernel_base.A(0xfffffff006c378a8), 0xfffffff006c378a8)
 
     def test_n66ap_base_stages_route_only_to_base_patches(self):
@@ -35,3 +38,20 @@ class BaseSiteMapTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Chained20H392Tests(unittest.TestCase):
+    def test_recorded_original_bytes_are_proven_and_used(self):
+        import json
+        source = (ROOT / 'src/iphone7_port/kernel_base.py').read_text()
+        keys = set()
+        for address, delta in re.findall(r"ORIG\((0xfffffff0[0-9a-f]{8}), '[0-9a-f]+'(?:, (-?\d+))?\)", source):
+            keys.add(f'{int(address, 16):#x}{int(delta):+d}' if delta else f'{int(address, 16):#x}')
+        data = json.loads((ROOT / 'profiles/targets/n66ap-20H392/base-sites.json').read_text())
+        self.assertLessEqual(set(data['original_bytes']), keys)
+        self.assertEqual(set(data['original_bytes']), set(data['original_bytes_proofs']))
+        self.assertTrue(all(data['original_bytes_proofs'].values()))
+
+    def test_20b82_records_no_original_bytes(self):
+        sites, offsets, original = kernel_base.load_sites(Project(ROOT, 'n66ap-20B82'))
+        self.assertEqual(original, {})

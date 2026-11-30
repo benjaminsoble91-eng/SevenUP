@@ -1530,3 +1530,20 @@ Not built yet; nothing about NT7 has run on the phone.
   only branch/page immediates moved (OTG 0x…27c2d4, both M68Buttons sites; the patches rewrite these BLs, so they
   need an "equivalent BL" rule, not new logic); **6 not found: apfs ×4 (0x…402120/124, 0x…4023a4/3a8) and XNU ×2
   (0x…5f196c/970)**, i.e. Apple changed that code; these need porting by hand. Next: identify those patches.
+- 2026-11-30 (session 4): **16.7.16: all base stages NB1–NB6 build.** The 6 "not found" sites were all stage H
+  (rootful) and are the same three patches in changed code:
+  * APFS `not allowed to mount as root`: `cmp x0, x8; b.eq` identical (b.eq distance moved);
+  * APFS `Updating mount to read/write mode is not allowed`: `tbnz w0, #14` into the error, then the same
+    `ldr/and/str` with the stack slot moved `[sp,#0xb0]` → `[sp,#0xa0]`;
+  * XNU bsd_init `rootvp not authenticated after mounting`: 16.1 dispatches VNOP_IOCTL inline (`blr x8`, command
+    `0x80046833` = APFSIOC root auth); 16.7.16 calls `_VNOP_IOCTL` directly with `w1 = 0x80046833`. Same patch:
+    the call becomes `mov x0, #0`.
+  Engine: `kernel_base.ORIG()` lets a target's base-sites.json record equivalent original bytes; guards and
+  `put()` olds use it, defaults are the reference bytes (20B82 records none; NB1–NB6 re-applied to their
+  recorded inputs are byte-identical). `derive_base_sites_chained.py` anchors the rootful sites on their unique
+  error strings (the same anchors reproduce the verified 16.1 sites exactly), proves every differing word
+  (BL to stubs of the same symbol or the same derived function, e.g. the ARM function resolver
+  0x…5a52224 → 0x…59b7238; anchored branches; one consistent sp-offset shift; the VNOP_IOCTL call with its
+  command) and records the proof per key. Self-check: 16.1 → 16.1 reproduces the verified map exactly with no
+  recorded bytes. 16.7.16 NB1–NB6 built UNVERIFIED (NB6 cc2e5970...), same edit counts per stage as 16.1.
+  AppleFirmwareUpdate site at file offset 0x11f99b4. 191 tests pass. Next: NT1–NT7 bindings for 20H392.

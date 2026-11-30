@@ -52,6 +52,7 @@ def symbols(k):
 # constant translated, and a constant missing from its map is an error.
 _SITES = None
 _OFFSETS = None
+_ORIGINAL = None
 
 
 def A(address):
@@ -59,6 +60,16 @@ def A(address):
         return address
     require(address in _SITES, f'No derived site for {address:#x} in base-sites.json.')
     return _SITES[address]
+
+
+def ORIG(address, default, delta=0):
+    """Expected original bytes (hex) at reference site `address` + `delta`. A target's base-sites.json may record
+    equivalent bytes for a newer build (only moved branch/stack immediates or a proven-equivalent call), written by
+    tools/derive_base_sites_chained.py after its equivalence checks; otherwise the reference bytes apply."""
+    key = f'{address:#x}{delta:+d}' if delta else f'{address:#x}'
+    value = default if _ORIGINAL is None else _ORIGINAL.get(key, default)
+    require(len(value) == len(default), f'Recorded original bytes for {key} have the wrong length.')
+    return value
 
 
 def OFFSET(offset):
@@ -72,12 +83,12 @@ def load_sites(project):
     """Return (sites, offsets) for this target, or (None, None) for the original kernel."""
     path = None if project.default_target else project.target_dir / 'base-sites.json'
     if path is None or not path.is_file():
-        return None, None
+        return None, None, None
     data = json.loads(path.read_text())
     require(data.get('schema') == 1, 'Unexpected base-sites.json schema.')
     sites = {int(a, 16): int(b, 16) for a, b in data['sites'].items()}
     offsets = {int(a, 16): int(b, 16) for a, b in data.get('offsets', {}).items()}
-    return sites, offsets
+    return sites, offsets, data.get('original_bytes', {})
 
 
 class Edits:
@@ -209,7 +220,7 @@ def dock_and_color(edits, options=None):
     options = options or {}
     require(set(options) <= {'keep_chrg_lookup'}, f'Unknown stage G options: {sorted(options)}')
     pc = A(0xfffffff00627c2d4)
-    require(k.read(pc, 16).hex() == '81470094601202f9200100b400000090', 'Optional CHRG lookup context changed.')
+    require(k.read(pc, 16).hex() == ORIG(0xfffffff00627c2d4, '81470094601202f9200100b400000090'), 'Optional CHRG lookup context changed.')
     if not options.get('keep_chrg_lookup'):
         # iPhone 7: its usb-device has no CHRG function, so take the absent path. n66 keeps the real lookup:
         # N66's usb-device has function-usb_500_100 -> dock 'CHRG' (the USB charger-current hook); bypassing it
@@ -239,13 +250,14 @@ def rootful(edits):
     # Exact contextual matches from the reviewed PongoOS iOS15 rootful logic.
     # This profile intentionally preserves the three selected historical sites.
     require(k.read(A(0xfffffff007072a89), 43).startswith(b'rootvp not authenticated after mounting'), 'Root authentication context changed.')
-    require(word(k, A(0xfffffff0075f1970)) == 0x35001160, 'Root authentication branch changed.')
-    require(word(k, A(0xfffffff006402124)) == 0x54000880, 'APFS root-mount privilege branch changed.')
-    require(k.read(A(0xfffffff0064023a8), 12).hex() == 'e8b340b908791f12e8b300b9', 'APFS read/write fallthrough changed.')
+    require(k.read(A(0xfffffff0075f1970), 4).hex() == ORIG(0xfffffff0075f1970, '60110035'), 'Root authentication branch changed.')
+    require(k.read(A(0xfffffff006402124), 4).hex() == ORIG(0xfffffff006402124, '80080054'), 'APFS root-mount privilege branch changed.')
+    require(k.read(A(0xfffffff0064023a8), 12).hex() == ORIG(0xfffffff0064023a8, 'e8b340b908791f12e8b300b9'),
+            'APFS read/write fallthrough changed.')
     for address, old, new, owner in [
-        (A(0xfffffff0075f196c), '00013fd6', '000080d2', None),
-        (A(0xfffffff006402120), '1f0008eb', '1f0000eb', 'com.apple.filesystems.apfs'),
-        (A(0xfffffff0064023a4), 'a00b7037', '00008052', 'com.apple.filesystems.apfs'),
+        (A(0xfffffff0075f196c), ORIG(0xfffffff0075f196c, '00013fd6'), '000080d2', None),
+        (A(0xfffffff006402120), ORIG(0xfffffff006402120, '1f0008eb'), '1f0000eb', 'com.apple.filesystems.apfs'),
+        (A(0xfffffff0064023a4), ORIG(0xfffffff0064023a4, 'a00b7037'), '00008052', 'com.apple.filesystems.apfs'),
     ]:
         edits.put(address, bytes.fromhex(old), bytes.fromhex(new), 'Preserve the selected historical rootful mount behavior', owner)
     for old, new in [(b'\x1b[31miB:%.128s\x1b[0m\n', b'\x1b[31mH1:%.128s\x1b[0m\n'),
@@ -274,11 +286,12 @@ def optional_button_wake(edits):
     require(k.offset(pc) == OFFSET(0x024ac4a8), 'Button VA/file mapping changed.')
     wake_format = b'function-wake_button_%s\0'
     require(k.read(A(0xfffffff005795f72), len(wake_format)) == wake_format, 'Optional wake function format changed.')
-    require(k.read(pc - 8, 12).hex() == 'e1830191e00314aac3550094' and k.read(pc + 4, 4).hex() == '000300f9',
+    require(k.read(pc - 8, 12).hex() == ORIG(0xfffffff006b9c48c, 'e1830191e00314aac3550094', -8) and
+            k.read(pc + 4, 4).hex() == ORIG(0xfffffff006b9c48c, '000300f9', 4),
             'Button lookup/store context changed.')
     require(struct.unpack('<Q', k.read(A(0xfffffff006fbd400), 8))[0] == A(0xfffffff005836224), 'Wrong ARM function resolver.')
-    require(k.read(A(0xfffffff006b9c454), 4).hex() == 'd1550094', 'Ordinary GPIO button lookup changed.')
-    edits.put(pc, bytes.fromhex('c3550094'), bytes.fromhex('000080d2'),
+    require(k.read(A(0xfffffff006b9c454), 4).hex() == ORIG(0xfffffff006b9c454, 'd1550094'), 'Ordinary GPIO button lookup changed.')
+    edits.put(pc, bytes.fromhex(ORIG(0xfffffff006b9c48c, 'c3550094')), bytes.fromhex('000080d2'),
               'Select only the optional wake-function absent path; retain ordinary GPIO and interrupts',
               'com.apple.driver.AppleM68Buttons')
 
@@ -288,12 +301,12 @@ FUNCTIONS = {'D': watchdog_usb, 'E': usb_logging, 'F': early_usb_logging, 'G': d
 
 
 def apply(stage, source, project, work, options=None):
-    global _SITES, _OFFSETS
-    _SITES, _OFFSETS = load_sites(project)
+    global _SITES, _OFFSETS, _ORIGINAL
+    _SITES, _OFFSETS, _ORIGINAL = load_sites(project)
     try:
         return _apply(stage, source, project, work, options)
     finally:
-        _SITES, _OFFSETS = None, None
+        _SITES, _OFFSETS, _ORIGINAL = None, None, None
 
 
 def _apply(stage, source, project, work, options=None):
