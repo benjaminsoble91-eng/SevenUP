@@ -50,6 +50,11 @@ check.
    MediaExperience only creates its vibrator if a HAL device `VirtualAudioDevice_Actuator` exists, and the iPad build
    of VirtualAudio never creates it. Planned next: try the iPhone 8 16.1 VirtualAudio (inputs/ipsw/iPhone_4.7_P3_16.1)
    with the same entry-104 redirect. Full trace in PORTING_NOTES ("Haptics, part 2").
+6. Apple's removable apps (Tips, Stocks, Calendar…): `install all` now stages the 16.1 builds on Data so the first
+   boot's update migration installs them (no extra step for users). This phone was installed before that and has a
+   passcode: repair with `install replace-apple-apps` from the 16.1 SSHRD (not yet run). Calculator, Compass and the
+   Watch app have no iPad 16.1 build (still iOS 15, still crash). TrollStore helper stays optional (Extras, host-app
+   picker, default Tips).
 Working: SEP/keybag/Data protection, display, touch, Wi-Fi, sound (speaker), ring/silent switch, charging, setup.
 Not working: vibration (above), Bluetooth (`BlueTool: no firmware for this platform`). Untested: Touch ID, cellular,
 camera, sensors. A passcode WAS set on purpose by the user during setup (2026-11-30); the SEP unlocks Data after a
