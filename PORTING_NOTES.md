@@ -1978,3 +1978,15 @@ Not built yet; nothing about NT7 has run on the phone.
   service on the ported kernel. New `boot ios16 --panic-hold`: only `debug=` removed (`rd=disk1s8
   cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1`); on the stock kernel those args made a
   panic reboot. Other images byte-identical to `ios16`. 221 tests pass.
+- 2026-11-30 (session 6): **FULL 16.1 BOOT BLOCKER (filmed, `boot ios16 --panic-hold`): launchd's first boot task
+  `mount -P 1` fails with "failed to get boot container", after libignition failed (2). The SEP is never reached.**
+  Video (portrait, readable; `docs/diagnostics/h9-fullboot-panichold-video/`): verbose 14–18.6 s, black at 18.7, Recovery
+  at 25 s (Mac saw Recovery at 14:53:13). Last lines (18.6 s): AppleCBTL1610 usbDataMonitor…, Port-Lightning
+  registered, `Setting USB Restricted Mode: YES`, `libignition: 1: … preboot … /dev/disk1s6`, `… container
+  AppleAPFSContainer`, `libignition: … preboot mount point: 2`, `ignition failed: 2`, **`libignition boot failed: 2`**,
+  launchd `Hello`, `Darwin Bootstrapper Version 7.0.0: Fri Sep 30 … 2022`, `boot-args = rd=disk1s8
+  cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1`, `entering … mode`, `Doing boot task`,
+  **`mount: failed to get boot container`** → reboot (launchd boot task RequireSuccess). So the full boot dies before
+  `init_data_protection` (SEP load); `mount -P 1` would also have mounted xART rw. Leading suspect: no role-1 System
+  volume (deleted by `install reclaim-stock-system`; upstream iPhone 7 kept it), matching the dry run's "failed to get
+  boot device". Next: RE how /sbin/mount and libignition find the boot container (phone-free, binaries pulled).
