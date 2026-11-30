@@ -1878,3 +1878,19 @@ Not built yet; nothing about NT7 has run on the phone.
   DFU → pwned boot) does not carry it; the user filmed the screen during this run to catch the panic text.
   Tooling bug found: the separate live console went quiet at 14:00:46 because the load script re-copied the dmesg
   helper over the same /mnt9 path the console was running (fix: the console uses its own copy).
+- 2026-11-30 (session 6): **Screen video of the SEP panic (user filmed it): the real sequence before the panic.**
+  Frames + enlarged crops in `docs/diagnostics/h7-video-frames/`. The phone's own screen got further than the Mac's
+  log (USB died first): `SEP accepted IMG4` → `trace boot timer` → `AppleSEPManager::_notifyOSActiveGated(): SEP/OS is
+  alive` → **`AssertMacros: … /Library/Caches/com.apple.xbs/Sources/AppleSEPManager/xART/gigalocker/gigalocker.cpp,
+  line: 294` (twice)** → `getReadableNvram(): Waiting for IODTNVRAM` / `Got IODTNVRAM OK` →
+  **`AppleSEPARTStorage::handle_first_connected(): Sending MANIFEST with timeout`** → `IOPlatformPanicAction -> Apple…`
+  (the kernel's panic routine; the rest is unreadable). No `panic(cpu …)` string visible in either frame. So every run
+  most likely reached MANIFEST (the Mac's stream just lags). The stock AppleSEPManager has exactly these panics at that
+  step: `"Timeout on MANIFEST"`, `"Error return on MANIFEST (%x)"`, and the SEP-crash reports `"SEP Panic: %s"` /
+  `"AppleSEPManager panic for %s: %s"` (strings at 0xfffffff00579cf59, …cf76, …ba52, …ba63). → **The SEP rejects or
+  crashes on the MANIFEST message.**
+  Checked and set aside: (a) `/chosen/boot-manifest-hash` on the stock SSHRD is the SHA-1 of the **generic** ticket
+  (0c32963d…, the stock iBSS/iBEC) while the SEP image carries the phone's ticket (4e906349…) — a real mismatch, but
+  the 16.1 bundles sign everything with the phone's ticket (4e906349…) and hang at the same step, so it is not the whole
+  cause; (b) `ap-manifest` and `/chosen/boot-object-manifests` are empty, but the stock iBEC never references them, so
+  empty is normal for iOS 15 iBoot on A9.
