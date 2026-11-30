@@ -762,6 +762,43 @@ def build_stock_chain(project: Project, ticket: bytes) -> Path:
     return destination
 
 
+def watchdog_boot_args(arguments: str) -> str:
+    """The ramdisk boot arguments with the watchdog left on (wdt=-1 removed), for the reboot experiment."""
+    words = arguments.split()
+    require(words.count('wdt=-1') == 1, 'The ramdisk boot arguments do not disable the watchdog; nothing to remove.')
+    return ' '.join(w for w in words if w != 'wdt=-1')
+
+
+def build_watchdog_chain(project: Project, chain: Path, ticket: bytes) -> Path:
+    """Reboot experiment: the retained stock iBSS plus an iBEC re-patched from the retained plaintext without wdt=-1.
+    Kept apart from stock-sshrd-chain; needs no phone."""
+    arguments = watchdog_boot_args(project.profile['ramdisk_boot_args'])
+    destination = project.output / 'stock-sshrd-chain-watchdog'
+    if (destination / 'receipt.json').is_file():
+        record = load_json(destination / 'receipt.json')
+        if record.get('boot_args') == arguments and all(
+                (destination / n).is_file() and digest_file(destination / n) == record['images'][n] for n in STOCK_CHAIN_IMAGES):
+            return destination
+    decoded = retained_stock_ibec(project)
+    parent = project.work / 'build'
+    work = Path(tempfile.mkdtemp(prefix='stock-sshrd-watchdog-', dir=parent))
+    patched = work / 'iBEC.patched'
+    project.run([project.tool('iBoot64Patcher'), decoded, patched, '-b', arguments, '-n'])
+    require(arguments.encode() + b'\0' in patched.read_bytes(), 'The patched iBEC does not contain the boot arguments.')
+    images = work / 'images'; images.mkdir()
+    shutil.copy2(chain / 'iBSS.img4', images / 'iBSS.img4')
+    make_image(project, patched, images / 'iBEC.img4', ticket, 'ibec', raw=True)
+    record = {'stage': 'stock-sshrd-chain-watchdog', 'cpid': project.profile['device']['cpid'], 'boot_args': arguments,
+              'ticket_sha256': hashlib.sha256(ticket).hexdigest(),
+              'images': {n: digest_file(images / n) for n in STOCK_CHAIN_IMAGES}}
+    save_json(images / 'receipt.json', record)
+    if destination.exists():
+        destination.rename(destination.with_name(destination.name + f'.prev-{int(time.time())}'))
+    publish_directory(images, destination)
+    say(f'Watchdog-on iBEC built (boot args: {arguments}): {destination}', 'success')
+    return destination
+
+
 def wait_for_ssh(project: Project, port: int, timeout=180) -> str:
     from .device import SSH
     ssh = SSH(project, port)
@@ -870,10 +907,14 @@ def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=Tru
     return steps
 
 
-def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True):
+def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False):
     """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
     bundle, record, ticket = check_stock_sshrd(project)
     chain = check_stock_chain(project, ticket)
+    if keep_watchdog:
+        require(chain is not None, 'Boot the plain stock SSHRD once first (it decrypts and keeps the stock iBEC).')
+        chain = build_watchdog_chain(project, chain, ticket)
+        say('Reboot experiment: the iBEC leaves the watchdog on (no wdt=-1).', 'warning')
     for name in ('iBSS', 'iBEC'):
         payload = resource(project, 'iphone7_bootstrap', name).read_bytes()
         require(im4p_type(payload) == name.lower(), f'The stock {name} resource has the wrong IM4P type.')
@@ -900,7 +941,7 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True):
         chain = build_stock_chain(project, ticket)
     project.run([project.tool('gaster'), 'reset'], private=True)
     run_boot_steps(project, ecid, stock_boot_sequence(bundle, chain, identity['CPID']))
-    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False,
+    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'keep_watchdog': keep_watchdog,
                                         'bundle_ticket_sha256': record['ticket_sha256']})
     say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')
     if not wait_ssh:

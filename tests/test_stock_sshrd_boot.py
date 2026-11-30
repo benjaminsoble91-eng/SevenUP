@@ -195,3 +195,15 @@ class StockSSHRDBootTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class WatchdogArgsTests(unittest.TestCase):
+    def test_removes_only_wdt(self):
+        from iphone7_port.sshrd import watchdog_boot_args
+        self.assertEqual(watchdog_boot_args('rd=md0 -v wdt=-1 keepsyms=1'), 'rd=md0 -v keepsyms=1')
+
+    def test_refuses_when_watchdog_already_on(self):
+        from iphone7_port.core import PortError
+        from iphone7_port.sshrd import watchdog_boot_args
+        with self.assertRaises(PortError):
+            watchdog_boot_args('rd=md0 -v')

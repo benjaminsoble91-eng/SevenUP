@@ -80,6 +80,7 @@ def parser():
     stock_boot.add_argument('--plan', action='store_true', help='Verify the bundle, inputs and tools and print every device step; never touches USB')
     stock_boot.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222)')
     stock_boot.add_argument('--no-ssh-wait', action='store_true', help='Send the boot commands but do not wait for SSH')
+    stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
     commands.add_parser('prepare-install', help='Prepare root.dmg, both Cryptex archives and rootfs fixes from firmware and captured stock files; no phone action')
     commands.add_parser('prepare-rootfs-patches', aliases=['import-rootfs-patches'], help='Reconstruct rootfs fixes from bundled recipes, IPSWs and captured stock files; no phone action')
     install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
@@ -192,7 +193,7 @@ def main(argv=None):
         elif args.command == 'prepare-stock-sshrd':
             prepare_stock_sshrd(project)
         elif args.command == 'boot-stock-sshrd':
-            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait)
+            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, keep_watchdog=args.keep_watchdog)
         elif args.command == 'prepare-install':
             with installation_lock(project):
                 prepare_patches(project)

@@ -1489,3 +1489,7 @@ Not built yet; nothing about NT7 has run on the phone.
   disabled), and a software restart on Apple SoCs is usually carried out by the watchdog; also both are checkm8 boots
   with `panic-wait-forever=1`. Next test (one variable): stock SSHRD with `wdt=-1` removed from the boot args, then
   reboot. Until then: leave every ramdisk with a force restart.
+- 2026-11-30 (session 4): **Reboot experiment prepared (one variable: watchdog on).** `boot-stock-sshrd --keep-watchdog`
+  boots the same stock SSHRD with an iBEC re-patched from the retained 15.8.8 plaintext with `wdt=-1` removed (boot
+  args otherwise identical; iBSS byte-identical). Kept in `output/.../stock-sshrd-chain-watchdog/`, the normal chain is
+  untouched. Test: boot it, then the same scheduled `/sbin/reboot`, and watch USB for normal iOS.
