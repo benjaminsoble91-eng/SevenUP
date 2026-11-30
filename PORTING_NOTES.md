@@ -1607,3 +1607,12 @@ Not built yet; nothing about NT7 has run on the phone.
   system/app Cryptexes extracted, rootfs patches + full-system SSH (host key generated on-device), Preboot Cryptex
   paths. `install finalize`: the Preboot stock kernelcache renamed to .bak (no System copy: reclaimed). Next: DFU
   and `boot ios16` (NT7 kernel raw 59cc575b..., captured SEP). First boot migrates Data.
+- 2026-11-30 (session 4): **First full iOS 16.1 boots (disk1s8, NT7 kernel).** Boot 1 (23:28): screen backlit
+  blank, nothing on USB for 7 min; no panic in NVRAM (only boot-breadcrumbs and the obliteration keys). From the
+  16.1 SSHRD: disk1s8 mounts read-only and looks complete (Applications, launchd, dyld, the dyld cache unpacked,
+  install marker matches); a read-only `mount_apfs /dev/disk1s2` (Data) hangs from the ramdisk (needs SEP). The
+  user confirmed the SSHRD shows verbose text. Boot 2 (23:43:56), USB logged per second: DFU → Recovery at +9 s
+  (iBEC) → off USB at +13 s (kernel); **the user saw verbose text flash, then the screen went blank (backlit)**.
+  So the kernel runs and the display handoff happens (most likely userland, i.e. backboardd taking the display);
+  nothing on USB after 8 min. Next: from the SSHRD, look for writes since the install on disk1s8, then a boot
+  that keeps a verbose log on disk.
