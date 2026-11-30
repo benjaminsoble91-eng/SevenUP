@@ -1414,3 +1414,34 @@ Independent check: **130 resolved targets also appear in the codec's reviewed bi
 handling in kernel_microphone), 0x…6e5a568 (EA __DATA_CONST), and 5 code targets with no counterpart:
 0x…60aded4, 0x…60b7cbc, 0x…60adeb4, 0x…60a8424 (AppleEmbeddedAudio), 0x…5def5c8 (AppleIISController).
 Working files: `work/targets/n66ap-20B82/research-nt7/`.
+
+### NT7 bindings complete (188/188 designed) and the build design (2026-11-30, session 4)
+
+The 7 bindings left by the automatic pass, each with its proof:
+- 0x…60aded4 → **IOService::~IOService (`__ZN9IOServiceD2Ev`, 16.1 0xfffffff00779b254)**: a chain of empty
+  destructor thunks `b → b → b → stub → IOService D2`; binding to the terminal export is exactly equivalent.
+- 0x…60adeb4 → **0xfffffff005e32440**: the AppleCSI2CMultipleAudio base constructor, identified by the vtable it
+  installs (15.8.8 0x…6e5a568+16 ↔ 16.1 0x…6dd8870+16; tables matched by order, 50 per kernel).
+- 0x…6e5a568 (data) → **0xfffffff006dd8870**: that class vtable (359 → 360 slots), by table order.
+- 0x…60b7cbc → **0xfffffff005e3c27c**: the only 16.1 match of its 4-instruction body (`[x0,#8] != 0`).
+- 0x…5def5c8 (AppleIISController) → **0xfffffff005ced5c8**: same shape, loads the mapped metaclass
+  (0x…79cc3b8 → 0x…7a7dcb8), same in-kext offset 0x35c8 (its sibling at 0x3618 pairs with 0x3618).
+- 0x…60b6f10 (the CS codec config decoder, the same function MC1/NT6 clones): **clone the 15.8.8 decoder** into
+  the slot (kernel_microphone's routine: 1592 B, strings into a pool via `adr`, calls rebound by export name or
+  decoder_private 0x…5e04468 → 0x…5d02468), because 16.1's decoder dropped cases.
+- 0x…60a8424 (pure clamp-and-divide helper, 14 instructions, no PC-relative code): **no copy anywhere in the 16.1
+  kernel** → clone its bytes into the slot.
+Shape-matcher lesson: mask the `add`/`ldr` page offset paired with an `adrp`, not only the `adrp`.
+**Super-calls**: all 8 target the direct parent vtable 0x…6e5a568 (EA family, 359 → 360), so the slot map holds.
+**Precision on the codec main class**: 736 predicted rewrites match the reviewed value; the only discrepancies were
+cross-family super-calls (IOMikeyBusController/HID, which don't take the EA slot map), so rules are per family.
+**Build design for NT7** (engine to write; mirrors kernel_microphone): slot AppleCS42L81Audio (no dependents;
+capacity TEXT 5176 / TEXT_EXEC 37304 / DATA 504 / DATA_CONST 19824 vs donor 2368 / 16900+clones / 272 / 3592).
+(1) kernel_transplant.apply with the 188 private bindings; (2) `donor_word_patches` for every field/virtual
+immediate (ldr/str/add imm12, stp imm7 in ctors) and `mov w3, #0x278 → #0x280` in both metaclass ctors;
+(3) rebuild the class vtable from the 16.1 parent table (0x…6dd8870, 360) with the donor's overrides at
+slot_map(i): 361 slots, grown **in place** (the word after the 360-slot table is zero padding before the
+metaclass header); (4) rebuild the `__kalloc_type` signature `site.AppleCS35L19Amp` (79 words today) as the 16.1
+parent's 60-word prefix + the 20-word own suffix = 80; (5) clones (decoder, math) at the end of the slot's
+TEXT_EXEC with their bindings pointing at them; (6) review the one slot-189 call on AppleSecondaryAudioFunction.
+Not built yet; nothing about NT7 has run on the phone.

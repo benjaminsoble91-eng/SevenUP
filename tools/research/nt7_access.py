@@ -53,6 +53,17 @@ class Analyzer:
     vtables = {}
     own_vtables = set()
 
+    def is_code(self, va):
+        """True for an address inside any executable segment of the kernelcache (methods may be inherited from
+        another kext or XNU, so a vtable's entries are not all inside this kext)."""
+        if not hasattr(self, '_exec'):
+            self._exec = [(seg['addr'], seg['addr'] + seg['size']) for name, e in self.k.kexts.items()
+                          if e.get('_PrelinkExecutableLoadAddr') for seg in self.k.ksegments(name)
+                          if seg['name'] == '__TEXT_EXEC' and seg['size']]
+            self._exec += [(seg['addr'], seg['addr'] + seg['size']) for seg in self.k.segments
+                           if seg['name'] in ('__TEXT_EXEC', '__KLD') and seg['size']]
+        return va & 3 == 0 and any(a <= va < b for a, b in self._exec)
+
     def discover_vtables(self, kext, known):
         """Tables in the kext's __DATA_CONST shaped like vtables: two zero words, then >= 3 code pointers.
         Named from `known` (vtable address -> class) when they match, else 'vtable@<addr>'."""
@@ -64,10 +75,9 @@ class Analyzer:
                      for i in range(0, seg['size'] - 7, 8)]
             i = 0
             while i < len(words) - 4:
-                if words[i] == 0 and words[i + 1] == 0 and self.lo <= words[i + 2] < self.hi:
+                if words[i] == 0 and words[i + 1] == 0 and self.is_code(words[i + 2]):
                     j = i + 2
-                    while j < len(words) and (self.lo <= words[j] < self.hi or (words[j] >> 40) == 0xffffff and words[j] & 3 == 0
-                                              and words[j] != 0):
+                    while j < len(words) and self.is_code(words[j]):
                         j += 1
                     if j - (i + 2) >= 3:
                         base = seg['addr'] + 8 * i
