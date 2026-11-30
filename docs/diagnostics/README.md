@@ -1,0 +1,19 @@
+# Device diagnostics (iPhone 6s Plus N66AP, session 4, 2026-11-29/30)
+
+Captures from the phone over SSH-over-USB during RAM-only research boots. Copied here from the
+gitignored `work/targets/n66ap-20B82/diagnostics/` so the evidence survives. Read with
+`PORTING_NOTES.md` (search the dated entries).
+
+| File | What it is |
+| --- | --- |
+| `sep-load-hang-20261130.log` | Kernel log streamed live while `seputil --load` boots the captured SEP under the **16.1** kernel (no xART mounted). Ends: `SEP/OS is alive` → `AppleSEPARTStorage ... Sending MANIFEST` → hang. |
+| `sep-load-hang-xart-20261130.log` | Same but with **xART mounted + gigalocker-init** first. Ends: `SEP accepted IMG4` → `trace boot timer` → hang (before "alive" this run). |
+| `msgbuf-boot-16.1-chrgfix-20261130.txt` | Kernel message buffer, 16.1 SSHRD (charging-fix NT6). |
+| `msgbuf-replug-15.8.8-stock-20261129.txt` | Kernel message buffer, stock 15.8.8 SSHRD. |
+| `msgbuf-replug-16.1-DT1-20261129.txt` | Kernel message buffer, 16.1 SSHRD with the DT1 device-tree experiment. |
+| `ioreg-ios16-sshrd-NT6-20261129.txt` | Full `ioreg -l` from the first ported 16.1 SSHRD boot (all NT1–NT6 drivers attached). |
+| `ioreg-ios16-sshrd-NT6-chrgfix-20261130.txt` | Full `ioreg -l` from the charging-fix 16.1 SSHRD boot. |
+| `ioreg-stock-sshrd-15.8.8-20261129.txt` | Full `ioreg -l` from the stock 15.8.8 SSHRD boot (baseline). |
+
+**Decisive finding (2026-11-30):** the SEP hang reproduces with Apple's unmodified 15.8.8 kernel too
+(`boot-stock-sshrd --with-sep`), so it is the checkm8 tethered SEP bring-up on this A9, not the iOS 16 port.

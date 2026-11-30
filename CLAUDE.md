@@ -64,10 +64,19 @@ the user approved an erase-restore. **NT7 boots** (2026-11-30): AppleCS35L19Amp 
 audio-actuator@41. **iOS 16.7.16 (`n66ap-20H392`, kernel-only research target): the whole chain NB1–NB6 + NT1–NT7 builds**
 and packages (IM4P); profiles carried by `tools/rechain_bindings.py` / `derive_base_sites_chained.py`; kernels and the
 erase ramdisk fetched by range request (`tools/research/ipsw_partial.py`). Never booted; needs this phone's capture/device
-state and a ramdisk build (admin dialog). Next with the phone (ask first): confirm the NT7-ramdisk reboot, erase-restore +
-re-capture, install 16.1, then a 16.7.16 SSHRD. 193 tests pass.
-Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; NT7 (yigitzra1n's
-`relink_cs35l19.py` is the reference). With the phone (ask first): every boot, capture, restore.
+state and a ramdisk build (admin dialog). 202 tests pass.
+**2026-11-30: iOS 16.1 is INSTALLED on the phone (disk1s8; stock iOS 15 System volume reclaimed for space via
+`install reclaim-stock-system`). But the full boot HANGS** (blank backlit screen, never reaches USB). Root cause
+diagnosed: **the SEP.** iOS loads the 15.8.8 SEP from Preboot early in boot; under our checkm8 tethered boot the
+phone freezes seconds after the SEP starts (`SEP/OS is alive` → hang). **Decisive: `boot-stock-sshrd --with-sep`
+reproduces the hang with Apple's unmodified 15.8.8 kernel too**, so it is the checkm8 tethered SEP bring-up on this
+A9, NOT the iOS 16 port. Evidence in `docs/diagnostics/` + PORTING_NOTES "SEP". **Open decision (user leaning toward
+keeping the SEP): either reverse-engineer turdus_m3rula's A9 tethered SEP handling and build a minimal equivalent
+(Mac-side RE + device investigation to find the exact missing step; the SEP accepts TZ0/IMG4 and boots, so the gap
+is narrow), or go SEP-less (loses passcode/Touch ID/Apple Pay/Data encryption; yigitzra1n's route).**
+Next, without the phone: SEP RE/investigation per above; n66map pass; boot-test 16.7.16. With the phone (ask first):
+every boot, capture, restore. The Mac **app (`app/`) now drives the real engine** (RunShBackend; button
+confirmations, one-press boot/setup, live boot progress, state-based DFU timing; see app/README.md).
 
 ## Prior art (researched 2026-11-29): read before solving KPP or NT7
 
