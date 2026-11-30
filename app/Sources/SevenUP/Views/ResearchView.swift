@@ -85,6 +85,10 @@ struct MaintenanceCard: View {
                     "Lets the 6s Plus proximity sensor through, so the screen comes up.",
                     primary: ("Re-apply", "install backboardd-proximity-patch"),
                     secondary: ("Restore original", "install backboardd-proximity-restore"))
+                row("Haptics fix (VirtualAudio)",
+                    "Gives the 6s Plus Taptic Engine back its iOS 15 settings, so vibration works.",
+                    primary: ("Re-apply", "install virtualaudio-haptics-patch"),
+                    secondary: ("Restore original", "install virtualaudio-haptics-restore"))
                 row("System placeholder volume",
                     "Empty System-role volume so iOS finds its boot container. Created once; nothing to undo day to day.",
                     primary: ("Check / create", "install system-role-placeholder"), secondary: nil)

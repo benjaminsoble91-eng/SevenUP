@@ -52,3 +52,26 @@ class WiFiBootArgTests(unittest.TestCase):
             args = json.loads((root / f'profiles/targets/{target}/target.json').read_text())['system_boot_args'].split()
             self.assertIn('ioimageloader.debug.csr-access=1', args)
             self.assertNotIn('wlan.factory=1', args)
+
+
+class VirtualAudioHapticsTests(unittest.TestCase):
+    """Jump-table entry 104 (6s Plus, MG product 0x0f16befd) moves from the throw block to the shared actuator case."""
+
+    def fake(self):
+        data = bytearray(0x4f4400)
+        struct.pack_into('<I', data, 0x4f436c, 0x01960196)
+        return bytes(data)
+
+    def test_redirects_only_entry_104(self):
+        data = self.fake()
+        spec = {**PATCHES['virtualaudio-haptics'], 'original_sha256': hashlib.sha256(data).hexdigest()}
+        out = patch_bytes(data, spec)
+        entry104, entry105 = struct.unpack_from('<HH', out, 0x4f436c)
+        self.assertEqual(0x33f948 + 4 * entry104, 0x33fec4)     # enum 106's actuator case
+        self.assertEqual(0x33f948 + 4 * entry105, 0x33ffa0)     # neighbour still the throw block
+        self.assertEqual(sum(1 for a, b in zip(data, out) if a != b), 1)
+
+    def test_pinned(self):
+        spec = PATCHES['virtualaudio-haptics']
+        self.assertEqual(spec['path'], 'Library/Audio/Plug-Ins/HAL/VirtualAudio.plugin/VirtualAudio')
+        self.assertEqual(spec['original_sha256'], 'de3455faeecf315b5a9f28128e4e1324ea660d12f50969ca4b517c2bd70fb7a6')

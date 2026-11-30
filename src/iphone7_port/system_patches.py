@@ -7,6 +7,13 @@ instantiate block (0x100043680) then returns nil, and -applyUIMode: sent to that
 (blank screen). The patch NOPs the two branches that send "no Placement" / "Placement != 1" to the nil path
 (0x1000436c4 cbz, 0x1000436d4 b.ne), so a proximity wrapper is created as for a top-placed sensor.
 
+virtualaudio-haptics (2026-11-30, PORTING_NOTES "Taptic Engine"): no vibration. The HAL plug-in VirtualAudio maps the
+MGGetProductType code to a product enum and switches on it to build the actuator settings. iOS 16 dropped the case for
+the 6s Plus (MG product 0x0f16befd → enum 104), so it throws "Invalid Product Type" and mediaserverd discards the
+Actuator device ("vibrator is not initialized"). In iOS 15.8.8 that product shared one actuator case with another
+product pair (15.8.8 enums 94 and 96); in 16.1 that pair's case still exists (enum 106, 0x33fec4). The patch points jump
+table entry 104 at it: one 16-bit entry (0x4f436c, written as its aligned 32-bit word with entry 105 unchanged).
+
 The patched binary is re-signed ad hoc on the Mac with Apple's own codesign, matching the original signature shape
 (identifier com.apple.backboardd, the original entitlements, 4 KB code pages, adhoc flag). Install keeps the original
 beside it (backboardd.sevenup-orig) and `restore` puts it back.
@@ -36,6 +43,15 @@ PATCHES = {
         # (file offset, original instruction word, replacement)
         'edits': [(0x436c4, 0xb40007a0, NOP),    # cbz x0, 0x1000437b8   (Placement missing)
                   (0x436d4, 0x54000721, NOP)],   # b.ne 0x1000437b8      (Placement != 1)
+        'restart': 'backboardd',
+    },
+    'virtualaudio-haptics': {
+        'path': 'Library/Audio/Plug-Ins/HAL/VirtualAudio.plugin/VirtualAudio',
+        'identifier': 'com.apple.audio.CoreAudio.VirtualAudio',
+        'original_sha256': 'de3455faeecf315b5a9f28128e4e1324ea660d12f50969ca4b517c2bd70fb7a6',
+        # jump table at 0x4f429c (halfword offsets from 0x33f948): entry 104 0x196 (throw) -> 0x15f (0x33fec4)
+        'edits': [(0x4f436c, 0x01960196, 0x0196015f)],
+        'restart': 'mediaserverd',
     },
 }
 
@@ -87,16 +103,21 @@ def build(project: Project, name: str) -> dict:
         unsigned, ents = Path(temp) / 'binary', Path(temp) / 'entitlements.plist'
         unsigned.write_bytes(patched)
         extracted = subprocess.run(['codesign', '-d', '--entitlements', ':-', str(original)], capture_output=True, timeout=60)
-        require(extracted.returncode == 0 and extracted.stdout, 'Could not read the original entitlements.')
-        ents.write_bytes(extracted.stdout)
-        sign = subprocess.run(['codesign', '-f', '-s', '-', '-i', spec['identifier'], '--entitlements', str(ents),
-                               '--generate-entitlement-der', '--pagesize', '4096', str(unsigned)],
-                              capture_output=True, text=True, timeout=120)
+        require(extracted.returncode == 0, 'Could not read the original signature.')
+        has_entitlements = bool(extracted.stdout.strip())       # plug-ins (dylibs) carry none
+        command = ['codesign', '-f', '-s', '-', '-i', spec['identifier'], '--pagesize', '4096']
+        if has_entitlements:
+            ents.write_bytes(extracted.stdout)
+            command += ['--entitlements', str(ents), '--generate-entitlement-der']
+        sign = subprocess.run(command + [str(unsigned)], capture_output=True, text=True, timeout=120)
         require(sign.returncode == 0, f'codesign failed: {sign.stderr.strip()}')
         verify = subprocess.run(['codesign', '--verify', str(unsigned)], capture_output=True, timeout=60)
         require(verify.returncode == 0, 'The re-signed binary does not verify.')
         check = subprocess.run(['codesign', '-d', '--entitlements', ':-', str(unsigned)], capture_output=True, timeout=60)
-        require(plistlib.loads(check.stdout) == plistlib.loads(extracted.stdout), 'Entitlements changed while re-signing.')
+        if has_entitlements:
+            require(plistlib.loads(check.stdout) == plistlib.loads(extracted.stdout), 'Entitlements changed while re-signing.')
+        else:
+            require(not check.stdout.strip(), 'Re-signing added entitlements to a binary that had none.')
         signed = unsigned.read_bytes()
     for offset, _, replacement in spec['edits']:
         require(struct.unpack_from('<I', signed, offset)[0] == replacement, 'Signing moved the patched code.')
@@ -142,10 +163,10 @@ def install(project: Project, ssh, name: str, *, restore=False):
         return
     require(current == spec['original_sha256'], f'{spec["path"]} on the phone is neither the original nor this patch; stopping.')
     require(saved in (None, spec['original_sha256']), 'An unexpected backup file exists; stopping.')
-    say(f'PATCH: {spec["path"]} on the installed 16.1 system (8 bytes, re-signed); original kept as '
+    say(f'PATCH: {spec["path"]} on the installed 16.1 system ({4 * len(spec["edits"])} bytes, re-signed); original kept as '
         f'{Path(backup).name}.', 'warning')
     confirm_action(f'Replace {spec["path"]} on the installed 16.1 system with the patched build. The original is kept '
-                   'beside it and `install backboardd-proximity-restore` puts it back.', 'PATCH ' + name.upper())
+                   f'beside it and `install {name}-restore` puts it back.', 'PATCH ' + name.upper())
     if saved is None:
         ssh.script(f'cp -p {shlex.quote(live)} {shlex.quote(backup)}\nsync\n')
         require(remote_sha256(ssh, backup) == spec['original_sha256'], 'Backup copy does not match the original.')

@@ -112,6 +112,9 @@ extension InstallStep {
         InstallStep(id: "install backboardd-proximity-patch", title: "Display fix",
                     detail: "Patches backboardd for the 6s Plus proximity sensor; the original is kept",
                     needsPhone: true, stage: "system-patch-backboardd-proximity"),
+        InstallStep(id: "install virtualaudio-haptics-patch", title: "Haptics fix",
+                    detail: "Restores the 6s Plus Taptic Engine case in the audio plug-in; the original is kept",
+                    needsPhone: true, stage: "system-patch-virtualaudio-haptics"),
         InstallStep(id: "boot ios16 --panic-hold", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true, stage: "boot-ios16", repeatable: true),
     ]
 }

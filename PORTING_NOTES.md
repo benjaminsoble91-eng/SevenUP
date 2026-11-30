@@ -2162,3 +2162,19 @@ Not built yet; nothing about NT7 has run on the phone.
   volume still exists (so "Continue setup" works on phones that never reclaimed it). Checked against the real engine
   state: Install shows 10/10 done (both new steps recognised), Boot shows the phone running iOS 16.1. CLAUDE.md
   "Immediate next step" and app/README updated. 240 tests pass; app builds with no warnings.
+- 2026-11-30 (session 6): **Taptic Engine (no haptics) ROOT CAUSE + fix built.** Sound and the ring/silent switch
+  work (banner shows), but nothing vibrates. Kernel side is fine (both AppleCS35L19Amp, `Actuator`
+  AppleEmbeddedAudioDevice). Every flip: mediaserverd `SSServerImp.cpp:1138 Device will not vibe as vibrator is not
+  initialized` (docs/diagnostics/fullboot-16.1-first-run/haptics-ringer-flips-excerpt.txt). Restarting mediaserverd
+  (`kill -9`; launchd relaunches it) shows why: `ActuatorSettingsFactory_Aspen.cpp:227 EXCEPTION (std::logic_error):
+  "Invalid Product Type"` → `Could not add PhysicalDevice … Actuator` (haptics-mediaserverd-actuator-excerpt.txt).
+  RE of /Library/Audio/Plug-Ins/HAL/VirtualAudio.plugin/VirtualAudio (sha de3455fa…; not in the dyld cache):
+  MGGetProductType → product enum (fn 0x68ab0) → jump table 0x4f429c. This phone's MG product = **0x0f16befd** (its
+  MG cache fingerprint f2281db3…5cac is libMobileGestalt's record digest for 0x0f16befd) → enum 104, whose entry goes
+  to the throw block. iOS 15.8.8's VirtualAudio (6s Plus IPSW) maps the same product (enum 94 there) to an actuator
+  case shared with another product pair (15.8.8 enum 96); in 16.1 that pair (enum 106) still has the identical case
+  at 0x33fec4. Fix: `system_patches` 'virtualaudio-haptics' = jump-table entry 104 → 0x33fec4 (1 byte; word 0x4f436c
+  0x01960196→0x0196015f), re-signed ad hoc like Apple's (no entitlements, 4K pages); patched sha 47fa6dfd….
+  Install from the 16.1 SSHRD: `install virtualaudio-haptics-patch` (`-restore` undoes; original kept beside it).
+  system_patches: entitlements optional; CLI generic `<name>-patch/-restore`. App: Install step "Haptics fix",
+  Research → Installed system fixes row, dialogs. 242 tests pass.
