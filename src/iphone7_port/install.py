@@ -324,6 +324,87 @@ def reclaim_stock_system(project, ssh, media):
     return freed
 
 
+SYSTEM_PLACEHOLDER = 'SevenUPSystem'
+# APFS may place a System-role volume in the free stock System slot (fs index 0 = disk1s1) or append it (disk1s9).
+SYSTEM_PLACEHOLDER_SLOTS = (1, 9)
+
+
+def is_system_placeholder(volume):
+    return volume is not None and volume['name'] == SYSTEM_PLACEHOLDER and volume['role'] == 1
+
+
+def placeholder_plan(project, info):
+    """What `install system-role-placeholder` would do on this layout: 'create', or 'present' when it already exists.
+    Pure (no device I/O) so it can be tested. Requires the reclaimed layout with the installed 16.1 system:
+    disk1s2-disk1s7 stock, disk1s8 = the recorded Xystem (role 4), and nothing else except an existing placeholder."""
+    placed = [n for n in SYSTEM_PLACEHOLDER_SLOTS if is_system_placeholder(info['volumes'].get(n))]
+    require(1 not in info['volumes'] or placed == [1],
+            'disk1s1 (stock System) is present: it already provides the System role. '
+            'The placeholder is only for phones whose stock System was reclaimed.')
+    if not placed:
+        require_known_layout(project, info)
+    else:
+        stages = project.read_state().get('stages', {})
+        record = stages.get('reclaim-stock-system')
+        require(record is not None and record.get('container_uuid') == info['uuid'],
+                'No reclaim is recorded for this container. Stopping.')
+    stage = project.stage('install-rootfs')
+    xystem = info['volumes'].get(8)
+    require(xystem is not None and xystem['role'] == 4 and xystem['uuid'] == stage['volume_uuid'] and
+            info['uuid'] == stage['container_uuid'], 'disk1s8 is not the recorded installed 16.1 system (Xystem, role 4).')
+    extra = set(info['volumes']) - set(range(2, 9))
+    if not extra:
+        return 'create'
+    require(len(extra) == 1 and extra == set(placed),
+            f'Unexpected extra volumes {sorted(extra)}; stopping without changes.')
+    return 'present'
+
+
+def system_role_placeholder(project, ssh):
+    """Create an empty APFS volume with the System role (role 1) in the phone's container.
+
+    Why (PORTING_NOTES 2026-11-30, apfs.kext getBootContainer): iOS finds its "boot container" as the container that
+    holds a role-1 System volume; libignition and `mount -P 1` (which also mounts xART read-write before the SEP loads)
+    fail without one. Upstream's iPhone 7 keeps the stock System volume for this; here `reclaim-stock-system` removed
+    it. The placeholder restores the same situation: a role-1 volume exists, root stays on Xystem (disk1s8). Empty,
+    nearly no space; removing it undoes this. A later rootfs reinstall deletes every volume >= disk1s8 (including
+    this one) so 16.1 lands in disk1s8 again; run this step again afterwards."""
+    info = verify_ramdisk(project, ssh, check_layout=False)     # layout checked by placeholder_plan
+    if placeholder_plan(project, info) == 'present':
+        volume = next(info['volumes'][n] for n in SYSTEM_PLACEHOLDER_SLOTS if is_system_placeholder(info['volumes'].get(n)))
+        say(f"The System-role placeholder already exists: {volume['device']}. Nothing to do.", 'success')
+    else:
+        tool = delete_tool(ssh)
+        ssh.script('[ -x /sbin/newfs_apfs ]\n')
+        say(f'CREATE: empty APFS volume {SYSTEM_PLACEHOLDER} with role S (System) in container {info["uuid"]}; '
+            'expected at disk1s1 (the free stock System slot) or disk1s9. Nothing else changes.', 'warning')
+        confirm_action('Create an empty volume with the System role so iOS can find its boot container. '
+                       'disk1s2-disk1s8 (including Data, xART, Preboot and the installed 16.1 system) are not touched; '
+                       'deleting this one empty volume undoes it.', 'CREATE SYSTEM PLACEHOLDER')
+        require(inspect(ssh) == info, 'APFS layout changed during confirmation. Run the command again.')
+        unmount_container(ssh)
+        ssh.run(f'/sbin/newfs_apfs -A -o role=S -v {SYSTEM_PLACEHOLDER} /dev/disk0s1', timeout=180)
+        created = inspect(ssh)
+        new = set(created['volumes']) - set(info['volumes'])
+        require(created['uuid'] == info['uuid'] and len(new) == 1 and set(info['volumes']) <= set(created['volumes']),
+                f'Volume creation did not add exactly one volume (new: {sorted(new)}); stopping.')
+        for n in info['volumes']:
+            require(created['volumes'][n] == info['volumes'][n], f'disk1s{n} changed; stopping.')
+        slot = new.pop()
+        volume = created['volumes'][slot]
+        if slot not in SYSTEM_PLACEHOLDER_SLOTS or not is_system_placeholder(volume):
+            say(f"The new volume came out wrong ({volume['device']}, name {volume['name']}, role {volume['role']}); "
+                'deleting it again (it is empty and was created just now).', 'error')
+            unmount_container(ssh)
+            ssh.run(tool + ' ' + shlex.quote(volume['device']), timeout=180)
+            require(inspect(ssh) == info, 'Layout differs after removing the wrong volume; stopping.')
+            require(False, 'The System-role placeholder could not be created as expected; the layout is back to before.')
+        say(f"Created {volume['device']} ({SYSTEM_PLACEHOLDER}, role 1 System, UUID {volume['uuid']}).", 'success')
+    project.record('system-role-placeholder', {'ecid': project.stage('device')['identity']['ECID'],
+                                                'container_uuid': info['uuid'], 'volume': volume})
+    return volume
+
+
 def install_rootfs(project, ssh, media):
     info = verify_ramdisk(project, ssh)
     old = deletion_plan(info)

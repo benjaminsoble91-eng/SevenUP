@@ -2005,3 +2005,14 @@ Not built yet; nothing about NT7 has run on the phone.
   volume exists, root stays on Xystem); lands in slot disk1s9 (APFS appends), engine inventory checks need updating.
   (A, riskier) change Xystem's role to System: the kernel then treats the root as a sealed-system-volume (ROSV/SSV
   paths, "system-volume-auth-blob"), likely to break the root mount.
+- 2026-11-30 (session 6): **`install system-role-placeholder` (option B, user approved the design).** Run from the
+  16.1 SSHRD. Creates one empty APFS volume `SevenUPSystem` with role S (System, 1) via
+  `newfs_apfs -A -o role=S -v SevenUPSystem /dev/disk0s1`, so `getBootContainer` finds a role-1 volume as on upstream's
+  iPhone 7 (root stays on Xystem disk1s8). Guards: identity/sw_vers/ramdisk root (verify_ramdisk), recorded reclaim for
+  this container, disk1s8 must be the recorded Xystem (role 4), no unknown extra volumes, typed confirmation
+  `CREATE SYSTEM PLACEHOLDER`, layout re-inspected after confirmation; after creation exactly one new volume, every
+  existing volume unchanged. newfs_apfs has per-index role rules ("Volume role %d is not allowed at fs index %d"), so the
+  volume may land in the free stock slot disk1s1 or be appended as disk1s9: both are accepted and recorded. If it comes
+  out with the wrong name/role or slot, the step deletes that new empty volume again and stops. Idempotent ('present').
+  A later rootfs reinstall deletes volumes >= disk1s8 (so a disk1s9 placeholder too); run the step again afterwards.
+  228 tests pass. Not yet run on the phone.

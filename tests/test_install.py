@@ -432,3 +432,61 @@ class ReclaimLayoutTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / 'src/iphone7_port/cli.py').read_text()
         self.assertIn("'reclaim-stock-system'", source)
         self.assertIn('reclaim_stock_system(project, ssh, verify_media(project))', source)
+
+
+class SystemPlaceholderTests(unittest.TestCase):
+    STOCK = dict(zip(range(2, 8), [64, 256, 128, 320, 16, 192]))
+
+    def project(self, reclaim='C', volume_uuid='X8'):
+        class P:
+            def read_state(self):
+                return {'stages': {'reclaim-stock-system': {'container_uuid': reclaim}}}
+            def stage(self, name):
+                assert name == 'install-rootfs'
+                return {'container_uuid': 'C', 'volume_uuid': volume_uuid}
+        return P()
+
+    def info(self, extra=None, with_system=False):
+        volumes = {n: {'device': f'/dev/disk1s{n}', 'role': r, 'uuid': f'U{n}', 'name': f'v{n}'} for n, r in self.STOCK.items()}
+        volumes[8] = {'device': '/dev/disk1s8', 'role': 4, 'uuid': 'X8', 'name': 'Xystem'}
+        if with_system:
+            volumes[1] = {'device': '/dev/disk1s1', 'role': 1, 'uuid': 'U1', 'name': 'System'}
+        volumes.update(extra or {})
+        return {'uuid': 'C', 'volumes': volumes}
+
+    def test_creates_on_the_reclaimed_layout(self):
+        from iphone7_port.install import placeholder_plan
+        self.assertEqual(placeholder_plan(self.project(), self.info()), 'create')
+
+    def test_already_present_is_a_no_op(self):
+        from iphone7_port.install import placeholder_plan
+        extra = {9: {'device': '/dev/disk1s9', 'role': 1, 'uuid': 'P', 'name': 'SevenUPSystem'}}
+        self.assertEqual(placeholder_plan(self.project(), self.info(extra)), 'present')
+
+    def test_refuses_unknown_extra_volume(self):
+        from iphone7_port.install import placeholder_plan
+        extra = {9: {'device': '/dev/disk1s9', 'role': 0, 'uuid': 'P', 'name': 'Other'}}
+        with self.assertRaises(PortError):
+            placeholder_plan(self.project(), self.info(extra))
+
+    def test_placeholder_in_slot_1_counts_as_present(self):
+        from iphone7_port.install import placeholder_plan
+        extra = {1: {'device': '/dev/disk1s1', 'role': 1, 'uuid': 'P', 'name': 'SevenUPSystem'}}
+        self.assertEqual(placeholder_plan(self.project(), self.info(extra)), 'present')
+
+    def test_refuses_when_stock_system_exists(self):
+        from iphone7_port.install import placeholder_plan
+        with self.assertRaises(PortError):
+            placeholder_plan(self.project(), self.info(with_system=True))
+
+    def test_refuses_without_recorded_reclaim_or_wrong_install(self):
+        from iphone7_port.install import placeholder_plan
+        with self.assertRaises(PortError):
+            placeholder_plan(self.project(reclaim='OTHER'), self.info())
+        with self.assertRaises(PortError):
+            placeholder_plan(self.project(volume_uuid='SOMETHING-ELSE'), self.info())
+
+    def test_cli_offers_the_step(self):
+        source = (Path(__file__).resolve().parents[1] / 'src/iphone7_port/cli.py').read_text()
+        self.assertIn("'system-role-placeholder'", source)
+        self.assertIn('system_role_placeholder(project, ssh)', source)

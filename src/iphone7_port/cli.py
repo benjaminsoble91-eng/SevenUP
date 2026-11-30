@@ -16,7 +16,7 @@ from .console import paint, say
 from .firmware import fetch_bootstrap, locate_sources, prepare
 from .kernel import import_reference, prepare_bootstrap_donor, prepare_research_input
 from .kernel_chain import rebuild
-from .install import InstallSSH, reclaim_stock_system, install_rootfs, install_cryptex, install_preboot, finalize_install, verify_ramdisk, installation_lock
+from .install import InstallSSH, reclaim_stock_system, system_role_placeholder, install_rootfs, install_cryptex, install_preboot, finalize_install, verify_ramdisk, installation_lock
 from .install_media import prepare_install, read_media_receipt, verify_media
 from .rootfs_patches import install_patches, verify_patches
 from .rootfs_source import prepare_patches
@@ -100,7 +100,7 @@ def parser():
     commands.add_parser('prepare-install', help='Prepare root.dmg, both Cryptex archives and rootfs fixes from firmware and captured stock files; no phone action')
     commands.add_parser('prepare-rootfs-patches', aliases=['import-rootfs-patches'], help='Reconstruct rootfs fixes from bundled recipes, IPSWs and captured stock files; no phone action')
     install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
-    install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system'], default='all')
+    install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system', 'system-role-placeholder'], default='all')
     install.add_argument('--port', type=int, default=2222)
     install.add_argument('--existing-forward', action='store_true')
     install.add_argument('--without-ssh', action='store_true', help='Do not install the optional full-system SSH server')
@@ -241,6 +241,11 @@ def main(argv=None):
                 ssh = InstallSSH(project, args.port)
                 with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
                     reclaim_stock_system(project, ssh, verify_media(project))
+                return 0
+            if args.step == 'system-role-placeholder':
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    system_role_placeholder(project, ssh)
                 return 0
             if args.step == 'finalize':
                 ssh = InstallSSH(project, args.port)
