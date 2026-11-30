@@ -82,6 +82,7 @@ def parser():
     stock_boot.add_argument('--plan', action='store_true', help='Verify the bundle, inputs and tools and print every device step; never touches USB')
     stock_boot.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222)')
     stock_boot.add_argument('--no-ssh-wait', action='store_true', help='Send the boot commands but do not wait for SSH')
+    stock_boot.add_argument('--with-sep', action='store_true', help='Research: also send the captured SEP image (rsepfirmware), as the 16.1 SSHRD does')
     stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
     bootlog = commands.add_parser('bootlog', help='Research (n66): boot-time logger for the full system (install / remove in the 16.1 SSHRD; fetch after a boot attempt)')
     bootlog.add_argument('action', choices=['install', 'remove', 'fetch'])
@@ -202,7 +203,7 @@ def main(argv=None):
         elif args.command == 'prepare-stock-sshrd':
             prepare_stock_sshrd(project)
         elif args.command == 'boot-stock-sshrd':
-            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, keep_watchdog=args.keep_watchdog)
+            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, keep_watchdog=args.keep_watchdog, with_sep=args.with_sep)
         elif args.command == 'prepare-install':
             with installation_lock(project):
                 prepare_patches(project)

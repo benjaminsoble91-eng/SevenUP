@@ -690,9 +690,14 @@ def a9_boot_sequence(bootchain: Path, images: Path, cpid: str, *, sep: bool, ram
     return steps
 
 
-def stock_boot_sequence(bundle: Path, chain: Path, cpid: str) -> list[tuple]:
-    """The exact device steps after 'gaster pwn' + 'gaster reset', as data (tested without a phone)."""
-    return a9_boot_sequence(chain, bundle, cpid, sep=False)
+def stock_boot_sequence(bundle: Path, chain: Path, cpid: str, *, sep: Path | None = None) -> list[tuple]:
+    """The exact device steps after 'gaster pwn' + 'gaster reset', as data (tested without a phone). With `sep`
+    (research, --with-sep), the captured SEP image is also sent, at the same point as in the 16.1 SSHRD."""
+    steps = a9_boot_sequence(chain, bundle, cpid, sep=False)
+    if sep is None:
+        return steps
+    at = steps.index(('command', 'devicetree')) + 1
+    return steps[:at] + [('send', sep), ('command', 'rsepfirmware')] + steps[at:]
 
 
 def describe_stock_boot(project: Project, bundle: Path, chain: Path | None, port: int) -> list[str]:
@@ -967,7 +972,7 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     return record
 
 
-def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False):
+def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False, with_sep=False):
     """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
     bundle, record, ticket = check_stock_sshrd(project)
     chain = check_stock_chain(project, ticket)
@@ -985,6 +990,12 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, 
         except PortError:
             missing.append(name)
     require(not missing, f'Missing tools: {", ".join(missing)}. Run doctor.')
+    sep = None
+    if with_sep:
+        capture = project.stage('capture')
+        sep = Path(capture['sep'])
+        require(digest_file(sep) == capture['sep_hashes'], 'Collected SEP image changed.')
+        say('Research: the captured SEP image is also sent (rsepfirmware), as in the 16.1 SSHRD.', 'warning')
     steps = describe_stock_boot(project, bundle, chain, port)
     say('Stock 15.8.8 SSHRD boot plan (stock kernel + KPlooshFinder, no ported code, no SEP):', 'title')
     for number, line in enumerate(steps, 1):
@@ -1000,7 +1011,7 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, 
     if chain is None:
         chain = build_stock_chain(project, ticket)
     project.run([project.tool('gaster'), 'reset'], private=True)
-    run_boot_steps(project, ecid, stock_boot_sequence(bundle, chain, identity['CPID']))
+    run_boot_steps(project, ecid, stock_boot_sequence(bundle, chain, identity['CPID'], sep=sep))
     project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'keep_watchdog': keep_watchdog,
                                         'bundle_ticket_sha256': record['ticket_sha256']})
     say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')

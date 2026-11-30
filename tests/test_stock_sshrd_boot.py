@@ -207,3 +207,13 @@ class WatchdogArgsTests(unittest.TestCase):
         from iphone7_port.sshrd import watchdog_boot_args
         with self.assertRaises(PortError):
             watchdog_boot_args('rd=md0 -v')
+
+
+class StockWithSepTests(unittest.TestCase):
+    def test_sep_goes_where_the_16_1_sshrd_sends_it(self):
+        from pathlib import Path
+        from iphone7_port.sshrd import stock_boot_sequence, a9_boot_sequence
+        stock = stock_boot_sequence(Path('B'), Path('C'), '0x8000', sep=Path('B/sep.img4'))
+        ported = a9_boot_sequence(Path('C'), Path('B'), '0x8000', sep=True)
+        self.assertEqual([x for x in stock if x[0] == 'command'], [x for x in ported if x[0] == 'command'])
+        self.assertEqual(stock_boot_sequence(Path('B'), Path('C'), '0x8000'), a9_boot_sequence(Path('C'), Path('B'), '0x8000', sep=False))
