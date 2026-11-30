@@ -2140,3 +2140,7 @@ Not built yet; nothing about NT7 has run on the phone.
   0x1000cb238): if `AppleBCMWLAN_isDevFusedOrCSRInternal()` (true here: "internal:1"), skip = boot-arg
   `ioimageloader.debug.csr-access` (1 byte) OR (`wlan.factory` & 1). Proposed fix (needs OK): add
   `ioimageloader.debug.csr-access=1` to `system_boot_args` (full system; the panic-hold variant derives from it).
+- 2026-11-30 (session 6): Wi-Fi boot-arg added (user approved): `system_boot_args` (n66ap + n66map) += 
+  `ioimageloader.debug.csr-access=1`. `ios16` and `ios16-panic-hold` rebuilt (panic-hold iBEC: `rd=disk1s8
+  cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1 ioimageloader.debug.csr-access=1`).
+  240 tests pass. Next: full boot, check the setup Wi-Fi list / FirmwareLoaded.

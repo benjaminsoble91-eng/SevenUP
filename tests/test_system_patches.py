@@ -41,3 +41,14 @@ class PatchBytesTests(unittest.TestCase):
         spec = PATCHES['backboardd-proximity']
         self.assertEqual(spec['original_sha256'][:16], '636a605a903541a0')
         self.assertEqual([e[0] for e in spec['edits']], [0x436c4, 0x436d4])
+
+
+class WiFiBootArgTests(unittest.TestCase):
+    def test_full_system_skips_wifi_image_verification(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        for target in ('n66ap-20B82', 'n66map-20B82'):
+            args = json.loads((root / f'profiles/targets/{target}/target.json').read_text())['system_boot_args'].split()
+            self.assertIn('ioimageloader.debug.csr-access=1', args)
+            self.assertNotIn('wlan.factory=1', args)
