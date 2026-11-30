@@ -1677,3 +1677,11 @@ Not built yet; nothing about NT7 has run on the phone.
   `seputil --load`; the stock-SSHRD capture earlier logged "Gigalocker initialization failed: 5"). Log saved:
   work/targets/n66ap-20B82/diagnostics/sep-load-hang-20261130.log. Next: mount xART read-only, gigalocker init,
   then load (one variable).
+- 2026-11-30 (session 4): **SEP load with xART initialized still hangs, earlier.** Apple's order from the SSHRD's
+  `mount_filesystems`: mount xART (disk1s3) on /mnt7, `seputil --gigalocker-init`, `--load`. xART mounted read-only;
+  gigalocker-init: "file exists … initialization completed" (EAC0D29E-….gl, 6 MiB, from the 15.8.8 restore);
+  `--boot-check`: "Cannot perform boot check on non-ART platform. Assuming OK". Load: Tz0 accepted, booting, IMG4
+  accepted, trace boot timer, then hang ~0.2 s later (before `SEP/OS is alive` this time). So the hang follows sepOS
+  starting, not the ART manifest. Log: diagnostics/sep-load-hang-xart-20261130.log. Next (one variable): the stock
+  15.8.8 kernel SSHRD with the captured SEP sent via rsepfirmware, then the same load. Hang there too = tethered
+  SEP setup (iBEC/TZ0), not the 16.1 port; survives = 16.1-kernel-specific, diff the logs.
