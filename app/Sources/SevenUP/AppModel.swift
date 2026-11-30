@@ -16,6 +16,13 @@ final class AppModel: ObservableObject {
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
     @Published var problems: [String] = []
+    /// Live phone console (kernel log over USB SSH): lines, state, the last loss of contact, and the saved file.
+    @Published var console: [ConsoleLine] = []
+    @Published var consoleState: ConsoleState = .off
+    @Published var consoleLoss: ConsoleLoss?
+    @Published var consoleFile: String?
+    private var consoleTask: Task<Void, Never>?
+    static let consoleLimit = 20_000
     /// The last state the phone was seen in (not .none). When it vanishes (frozen after a boot, or mid-DFU), this
     /// still tells which DFU timing fits.
     @Published var lastSeen: DeviceState = AppModel.storedLastSeen() {
@@ -63,6 +70,12 @@ final class AppModel: ObservableObject {
             }
         }
         Task { await refreshTarget(); problems = await backend.problems() }
+        // Quitting stops the console engine (it also exits by itself if the app disappears).
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopConsole() }
+        }
+        // Development only: SEVENUP_DEMO_STATE=console starts the console at launch (either backend; read-only).
+        if ProcessInfo.processInfo.environment["SEVENUP_DEMO_STATE"] == "console" { startConsole() }
         // Development only (screenshots, mock backend): SEVENUP_DEMO_STATE=armed|booting
         if backend is MockBackend, let demo = ProcessInfo.processInfo.environment["SEVENUP_DEMO_STATE"] {
             if demo == "armed" { bootArmed = true }
@@ -182,11 +195,74 @@ final class AppModel: ObservableObject {
             return
         }
         withAnimation { bootStage = 0 }
+        stopConsole()                                    // the phone is about to reboot; a new session starts after
         perform { [self] in
             defer { Task { @MainActor in try? await Task.sleep(nanoseconds: 4_000_000_000); withAnimation { self.bootStage = nil } } }
             try await backend.boot(target: target) { line in Task { @MainActor in self.receive(line) } }
             withAnimation { bootStage = BootStage.all.count - 1 }
+            startConsole()                               // live phone text from here on
         }
+    }
+
+    // MARK: live console
+
+    var consoleRunning: Bool { consoleTask != nil }
+
+    /// Starts streaming the phone's kernel log. It waits for SSH by itself, so it can start right after a boot.
+    func startConsole() {
+        guard consoleTask == nil else { return }
+        consoleState = .waiting
+        consoleLoss = nil
+        appendConsole("Console started", .status)
+        consoleTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await self.backend.streamConsole(target: self.target) { record in
+                    Task { @MainActor in self.receiveConsole(record) }
+                }
+            } catch {
+                self.append("Console: \(error.localizedDescription)", .error)
+            }
+            self.consoleTask = nil
+            self.consoleState = .off
+        }
+    }
+
+    func stopConsole() {
+        guard let task = consoleTask else { return }
+        task.cancel()
+        consoleTask = nil
+        consoleState = .off
+        appendConsole("Console stopped", .status)
+    }
+
+    func receiveConsole(_ record: ConsoleRecord) {
+        switch record {
+        case .line(let text):
+            if consoleState != .live { consoleState = .live }
+            appendConsole(text, .kernel)
+        case .partial(let text):
+            appendConsole(text, .partial)
+        case .status(let state, let text):
+            switch state {
+            case "file": consoleFile = text; return
+            case "waiting": consoleState = .waiting
+            case "connected": consoleState = .live; consoleLoss = nil
+            case "lost":
+                let last = console.last(where: { $0.kind != .status })?.text ?? ""
+                consoleLoss = ConsoleLoss(date: Date(), lastLine: last)
+                consoleState = .waiting
+                append("The phone stopped answering. Last console line: \(last)", .error)
+            case "stopped": return
+            default: break
+            }
+            appendConsole(text, .status)
+        }
+    }
+
+    private func appendConsole(_ text: String, _ kind: ConsoleLine.Kind) {
+        console.append(ConsoleLine(text: text, kind: kind))
+        if console.count > Self.consoleLimit { console.removeFirst(console.count - Self.consoleLimit) }
     }
 
     func cancelArmedBoot() {

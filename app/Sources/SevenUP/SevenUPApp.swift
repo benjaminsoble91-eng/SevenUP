@@ -15,7 +15,7 @@ struct SevenUPApp: App {
 }
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case boot = "Boot", dfu = "DFU guide", install = "Install", extras = "Extras", research = "Research", log = "Log"
+    case boot = "Boot", dfu = "DFU guide", install = "Install", extras = "Extras", research = "Research", console = "Console", log = "Log"
     var id: String { rawValue }
 
     var symbol: String {
@@ -25,6 +25,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .install: return "square.and.arrow.down"
         case .extras: return "puzzlepiece.extension"
         case .research: return "flask"
+        case .console: return "terminal"
         case .log: return "text.alignleft"
         }
     }
@@ -47,11 +48,12 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
             switch section ?? .boot {
-            case .boot: BootView(openDFUGuide: { section = .dfu })
+            case .boot: BootView(openDFUGuide: { section = .dfu }, openConsole: { section = .console })
             case .dfu: DFUGuideView()
             case .install: InstallView()
             case .extras: ExtrasView()
             case .research: ResearchView()
+            case .console: ConsoleView()
             case .log: LogView()
             }
         }

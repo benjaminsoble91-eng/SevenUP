@@ -24,6 +24,7 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 | Install | The 10-step pipeline with per-step run/retry | `start` … `install finalize` |
 | Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (checkm8, coming soon) | `assistive-touch`, `install trollstore`, … |
 | Research | Kernel stage progress and the transplant survey table | `survey`, `work/targets/<build>/survey.json` |
+| Console | The phone's live text (kernel log, what scrolls on its screen) over USB; starts by itself after a boot; red banner with the time and last line when the phone stops answering; filter, follow, copy, show saved file. Also a compact live card on the Boot screen | `console --format app --port 2223` |
 | Log | Every command and its output, copyable | — |
 
 ## Product principles (user, 2026-11-30)
@@ -53,6 +54,21 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
   (`prepare` … `install finalize`, `boot ios16`).
 - Checked headless on 2026-11-30 (no phone): device none, kernel 13/14, survey 7 rows, `boot ios16 --plan` streamed
   20 lines with tones, the `confirm` prompt was detected as a phrase and cancelling it left state.json unchanged.
+
+## Live console (2026-11-30)
+
+- Engine: `./run.sh --target <t> console [--format app] [--port N] [--interval S]` (`src/iphone7_port/phone_console.py`).
+  It forwards SSH, uses `sevenup-dmesg` (built into the 16.1 SSHRD; copied into a RAM tmpfs on `/mnt9` otherwise),
+  polls the kernel message buffer every 0.25 s and prints only new lines (`ConsoleDiff`: resumes after the last
+  lines already shown, timestamps included; reports a gap if the ring buffer moved on; holds a half-written last
+  line). Saves to `work/targets/<t>/diagnostics/console-<time>.log`. When the phone stops answering it reports the
+  time and the last (possibly cut-off) line, then waits for SSH again. It exits by itself if the app goes away.
+- App format: `K<TAB>line`, `P<TAB>cut-off line`, `S<TAB>state<TAB>text` (file, waiting, connected, gap, lost, stopped).
+- The app runs it on port **2223** so it never clashes with the boot/install forward on 2222. A boot stops the
+  console first and starts a new one when the boot finishes.
+- Limit: text printed after USB drops (a panic message) can't arrive over USB; see `boot-stock-sshrd --panic-reboot`.
+- Checked 2026-11-30 without a phone: UI preview (mock) shows live lines, the cut-off line and the loss banner; the
+  real engine from the app waits for SSH and cleans up when the app is killed. **Not yet run against the phone.**
 
 ## Engine notes for the UI
 

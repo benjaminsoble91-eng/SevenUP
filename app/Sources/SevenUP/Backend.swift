@@ -16,6 +16,8 @@ protocol SevenUPBackend {
     func installedExtras(target: PortTarget) async -> Set<String>
     /// Startup check. Empty when the engine, its tools and the boot files are all in place.
     func problems() async -> [String]
+    /// Live phone console: streams records until the task is cancelled (then the engine stops and saves its file).
+    func streamConsole(target: PortTarget, record: @escaping (ConsoleRecord) -> Void) async throws
 }
 
 struct BackendError: LocalizedError {
@@ -37,6 +39,28 @@ final class MockBackend: SevenUPBackend {
     }
 
     func deviceState() async -> DeviceState { fakeDevice }
+
+    /// Preview: a short fake boot log, a SEP start, then the phone "stops answering" mid-line.
+    func streamConsole(target: PortTarget, record: @escaping (ConsoleRecord) -> Void) async throws {
+        record(.status(state: "file", text: "/tmp/console-preview.log"))
+        record(.status(state: "waiting", text: "Waiting for the phone to answer over USB SSH…"))
+        try await Task.sleep(nanoseconds: 800_000_000)
+        record(.status(state: "connected", text: "Connected; reading the kernel log with /usr/local/bin/sevenup-dmesg"))
+        let lines = ["AppleSEPManager::start", "AppleSEPBooter::_bootAction: SEP accepted Tz0", "SEP booting",
+                     "AppleSEPBooter::_bootAction: SEP accepted IMG4", "AppleSEPManager starting trace boot timer",
+                     "AppleSEPManager::_notifyOSActiveGated(): SEP/OS is alive",
+                     "AppleSEPARTStorage::handle_first_connected(): Sending MANIFEST with timeout"]
+        var t = 55.65
+        for line in lines {
+            try await Task.sleep(nanoseconds: 450_000_000)
+            t += 0.31
+            record(.line(String(format: "[%10.6f]: ", t) + line))
+        }
+        record(.partial(String(format: "[%10.6f]: ", t + 0.2) + "AppleKeyStore: wai"))
+        record(.status(state: "lost", text: "The phone stopped answering. Last line: AppleKeyStore: wai"))
+        record(.status(state: "waiting", text: "Waiting for the phone to answer over USB SSH…"))
+        while !Task.isCancelled { try await Task.sleep(nanoseconds: 500_000_000) }
+    }
 
     func boot(target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
         guard fakeDevice == .dfu else { throw BackendError(message: "The iPhone isn't in DFU mode yet.") }

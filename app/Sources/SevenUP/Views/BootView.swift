@@ -3,6 +3,7 @@ import SwiftUI
 struct BootView: View {
     @EnvironmentObject var model: AppModel
     var openDFUGuide: () -> Void
+    var openConsole: () -> Void = {}
 
     var body: some View {
         Screen(title: "Boot", subtitle: "Tethered boot after every restart or dead battery.") {
@@ -43,6 +44,7 @@ struct BootView: View {
                 }
             }
 
+            LiveConsoleCard(openConsole: openConsole)
             RecentLog(limit: 6)
         }
         .animation(.easeInOut(duration: 0.25), value: model.bootArmed)

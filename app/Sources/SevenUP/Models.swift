@@ -154,6 +154,43 @@ struct LogLine: Identifiable, Hashable {
     enum Tone { case info, success, warning, error, trace }   // trace: engine command lines, not shown in the Log
 }
 
+/// One line of the live phone console (the phone's kernel log, i.e. the verbose text on its screen).
+struct ConsoleLine: Identifiable, Hashable {
+    let id = UUID()
+    let date = Date()
+    let text: String
+    let kind: Kind
+
+    enum Kind: Hashable { case kernel, partial, status }
+}
+
+/// What the engine's `console --format app` sends.
+enum ConsoleRecord: Equatable {
+    case line(String)
+    case partial(String)                    // the last line, cut off when the phone stopped answering
+    case status(state: String, text: String)
+
+    /// Parses one record line (`K<TAB>…`, `P<TAB>…`, `S<TAB>state<TAB>…`); other output is ignored.
+    static func parse(_ raw: String) -> ConsoleRecord? {
+        let fields = raw.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        guard fields.count >= 2 else { return nil }
+        switch fields[0] {
+        case "K": return .line(fields.dropFirst().joined(separator: "\t"))
+        case "P": return .partial(fields.dropFirst().joined(separator: "\t"))
+        case "S" where fields.count == 3: return .status(state: fields[1], text: fields[2])
+        default: return nil
+        }
+    }
+}
+
+enum ConsoleState: Equatable { case off, waiting, live }
+
+/// When and where the phone stopped answering during a console session.
+struct ConsoleLoss: Equatable {
+    let date: Date
+    let lastLine: String
+}
+
 /// The stages of a tethered boot, ticked off from the engine's output.
 struct BootStage: Identifiable, Hashable {
     let id: String

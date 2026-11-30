@@ -1844,3 +1844,11 @@ Not built yet; nothing about NT7 has run on the phone.
   `rd=md0 cs_enforcement_disable=1 -v keepsyms=1 panic=0`; iBSS byte-identical; kept in
   `output/.../stock-sshrd-chain-panic-reboot/`. The watchdog variant now shares `build_variant_chain()` (same output
   folder and receipt as before). Mutually exclusive with `--keep-watchdog`. 206 tests pass; plans verified.
+- 2026-11-30 (session 6): **Live phone console (user's idea), in the engine and the Mac app.** New
+  `./run.sh --target <t> console` (`src/iphone7_port/phone_console.py`): streams the kernel log (sevenup-dmesg, from
+  the ramdisk or pushed into a RAM tmpfs) 4x/s, prints only new lines, saves `work/.../diagnostics/console-*.log`,
+  reports when the phone stops answering with the last line (even a half-written one), then waits for SSH again;
+  exits by itself when its parent goes away. App: Console screen + live card on Boot, auto-start after a boot, port
+  2223 (no clash with 2222). Tests: `tests/test_phone_console.py` (diff logic + a simulated session whose fake phone
+  dies mid-snapshot). 217 pass; app builds with no warnings. Verified without the phone only (preview screenshots;
+  the real engine waits and cleans up). Same limit as before: anything printed after USB dies can't arrive this way.

@@ -152,6 +152,43 @@ final class RunShBackend: SevenUPBackend {
         return out
     }
 
+    // MARK: live console
+
+    /// Port for the console's own USB forward, separate from the boot/install forward (2222) so they never clash.
+    static let consolePort = 2223
+
+    func streamConsole(target: PortTarget, record: @escaping (ConsoleRecord) -> Void) async throws {
+        let process = Process()
+        process.executableURL = root.appendingPathComponent("run.sh")
+        process.arguments = ["--target", target.engineTarget(board: board), "console", "--format", "app",
+                             "--port", String(Self.consolePort)]
+        process.currentDirectoryURL = root
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        process.standardInput = FileHandle.nullDevice
+        let splitter = LineSplitter()
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            guard !data.isEmpty else { return }
+            for raw in splitter.feed(data) {
+                if let parsed = ConsoleRecord.parse(raw) { record(parsed) }
+            }
+        }
+        defer { pipe.fileHandleForReading.readabilityHandler = nil }
+        try await withTaskCancellationHandler {
+            let _: Int32 = try await withCheckedThrowingContinuation { continuation in
+                process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+                do {
+                    try process.run()
+                    if Task.isCancelled { process.terminate() }   // cancelled while starting
+                } catch { continuation.resume(throwing: error) }
+            }
+        } onCancel: {
+            if process.isRunning { process.terminate() }        // SIGTERM: the engine closes its forward and file
+        }
+    }
+
     // MARK: engine process in a pseudo-terminal
 
     func engine(_ target: PortTarget, _ arguments: [String], log: @escaping (LogLine) -> Void) async throws {
@@ -197,6 +234,24 @@ final class RunShBackend: SevenUPBackend {
         while process.isRunning && Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
         if process.isRunning { process.terminate() }
         return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    }
+}
+
+/// Collects pipe output and hands back complete lines (newline and carriage return removed).
+final class LineSplitter: @unchecked Sendable {
+    private var buffer = Data()
+    private let lock = NSLock()
+
+    func feed(_ data: Data) -> [String] {
+        lock.lock(); defer { lock.unlock() }
+        buffer.append(data)
+        var lines: [String] = []
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            lines.append(String(decoding: buffer[buffer.startIndex..<newline], as: UTF8.self)
+                .replacingOccurrences(of: "\r", with: ""))
+            buffer.removeSubrange(buffer.startIndex...newline)
+        }
+        return lines
     }
 }
 

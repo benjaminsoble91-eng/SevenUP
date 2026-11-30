@@ -86,6 +86,10 @@ def parser():
     stock_boot.add_argument('--with-rsep', action='store_true', help='Research (H3): send the captured SEP retagged as RestoreSEP (rsep, same ticket) via rsepfirmware')
     stock_boot.add_argument('--panic-reboot', action='store_true', help='Research (H7): boot with an iBEC whose boot args let a kernel panic reboot (debug=, panic-wait-forever=1 and wdt=-1 removed)')
     stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
+    live = commands.add_parser('console', help='Live phone console: stream the kernel log (the verbose text on the screen) over USB SSH, save it, and report when the phone stops answering')
+    live.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222; an existing forward is reused)')
+    live.add_argument('--format', choices=['text', 'app'], default='text', help='app: one tab-separated record per line for the Mac app')
+    live.add_argument('--interval', type=float, default=0.25, help='Seconds between kernel-log polls (default 0.25)')
     bootlog = commands.add_parser('bootlog', help='Research (n66): boot-time logger for the full system (install / remove in the 16.1 SSHRD; fetch after a boot attempt)')
     bootlog.add_argument('action', choices=['install', 'remove', 'fetch'])
     bootlog.add_argument('--port', type=int, default=2222)
@@ -213,6 +217,9 @@ def main(argv=None):
         elif args.command in ('prepare-rootfs-patches', 'import-rootfs-patches'):
             with installation_lock(project):
                 prepare_patches(project)
+        elif args.command == 'console':
+            from .phone_console import console
+            console(project, port=args.port, fmt=args.format, interval=args.interval)
         elif args.command == 'bootlog':
             from .bootlog import install_bootlog, remove_bootlog, fetch_bootlog
             ssh = InstallSSH(project, args.port)
