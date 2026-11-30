@@ -1616,3 +1616,10 @@ Not built yet; nothing about NT7 has run on the phone.
   So the kernel runs and the display handoff happens (most likely userland, i.e. backboardd taking the display);
   nothing on USB after 8 min. Next: from the SSHRD, look for writes since the install on disk1s8, then a boot
   that keeps a verbose log on disk.
+- 2026-11-30 (session 4, overnight): **16.7.16 kernel test bundle (one variable).** `build ios16-sshrd --kernel-from
+  n66ap-20H392` (target n66ap-20B82) copies the verified 16.1 SSHRD (15.8.8 bootchain/DT, captured SEP, 16.1 ramdisk +
+  trustcache, current ticket) and replaces only kernelcache.img4 with the 20H392 IM4P (raw a3c9874d..., same `rkrn`
+  tag) wrapped with the captured ticket; the wrapped kernel is decoded back and must equal the recorded raw kernel.
+  Output `output/.../ios16-sshrd-kernel-n66ap-20H392/`, differs from `ios16-sshrd` only in the kernel. Boot with
+  `boot ios16-sshrd --kernel-from n66ap-20H392` (plan verified). No admin dialog: the 16.1 ramdisk only provides
+  SSH; a 16.7.16 kernel with a 16.1 userland ramdisk is a kernel test, not the final 16.7.16 SSHRD.

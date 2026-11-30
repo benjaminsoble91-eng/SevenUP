@@ -59,11 +59,13 @@ def parser():
     build = commands.add_parser("build", help="Build an SSHRD or full-iOS boot bundle in an isolated workspace")
     build.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16"])
     build.add_argument('--replace', action='store_true', help='A9 research: keep the existing bundle aside (renamed, never deleted) and rebuild')
+    build.add_argument('--kernel-from', metavar='TARGET', help='A9 research (ios16-sshrd): this SSHRD with only the kernel replaced by TARGET\'s packaged kernel')
     start = commands.add_parser("boot", help="Explicitly boot an SSHRD or full iOS on its verified device")
     start.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16"])
     start.add_argument('--plan', action='store_true', help='A9 research: verify the bundle and print every device step; never touches USB')
     start.add_argument('--port', type=int, default=2222, help='A9 research: local forwarded SSH port (default: 2222)')
     start.add_argument('--no-ssh-wait', action='store_true', help='A9 research: send the boot commands but do not wait for SSH')
+    start.add_argument('--kernel-from', metavar='TARGET', help='A9 research (ios16-sshrd): boot the kernel-swap bundle built with build --kernel-from')
     capture = commands.add_parser("capture", help="Run mount_filesystems and collect stock SEP/IM4M and D10 hardware resources")
     capture.add_argument("--port", type=int, default=2222)
     capture.add_argument("--preboot-hash")
@@ -170,7 +172,10 @@ def main(argv=None):
         elif args.command == "kernel":
             import_reference(project, args.reference.expanduser().resolve())
         elif args.command == "build":
-            if args.stage == 'ios16-sshrd':
+            if args.stage == 'ios16-sshrd' and args.kernel_from:
+                from .sshrd import build_kernel_swap_sshrd
+                build_kernel_swap_sshrd(project, args.kernel_from, replace=args.replace)
+            elif args.stage == 'ios16-sshrd':
                 build_ios16(project, replace=args.replace)
             elif args.stage == 'ios16':
                 build_system(project, replace=args.replace)
@@ -178,7 +183,7 @@ def main(argv=None):
                 require(not args.replace, '--replace is only implemented for the A9 research builders.')
                 build_bootstrap(project)
         elif args.command == "boot":
-            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait)
+            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, kernel_from=args.kernel_from)
         elif args.command == "capture":
             # collect() picks the booted SSHRD stage (boot-bootstrap or n66 boot-stock-sshrd) and its gate.
             with forward(project, args.port, use_existing=args.existing_forward):

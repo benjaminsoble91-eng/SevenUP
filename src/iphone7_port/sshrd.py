@@ -442,9 +442,10 @@ def build_system(project: Project, *, replace=False):
     say('Full iOS 16.1 boot bundle built: disk1s8, unchanged HC3 kernel, no AVE and no ramdisk.', 'success')
 
 
-def boot(project: Project, stage: str, *, port=2222, plan=False, wait_ssh=True):
+def boot(project: Project, stage: str, *, port=2222, plan=False, wait_ssh=True, kernel_from=None):
+    require(kernel_from is None or stage == 'ios16-sshrd', '--kernel-from only applies to ios16-sshrd.')
     if stage == 'ios16-sshrd' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
-        return boot_ios16_sshrd_a9(project, port=port, plan=plan, wait_ssh=wait_ssh)
+        return boot_ios16_sshrd_a9(project, port=port, plan=plan, wait_ssh=wait_ssh, kernel_from=kernel_from)
     if stage == 'ios16' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
         return boot_ios16_a9(project, plan=plan)
     require(not plan, '--plan is only implemented for the A9 research boots.')
@@ -862,10 +863,12 @@ def boot_ios16_a9(project: Project, *, plan=False):
     return steps
 
 
-def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=True):
-    """Boot the n66 16.1 SSHRD (NT6 ported kernel, captured SEP) and verify SSH over USB. RAM only."""
+def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=True, kernel_from=None):
+    """Boot the n66 16.1 SSHRD (ported kernel, captured SEP) and verify SSH over USB. RAM only. With kernel_from, the
+    kernel-swap bundle (same SSHRD, another target's kernel) is booted instead."""
     require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This boot is for the A9 research targets.')
-    folder = Path(project.stage('build-ios16-sshrd')['folder'])
+    folder = (Path(project.stage(f'build-ios16-sshrd-kernel-{kernel_from}')['folder']) if kernel_from
+              else Path(project.stage('build-ios16-sshrd')['folder']))
     record = check_images(folder)
     require(record['stage'] == 'ios16-sshrd' and record['cpid'] == project.profile['device']['cpid'],
             'Boot bundle stage or chip mismatch.')
@@ -895,16 +898,73 @@ def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=Tru
     project.run([project.tool('gaster'), 'pwn'], private=True, timeout=90)
     project.run([project.tool('gaster'), 'reset'], private=True)
     run_boot_steps(project, ecid, a9_boot_sequence(folder, folder, cpid, sep=True))
-    project.record('boot-ios16-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False})
+    project.record('boot-ios16-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'kernel_from': kernel_from})
     say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')
     if not wait_ssh:
         return steps
     with forward(project, port):
         output = wait_for_ssh(project, port)
-    project.record('boot-ios16-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': True,
+    project.record('boot-ios16-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': True, 'kernel_from': kernel_from,
                                         'ssh_banner': output.strip()[-400:]})
     say(f'SSH over USB works on the ported kernel: {output.strip()}', 'success')
     return steps
+
+
+def kernel_swap_folder(project: Project, kernel_target: str) -> Path:
+    return project.output / f'ios16-sshrd-kernel-{kernel_target}'
+
+
+def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False):
+    """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
+    packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
+    ramdisk only provides SSH, so this tests the other kernel on its own. No admin dialog, phone-free."""
+    from .img4 import wrap
+    require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This builder is for the A9 research targets.')
+    require(kernel_target != project.target, 'Pick another target for the kernel.')
+    source = Path(project.stage('build-ios16-sshrd')['folder'])
+    base = check_images(source)
+    identity = project.stage('device')['identity']
+    require(base['stage'] == 'ios16-sshrd' and base['ecid'] == identity['ECID'], 'Build this target\'s 16.1 SSHRD first.')
+    ticket = Path(project.stage('capture')['ticket']).read_bytes()
+    require(hashlib.sha256(ticket).hexdigest() == base['ticket_sha256'], 'The SSHRD bundle is not on the captured ticket.')
+    other = Project(project.root, kernel_target)
+    require(other.research and other.profile['device'] == project.profile['device'], 'The kernel target is for another device.')
+    kstage = other.stage('kernel')
+    im4p = Path(kstage['im4p'])
+    payload = im4p.read_bytes()
+    require(hashlib.sha256(payload).hexdigest() == kstage['im4p_sha256'], f'{kernel_target} kernel IM4P changed.')
+    base_kernel = split_image((source / 'kernelcache.img4').read_bytes())[0]
+    require(im4p_type(payload) == im4p_type(base_kernel), 'The kernel target IM4P type differs from the bundle\'s kernel.')
+    destination = kernel_swap_folder(project, kernel_target)
+    if destination.exists():
+        require(replace, f'Output already exists: {destination}. Use --replace to keep it aside and rebuild.')
+        number = 1
+        while destination.with_name(destination.name + f'.prev-{number}').exists():
+            number += 1
+        destination.rename(destination.with_name(destination.name + f'.prev-{number}'))
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='kernel-swap-', dir=parent))
+    images = work / 'images'
+    images.mkdir()
+    for name in base['images']:
+        if name != 'kernelcache.img4':
+            shutil.copyfile(source / name, images / name)
+    (images / 'kernelcache.img4').write_bytes(wrap(payload, ticket))
+    raw = work / 'kernel.raw'
+    project.run([project.tool('img4'), '-i', images / 'kernelcache.img4', '-o', raw])
+    require(digest_file(raw, ('sha256',))['sha256'] == kstage['raw_sha256'], 'The wrapped kernel does not decode to the recorded raw kernel.')
+    raw.unlink()
+    record = receipt(project, images, 'ios16-sshrd', ticket, identity,
+                     {'version': base.get('version'), 'kernel_from': kernel_target, 'kernel_raw_sha256': kstage['raw_sha256'],
+                      'base_bundle': str(source), 'research_unverified': True,
+                      'note': f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel'})
+    check_images(images)
+    publish_directory(images, destination)
+    project.record(f'build-ios16-sshrd-kernel-{kernel_target}', {'folder': str(destination), 'receipt': record})
+    say(f'Kernel-swap SSHRD built: {project.target} bundle with the {kernel_target} kernel (raw {kstage["raw_sha256"][:12]}). '
+        f'RESEARCH, never booted: {destination}', 'success')
+    return record
 
 
 def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False):

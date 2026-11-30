@@ -233,3 +233,24 @@ class BuildIOS16A9Tests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class KernelSwapTests(unittest.TestCase):
+    def test_folder_and_cli(self):
+        from pathlib import Path
+        from iphone7_port.core import Project
+        from iphone7_port.sshrd import kernel_swap_folder
+        root = Path(__file__).resolve().parents[1]
+        p = Project(root, 'n66ap-20B82')
+        self.assertEqual(kernel_swap_folder(p, 'n66ap-20H392').name, 'ios16-sshrd-kernel-n66ap-20H392')
+        cli = (root / 'src/iphone7_port/cli.py').read_text()
+        self.assertEqual(cli.count("'--kernel-from'"), 2)
+        self.assertIn('kernel_from=args.kernel_from', cli)
+
+    def test_kernel_from_is_only_for_the_sshrd(self):
+        from pathlib import Path
+        from iphone7_port.core import Project, PortError
+        from iphone7_port.sshrd import boot
+        p = Project(Path(__file__).resolve().parents[1], 'n66ap-20B82')
+        with self.assertRaises(PortError):
+            boot(p, 'ios16', plan=True, kernel_from='n66ap-20H392')
