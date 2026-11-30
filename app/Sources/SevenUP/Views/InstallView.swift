@@ -24,7 +24,7 @@ struct InstallView: View {
                         }
                     }
                     if let waiting = model.waitingForDFUStep {
-                        Label("Next: \(waiting). Put the iPhone in DFU (hold Side + Home 8 s, then only Home 5 s). It continues by itself.",
+                        Label("Next: \(waiting). Put the iPhone in DFU (\(DFUTiming.summary)). It continues by itself.",
                               systemImage: "hand.tap")
                             .font(.callout).foregroundStyle(Theme.accent)
                     }

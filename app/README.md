@@ -20,7 +20,7 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 | Screen | What it does | Engine command it will call |
 | --- | --- | --- |
 | Boot | Device status, target (iPhone 6s Plus · iOS 16.1), one-click tethered boot | `boot ios16` |
-| DFU guide | iPhone 6s Plus timing (Side + Home 8 s, then Home 5 s) with countdown; stops when DFU is detected | `irecovery -m` polling |
+| DFU guide | iPhone 6s Plus timing from `DFUTiming` (Side + Home 10 s, then Home 15 s) with countdown; stops when DFU is detected | `irecovery -m` polling |
 | Install | The 10-step pipeline with per-step run/retry | `start` … `install finalize` |
 | Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (checkm8, coming soon) | `assistive-touch`, `install trollstore`, … |
 | Research | Kernel stage progress and the transplant survey table | `survey`, `work/targets/<build>/survey.json` |

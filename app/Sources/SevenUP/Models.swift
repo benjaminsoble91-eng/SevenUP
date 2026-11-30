@@ -168,3 +168,12 @@ struct BootStage: Identifiable, Hashable {
         BootStage(id: "handoff", title: "Handing over to iOS", markers: ["commands sent", "Boot commands sent", "SSH over USB works"]),
     ]
 }
+
+/// DFU button timing for the iPhone 6s Plus: one place, used by the DFU guide, the Boot screen and Install.
+/// 2026-11-30: 8 s + 5 s failed repeatedly from Recovery mode; 10 s + 15 s worked.
+enum DFUTiming {
+    static let getReady = 3        // seconds to get fingers on the buttons
+    static let holdBoth = 10       // Side + Home together
+    static let holdHome = 15       // then Home only (the phone switches to DFU somewhere in here; longer is safe)
+    static var summary: String { "hold Side + Home \(holdBoth) s, then only Home \(holdHome) s" }
+}

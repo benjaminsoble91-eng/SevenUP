@@ -65,8 +65,8 @@ struct WaitingForDFUCard: View {
                     Button("Cancel", action: model.cancelArmedBoot)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    step(1, "Hold **Side + Home** together for 8 seconds.")
-                    step(2, "Let go of **Side**, keep holding **Home** for 5 more seconds.")
+                    step(1, "Hold **Side + Home** together for \(DFUTiming.holdBoth) seconds.")
+                    step(2, "Let go of **Side**, keep holding **Home** for \(DFUTiming.holdHome) more seconds.")
                     step(3, "Let go. The screen stays black: that's DFU.")
                 }
                 HStack {

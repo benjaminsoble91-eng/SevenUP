@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// iPhone 6s Plus DFU timing: Side + Home for 8 s, then Home only for 5 s.
+/// iPhone 6s Plus DFU timing comes from DFUTiming (Models.swift).
 struct DFUGuideView: View {
     @EnvironmentObject var model: AppModel
 
@@ -16,9 +16,9 @@ struct DFUGuideView: View {
     enum PhoneButton { case side, home }
 
     let phases: [Phase] = [
-        Phase(id: 0, title: "Get ready", instruction: "Plug the iPhone in. Rest your fingers on Side and Home.", seconds: 3, buttons: []),
-        Phase(id: 1, title: "Hold both", instruction: "Hold Side + Home together.", seconds: 8, buttons: [.side, .home]),
-        Phase(id: 2, title: "Release Side", instruction: "Let go of Side. Keep holding Home.", seconds: 5, buttons: [.home]),
+        Phase(id: 0, title: "Get ready", instruction: "Plug the iPhone in. Rest your fingers on Side and Home.", seconds: DFUTiming.getReady, buttons: []),
+        Phase(id: 1, title: "Hold both", instruction: "Hold Side + Home together. Keep holding when the screen goes black.", seconds: DFUTiming.holdBoth, buttons: [.side, .home]),
+        Phase(id: 2, title: "Release Side", instruction: "Let go of Side. Keep holding Home.", seconds: DFUTiming.holdHome, buttons: [.home]),
         Phase(id: 3, title: "Let go", instruction: "Release everything. The screen should stay black.", seconds: 0, buttons: []),
     ]
 
@@ -46,7 +46,7 @@ struct DFUGuideView: View {
                             }
                         } else {
                             Text("Ready when you are").font(.title.weight(.bold))
-                            Text("Takes about 15 seconds. The screen stays black in DFU mode. If you see an Apple logo or a cable icon, start over.")
+                            Text("Takes about \(DFUTiming.getReady + DFUTiming.holdBoth + DFUTiming.holdHome) seconds. The screen stays black in DFU mode, and the guide stops by itself once the Mac sees it.")
                                 .foregroundStyle(.secondary)
                         }
                         HStack {
