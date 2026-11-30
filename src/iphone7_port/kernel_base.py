@@ -196,12 +196,18 @@ def early_usb_logging(edits):
     require(len(edits.records) - before == 18, 'Unexpected early USB logging patch count.')
 
 
-def dock_and_color(edits):
+def dock_and_color(edits, options=None):
     k = edits.k
+    options = options or {}
+    require(set(options) <= {'keep_chrg_lookup'}, f'Unknown stage G options: {sorted(options)}')
     pc = A(0xfffffff00627c2d4)
     require(k.read(pc, 16).hex() == '81470094601202f9200100b400000090', 'Optional CHRG lookup context changed.')
-    edits.put(pc, k.read(pc, 4), bytes.fromhex('000080d2'), 'Select the existing absent-CHRG-function path',
-              'com.apple.driver.AppleSynopsysOTGDevice')
+    if not options.get('keep_chrg_lookup'):
+        # iPhone 7: its usb-device has no CHRG function, so take the absent path. n66 keeps the real lookup:
+        # N66's usb-device has function-usb_500_100 -> dock 'CHRG' (the USB charger-current hook); bypassing it
+        # left the charger at 0 mA (session 4, PORTING_NOTES "charging root cause").
+        edits.put(pc, k.read(pc, 4), bytes.fromhex('000080d2'), 'Select the existing absent-CHRG-function path',
+                  'com.apple.driver.AppleSynopsysOTGDevice')
     pairs = [
         (b'iBoot version: %.128s\n', b'iB:%.128s\n'),
         (b'iBoot version: %s\n', b'iB:%s\n'),
@@ -273,21 +279,26 @@ FUNCTIONS = {'D': watchdog_usb, 'E': usb_logging, 'F': early_usb_logging, 'G': d
              'H': rootful, 'O': optional_button_wake}
 
 
-def apply(stage, source, project, work):
+def apply(stage, source, project, work, options=None):
     global _SITES, _OFFSETS
     _SITES, _OFFSETS = load_sites(project)
     try:
-        return _apply(stage, source, project, work)
+        return _apply(stage, source, project, work, options)
     finally:
         _SITES, _OFFSETS = None, None
 
 
-def _apply(stage, source, project, work):
+def _apply(stage, source, project, work, options=None):
+    # Validate options before touching the kernel.
+    require(not options or stage == 'G', f'Stage {stage} takes no options.')
     edits = Edits(source)
     if stage == 'I':
         firmware_update(edits, project, work)
     else:
         require(stage in FUNCTIONS, f'Kernel stage {stage} is not ported yet.')
-        FUNCTIONS[stage](edits)
+        if options:
+            FUNCTIONS[stage](edits, options)
+        else:
+            FUNCTIONS[stage](edits)
     require(len(edits.output) == len(edits.k.data), 'Kernel allocation size changed.')
     return bytes(edits.output), edits.records

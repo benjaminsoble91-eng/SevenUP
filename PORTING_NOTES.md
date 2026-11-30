@@ -1269,3 +1269,38 @@ retained chain is valid and reusable).
   So the shim knows it's on a USB host and the power source gets power status 1, but it takes the debounce path
   (value parked at +0xd0/+0xc8, applied later by the timer at 0xfffffff005ed9768). Next: the same replug capture on
   the stock 15.8.8 SSHRD (which charges), diffed line by line, to find the first divergence.
+
+- 2026-11-29 (session 4): **Charging root cause found: our own NB4 patch disconnected the USB charger-current hook.
+  Fix built (4 bytes), not yet boot-tested.**
+  - Stock 15.8.8 replug log (same unplug/replug capture on the stock SSHRD, saved in diagnostics/) vs the 16.1 one:
+    both debounce the power status (so that was not it). Lines **only on stock**: `IOAccessoryUSBConnectShim:
+    chargerFunction: ilim=100mA type=0` and later `ilim=2100mA`. Stock also logs `AppleUSBCableDetect 1` / `USB Power
+    (VBUS) Present: 1, CON_DET: 1`, but that is just the shim re-publishing a value that flipped on replug; on 16.1
+    the port already shows IOAccessoryUSBPower=Yes and IOAccessoryDetect=Yes (publishResourcesGated skips unchanged
+    values), so it is not the gap. (Side trail: AppleD2255PMU imports AppleUSBCableDetect too, but only reads it in
+    _shutdownGated; the shim is the producer.)
+  - `function-usb_500_100` (the usb-device devicetree hook -> /device-tree/dock 'CHRG', present in BOTH the N66 15.8.8
+    and the iPad 5 16.1 trees) is used by AppleSynopsysOTGDevice at start (16.1: 0xfffffff0064442c8). There the NT6
+    kernel has `mov x0, x20 ; mov x0, #0 ; str x0, [x19,#0x420] ; cbz x0, skip`: the function lookup is replaced by
+    NULL, so the OTG driver never gets the charger-current function and the shim's chargerFunction never runs (no
+    ilim, IOAccessoryUSBCurrentLimit 0, 0 mA). Apple's iPad 16.1 kernel and NB1-NB3 have `bl 0xfffffff0064560d8`;
+    **NB4 (upstream G, "dock_bypass_red") introduces it.** Its stated premise, "N66 usb-device has no CHRG function
+    either", is wrong: N66 has it. The iPhone 7 needed the absent path; the 6s Plus does not.
+  - Fix: base stages accept `options`; stage G `keep_chrg_lookup` keeps the context check but skips that one edit
+    (red log labels unchanged). n66ap NB4 (and n66map, which must share the recipe byte-for-byte; confirm against its
+    own devicetree in the n66map pass) set it. iPhone 7 recipe has no options and is unchanged.
+  - **Cache bug fixed:** research kernel checkpoints were keyed on the stage input only, so the first rebuild silently
+    reused the old NB4. Now a research checkpoint is reused only if its input AND its build recipe (`recipe_of`:
+    id/name/role/base/engine/options/donor/slot/markers/bindings/...; doc fields like purpose ignored) match;
+    otherwise it is renamed `<stage>.stale-N` (never deleted) and rebuilt, and later stages rebuild because their
+    input changed. Pinned stages keep strict checks.
+  - Rebuilt: NB4 13c955c3..., NB5 288aae6d..., NB6 f61ce80d..., NT1 274dd472..., NT2 28df495a..., NT3 75cf98c6...,
+    NT4 1f04ad77..., NT5 3541c4c6..., **NT6 73ae36b6...** (was f920be44...); IM4P ff3438c7..., captured ticket.
+    Byte check: new vs old NB4 and new vs old NT6 differ in exactly 4 bytes (file offset 28017364), now
+    `bl 0xfffffff0064560d8`; all 12 red strings intact.
+  - Bundle: `build ios16-sshrd --replace` (DT1 disabled, ramdisk reused): `output/.../ios16-sshrd` differs from the NT6
+    bundle that booted (`ios16-sshrd.prev-1`) **only in kernelcache.img4**. DT1 bundle kept as `ios16-sshrd.prev-2`.
+  - **Next (phone):** boot it, check SSH and stability, then `IOAccessoryUSBCurrentLimit`, the USB-host power item,
+    `chargerFunction` in the log (sevenup-dmesg via tmpfs), IsCharging, and temperature. Risk to watch: if the dock
+    CHRG provider never registers, the lookup might wait during boot; this is RAM-only, so a hang is recoverable.
+    177 tests pass.

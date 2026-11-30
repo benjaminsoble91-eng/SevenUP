@@ -42,10 +42,13 @@
       "role": "base",
       "base": "G",
       "milestone": "sshrd",
-      "purpose": "Absent-CHRG path in Synopsys OTG (N66 usb-device has no CHRG function either) and red console labels.",
+      "purpose": "Red console labels for the Synopsys OTG driver. The iPhone 7 stage G also forced the absent-CHRG path; n66 keeps the real CHRG lookup because N66's usb-device has function-usb_500_100 -> dock 'CHRG' (the USB charger-current hook). Bypassing it left the charger at 0 mA (session 4).",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": true
+      "ported": true,
+      "options": {
+        "keep_chrg_lookup": true
+      }
     },
     {
       "id": "NB5",

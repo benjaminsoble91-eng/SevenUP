@@ -59,6 +59,18 @@ def final_stage(project):
     return load_json(project.profile_path('kernel-stages.json'))['target']
 
 
+# Stage fields that only document a stage; changing them must not invalidate a cached checkpoint.
+DOC_FIELDS = frozenset({'purpose', 'safety', 'milestone', 'note', 'equivalent'})
+HASH_FIELDS = frozenset({'input_raw_sha256', 'output_raw_sha256'})
+RECIPE_FIELDS = frozenset({'id', 'name', 'role', 'base', 'engine', 'options', 'donor', 'donor_role', 'slot', 'dt_node',
+                           'markers', 'bindings', 'source_tag', 'ported'})
+
+
+def recipe_of(record: dict) -> dict:
+    """The build-relevant part of a stage (or of a receipt that embeds one)."""
+    return {key: record.get(key) for key in RECIPE_FIELDS}
+
+
 def _rebuild(project, through, attempt_unported=False, package_checkpoint=False):
     require(__debug__, 'Kernel reconstruction requires Python assertions; do not use python -O.')
     project.initialize()
@@ -81,6 +93,20 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
             require(actual == expected_in, f"Kernel input checkpoint failed before {stage['id']}.")
         destination = target / stage['name']
         output = destination / 'kernelcache.raw'
+        if destination.exists() and expected_in is None:
+            # Research checkpoints are keyed on input AND recipe: a changed stage option (e.g. n66 NB4
+            # keep_chrg_lookup, session 4) or a rebuilt earlier stage must not reuse a stale output.
+            receipt = load_json(destination / 'receipt.json')
+            stale = [why for why, bad in (('input', receipt.get('observed_input_raw_sha256') != actual),
+                                          ('recipe', recipe_of(receipt) != recipe_of(stage))) if bad]
+            if stale:
+                aside = destination.with_name(destination.name + '.stale-1')
+                n = 1
+                while aside.exists():
+                    n += 1
+                    aside = destination.with_name(f'{destination.name}.stale-{n}')
+                destination.rename(aside)
+                say(f"Rebuilding {stage['id']}: cached checkpoint has a different {' and '.join(stale)}; kept as {aside.name}.", 'warning')
         if destination.exists():
             receipt = load_json(destination / 'receipt.json')
             require(receipt['observed_input_raw_sha256' if expected_in is None else 'input_raw_sha256'] == actual and
@@ -100,7 +126,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
             staging = Path(tempfile.mkdtemp(prefix='.' + stage['id'] + '-', dir=target))
             try:
                 if 'base' in stage:
-                    data, edits = kernel_base.apply(stage['base'], source, project, staging)
+                    data, edits = kernel_base.apply(stage['base'], source, project, staging, stage.get('options'))
                 elif stage['id'] in CODEC_TRANSPLANTS:
                     require(stage.get('engine') == 'mc1-codec' and stage['slot'] == kernel_microphone.OLD,
                             f"Stage {stage['id']} must use MC1's slot geometry ({kernel_microphone.OLD}).")
