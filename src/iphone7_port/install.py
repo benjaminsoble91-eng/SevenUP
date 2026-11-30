@@ -65,9 +65,20 @@ def inventory(data):
                               'name': node.get('FullName', node.get('IORegistryEntryName', name)),
                               'role': node.get('RoleValue')}
     require(set(range(1, 8)).issubset(volumes), 'Expected all seven stock volumes disk1s1 through disk1s7.')
-    require([volumes[n]['role'] for n in range(1, 8)] == [1, 64, 256, 128, 320, 16, 192],
+    roles = [volumes[n]['role'] for n in range(1, 8)]
+    # A 16 GB phone has no room for 16.1 beside stock 15: `install reclaim-stock-system` replaces the stock System
+    # volume (slot 1) with an empty, role-less placeholder so later volumes keep their slots (disk1s8).
+    reclaimed = is_placeholder(volumes[1])
+    require((roles[0] == 1 or reclaimed) and roles[1:] == [64, 256, 128, 320, 16, 192],
             'Stock APFS roles differ from the supported D10 layout. No volume will be changed.')
     return {'uuid': containers[0]['UUID'], 'volumes': volumes}
+
+
+PLACEHOLDER = 'SevenUPReclaimed'
+
+
+def is_placeholder(volume):
+    return volume.get('name') == PLACEHOLDER and not volume.get('role')
 
 
 def mounts(text):
@@ -250,6 +261,46 @@ def delete_tool(ssh):
     return path
 
 
+def reclaim_stock_system(project, ssh, media):
+    """Delete the stock iOS 15 System volume (disk1s1) and put an empty, role-less placeholder in its slot.
+
+    Only for a phone where 16.1 cannot fit beside stock 15 (checked here). Stock 15 must never boot again after 16.1
+    migrates the shared Data volume anyway; the way back is a restore. Data, Preboot and every other volume stay."""
+    info = verify_ramdisk(project, ssh)
+    stock = info['volumes'][1]
+    require(stock['role'] == 1, 'disk1s1 is not the stock System volume (already reclaimed?). Nothing was changed.')
+    require(set(info['volumes']) == set(range(1, 8)), 'Reclaim needs exactly the seven stock volumes (no disk1s8 yet).')
+    tool = delete_tool(ssh)
+    ssh.script('[ -x /sbin/newfs_apfs ]\n')
+    need, free = install_space_needed(media), container_free_bytes(ssh)
+    gib = 1024**3
+    require(free < need, f'The install already fits ({free / gib:.2f} GiB free, {need / gib:.2f} GiB needed). Nothing was changed.')
+    say(f'APFS container free space: {free / gib:.2f} GiB; the install needs about {need / gib:.2f} GiB.', 'info')
+    say(f"DELETE: {stock['device']}  name={stock['name']}  role={stock['role']} (System)  UUID={stock['uuid']}", 'warning')
+    confirm_action('Permanently delete the stock iOS 15 System volume disk1s1 to make room for iOS 16.1. Data, Preboot '
+                   'and disk1s2-disk1s7 are retained. Afterwards the phone only boots the tethered 16.1 system; returning '
+                   'to stock needs a restore.', 'DELETE STOCK SYSTEM DISK1S1')
+    require(inspect(ssh) == info, 'APFS layout changed during confirmation. Run the command again.')
+    unmount_container(ssh)
+    ssh.run(tool + ' /dev/disk1s1', timeout=300)
+    raw = read_registry(ssh.run('/usr/sbin/ioreg -l -w 0', timeout=45))
+    names = {node.get('BSD Name') for node in walk(raw)}
+    require('disk1s1' not in names, 'disk1s1 deletion was not reflected in the registry.')
+    ssh.run(f'/sbin/newfs_apfs -A -v {PLACEHOLDER} /dev/disk0s1', timeout=180)
+    current = inspect(ssh)
+    require(current['uuid'] == info['uuid'] and set(current['volumes']) == set(range(1, 8)) and is_placeholder(current['volumes'][1]),
+            'The placeholder did not take slot disk1s1. Stop and inspect the layout (a restore always recovers the phone).')
+    for n in range(2, 8):
+        require(current['volumes'][n] == info['volumes'][n], f'disk1s{n} changed during reclaim; stopping.')
+    freed = container_free_bytes(ssh)
+    project.record('reclaim-stock-system', {'ecid': project.stage('device')['identity']['ECID'], 'container_uuid': info['uuid'],
+                                            'deleted': stock, 'placeholder': current['volumes'][1],
+                                            'free_before': free, 'free_after': freed})
+    say(f'Stock System removed; placeholder in disk1s1. Free space now {freed / gib:.2f} GiB '
+        f'(the install needs about {need / gib:.2f} GiB).', 'success')
+    return freed
+
+
 def install_rootfs(project, ssh, media):
     info = verify_ramdisk(project, ssh)
     old = deletion_plan(info)
@@ -265,7 +316,8 @@ def install_rootfs(project, ssh, media):
         token = 'DELETE ' + ' '.join(volume['device'].removeprefix('/dev/') for volume in old)
         confirm_action('These existing additional volumes will be permanently removed before disk1s8 is recreated. Stock disk1s1 through disk1s7 are retained.', token)
     else:
-        confirm_action(f"Create disk1s8 and install the iPad-based iOS {project.profile['target']['version']} root filesystem. Stock disk1s1 through disk1s7 are retained.", 'INSTALL DISK1S8')
+        kept = 'disk1s2 through disk1s7 (disk1s1 is the reclaim placeholder)' if is_placeholder(info['volumes'][1]) else 'Stock disk1s1 through disk1s7'
+        confirm_action(f"Create disk1s8 and install the iPad-based iOS {project.profile['target']['version']} root filesystem. {kept} are retained.", 'INSTALL DISK1S8')
     initial = inspect(ssh)
     require(initial == info, 'APFS layout changed during confirmation. Run the command again.')
     # Every stock and additional container volume must be unmounted, not just /mnt8.

@@ -1580,3 +1580,16 @@ Not built yet; nothing about NT7 has run on the phone.
   bootchain (iBSS, iBEC, DeviceTree, ramdisk, trustcache, kernel) is hard-linked from the 20B82 extraction. Next for a
   16.7.16 SSHRD: carry this phone's `device`/`capture` stages to 20H392 (after the planned re-capture), run
   `build ios16-sshrd` (admin dialog for the ramdisk), then boot when the phone is available.
+- 2026-11-30 (session 4): **Erase-restore + re-capture done; install blocked by space → stock System reclaim.**
+  idevicerestore -e to 15.8.8 (Restore Finished); setup without passcode; new ticket captured (ticket/apticket
+  sha256 9bbd490f..., Preboot hash 4E9063497C92C13C84BEBB256ED336CFD8AB295F); the pre-restore capture was moved, not
+  deleted, to `devices/0x28ccd1e6e9c/stock.pre-restore-2026-11-30/`. Kernel IMG4, 16.1 SSHRD (ramdisk rebuilt, now
+  with sevenup-statfs/dmesg) and full-system bundle rebuilt on the new ticket; the 16.1 SSHRD boots on it.
+  `install all` preflight: **6.98 GiB free on the freshly erased container, 9.42 GiB needed** (root.dmg 4.48 +
+  system Cryptex 2.94 + app 0.01 + 2 margin). Even with no margin and without the 0.53 GiB dyld .symbols file it
+  would not fit. The user chose to remove the stock 15.8.8 System volume (~4.8 GiB): stock 15 must never boot after
+  16.1 migrates Data anyway; the way back is a restore. New `install reclaim-stock-system`: only when the install
+  does not fit; typed `DELETE STOCK SYSTEM DISK1S1`; deletes disk1s1 only, then creates an empty role-less volume
+  `SevenUPReclaimed`, which must land in slot 1 so the 16.1 volume still becomes disk1s8 (APFS fills the lowest
+  free slot); disk1s2–disk1s7 must be unchanged. `inventory()` accepts slot 1 = that placeholder (by name and no
+  role). finalize already tolerates a missing System kernelcache (the Preboot copy is renamed).

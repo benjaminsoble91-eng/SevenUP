@@ -400,3 +400,18 @@ class InstallTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ReclaimLayoutTests(unittest.TestCase):
+    def test_placeholder_slot_is_accepted_only_by_name_and_no_role(self):
+        from iphone7_port.install import is_placeholder, PLACEHOLDER
+        self.assertTrue(is_placeholder({'name': PLACEHOLDER, 'role': None}))
+        self.assertTrue(is_placeholder({'name': PLACEHOLDER, 'role': 0}))
+        self.assertFalse(is_placeholder({'name': PLACEHOLDER, 'role': 1}))
+        self.assertFalse(is_placeholder({'name': 'System', 'role': None}))
+
+    def test_cli_offers_the_reclaim_step(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / 'src/iphone7_port/cli.py').read_text()
+        self.assertIn("'reclaim-stock-system'", source)
+        self.assertIn('reclaim_stock_system(project, ssh, verify_media(project))', source)
