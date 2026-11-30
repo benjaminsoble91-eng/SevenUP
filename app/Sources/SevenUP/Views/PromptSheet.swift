@@ -116,6 +116,7 @@ struct ConfirmAction {
         case "CREATE SYSTEM PLACEHOLDER": (title, button, destructive) = ("Create the System placeholder volume", "Create", false)
         case "PATCH BACKBOARDD-PROXIMITY": (title, button, destructive) = ("Install the display fix", "Install", false)
         case "RESTORE BACKBOARDD-PROXIMITY": (title, button, destructive) = ("Restore the original backboardd", "Restore", false)
+        case "STAGE SYSTEM APPS": (title, button, destructive) = ("Update Apple's apps to iOS 16.1", "Update", false)
         case "PATCH VIRTUALAUDIO-HAPTICS": (title, button, destructive) = ("Install the haptics fix", "Install", false)
         case "RESTORE VIRTUALAUDIO-HAPTICS": (title, button, destructive) = ("Restore the original audio plug-in", "Restore", false)
         case "ACTIVATED", "NO PASSCODE", "NO IMPORTANT DATA", "RESTORE READY", "I ACCEPT", "iPhone8,2", "15.8.8":

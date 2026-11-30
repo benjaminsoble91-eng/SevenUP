@@ -2213,3 +2213,14 @@ Not built yet; nothing about NT7 has run on the phone.
   All from `/private/var/containers/Bundle/Application/*` (Data). Cause: these are iOS 15.8.8 builds of the removable
   apps left on the preserved Data volume, now linked against iOS 16.1 frameworks. Fix in progress: install the 16.1
   builds of the removable apps.
+- 2026-11-30 (session 6): Removable-apps cause confirmed + fix built (not yet run). On the phone:
+  /private/var/staged_system_apps is EMPTY; com.apple.migration.plist (mobile prefs) says LastSystemVersion 20B82,
+  DMUserDataDisposition previousBuildVersion 19H422 (the 15.8.8 → 16.1 migration already ran, with nothing staged), and
+  /private/var/containers/Bundle/Application holds the 15.8.8 builds of 29 apps. The 16.1 image (root.dmg) carries 27
+  staged apps in private/var/staged_system_apps (173 MB, owner 501:20). The SystemAppMigrator data-class migrator
+  installs whatever is staged when the data migration runs. New engine command `system-apps` (src/iphone7_port/
+  system_apps.py), run with iOS 16.1 booted and unlocked over full-system SSH (Data open despite the passcode): checks
+  root is disk1s8 / build 20B82, streams the staged apps (GNU tar, image owners/modes) into
+  /private/var/staged_system_apps, backs up com.apple.migration.plist (.sevenup-bak) and sets LastSystemVersion back
+  to 19H422 so the next boot re-runs the update migration. Then a tethered reboot. Apps not in the iPad set
+  (Calculator, Compass, Bridge) stay on their iOS 15 builds for now. App: Research → "Update Apple's apps". Tests 251.

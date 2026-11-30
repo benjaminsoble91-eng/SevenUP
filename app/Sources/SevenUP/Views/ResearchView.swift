@@ -79,7 +79,7 @@ struct MaintenanceCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Installed system fixes").font(.headline)
-                Text("Boot the iOS 16.1 SSH ramdisk first (Boot screen). Each fix keeps the original file on the phone.")
+                Text("Boot the iOS 16.1 SSH ramdisk first (Boot screen), except where a row says otherwise. Each fix keeps the original file on the phone.")
                     .font(.callout).foregroundStyle(.secondary)
                 row("Display fix (backboardd)",
                     "Lets the 6s Plus proximity sensor through, so the screen comes up.",
@@ -89,6 +89,9 @@ struct MaintenanceCard: View {
                     "Partial fix: the audio plug-in accepts the Taptic Engine again. Vibration itself is still being worked on.",
                     primary: ("Re-apply", "install virtualaudio-haptics-patch"),
                     secondary: ("Restore original", "install virtualaudio-haptics-restore"))
+                row("Update Apple's apps",
+                    "Tips, Stocks, Calendar, Weather, Notes, Mail… are still the iOS 15 builds and crash. Copies the 16.1 builds over; they install at the next reboot. Needs iOS 16.1 booted and unlocked (not the ramdisk).",
+                    primary: ("Update", "system-apps"), secondary: nil)
                 row("System placeholder volume",
                     "Empty System-role volume so iOS finds its boot container. Created once; nothing to undo day to day.",
                     primary: ("Check / create", "install system-role-placeholder"), secondary: nil)
