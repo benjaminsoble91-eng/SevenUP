@@ -1304,3 +1304,15 @@ retained chain is valid and reusable).
     `chargerFunction` in the log (sevenup-dmesg via tmpfs), IsCharging, and temperature. Risk to watch: if the dock
     CHRG provider never registers, the lookup might wait during boot; this is RAM-only, so a hang is recoverable.
     177 tests pass.
+
+- 2026-11-30 (session 4): **CHARGING WORKS on the ported 16.1 kernel (NB4 keep_chrg_lookup), boot-tested.** Fresh
+  DFU, `boot ios16-sshrd` (bundle differs from the NT6 one only in the 4-byte kernel fix): booted, no stall, SSH up
+  (xnu-8792 S8000). Boot log (sevenup-dmesg via tmpfs): `IOAccessoryUSBConnectShim: chargerFunction: ilim=0mA` →
+  `100mA` → `2100mA`, the same sequence as stock. ioreg: IsCharging Yes, ExternalConnected Yes, ExternalChargeCapable
+  Yes, IOAccessoryUSBCurrentLimit 2100, AdapterDetails "usb host" 2100 mA 10 W (FamilyCode 0xE0004000),
+  Power Source Items 6 incl. IOAccessoryPowerSourceItemUSBHost, identical to stock. ChargerConfiguration read 1420
+  (stock snapshot 1400) for the first ~2 min, then 0, while IsCharging stayed Yes and the raw capacity went
+  98 → 99 → 100 over the next 10 min, so it keeps charging; ChargerConfiguration is a PMU setting, not an on/off flag
+  (not interpreted further). Stable about 15 min on one boot (kern.boottime constant across ~25 polls), so KPP is
+  still quiet with the 4-byte change. Temperature not checked by touch this time (user away); no thermal readout in
+  the ramdisk. Copies in diagnostics/. **The charging gap is closed**; NB4's premise for N66 is corrected.
