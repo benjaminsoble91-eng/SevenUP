@@ -10,6 +10,10 @@ protocol SevenUPBackend {
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func survey(target: PortTarget) async throws -> [SurveyRow]
     func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int)
+    /// Engine stages already recorded for this target (state.json), with when they ran.
+    func completedStages(target: PortTarget) async -> [String: Date]
+    /// Extras the engine has recorded as installed.
+    func installedExtras(target: PortTarget) async -> Set<String>
 }
 
 struct BackendError: LocalizedError {
@@ -82,6 +86,9 @@ final class MockBackend: SevenUPBackend {
             SurveyRow(stage: "NT7", driver: "AppleCS35L19Amp", slot: "AppleCS42L81Audio", verdict: .portable),
         ]
     }
+
+    func completedStages(target: PortTarget) async -> [String: Date] { [:] }
+    func installedExtras(target: PortTarget) async -> Set<String> { [] }
 
     func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int) {
         // Real count: "ported": true in profiles/targets/<target>/kernel-stages.json (6 of 14 for n66ap).

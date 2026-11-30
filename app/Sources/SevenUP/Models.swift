@@ -4,6 +4,7 @@ import Foundation
 struct PortTarget: Identifiable, Hashable {
     let id: String          // menu id
     let version: String
+    let kind: String        // what gets booted, shown under the version
     let donor: String
     let status: Status
     let engineBuild: String // build suffix of the engine target folder (board prefix comes from the phone)
@@ -18,14 +19,16 @@ struct PortTarget: Identifiable, Hashable {
 
     /// iPhone 6s Plus. iOS 16 is the ceiling: the A9 iPad 5 never got iPadOS 17.
     static let all: [PortTarget] = [
-        PortTarget(id: "20B82", version: "iOS 16.1", donor: "iPad 5 (iPad6,11)", status: .research, engineBuild: "20B82",
+        PortTarget(id: "20B82", version: "iOS 16.1", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .research, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16"], note: "Installed full system (disk1s8). First boots reach the kernel, then stop."),
-        PortTarget(id: "20B82-sshrd", version: "iOS 16.1 ramdisk", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
+        PortTarget(id: "20B82-sshrd", version: "iOS 16.1", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16-sshrd"], note: "SSH ramdisk with the ported kernel. RAM only."),
-        PortTarget(id: "20H392-kernel", version: "iOS 16.7.16 kernel test", donor: "iPad 5 (iPad6,11)", status: .research,
+        PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .research,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-20H392"],
                    note: "The 16.1 ramdisk with only the 16.7.16 kernel swapped in. RAM only, never booted yet."),
     ]
+
+    var name: String { "\(version) \(kind.lowercased())" }
 
     /// Engine target folder for the detected board: n66ap-20B82 (Samsung) or n66map-20B82 (TSMC).
     func engineTarget(board: String) -> String { "\(board.lowercased())-\(engineBuild)" }
@@ -78,7 +81,10 @@ struct InstallStep: Identifiable, Hashable {
     let title: String
     let detail: String
     let needsPhone: Bool
+    var stage: String = ""          // state.json stage the engine records when this step completes
+    var repeatable = false          // boots: never "done", they show when they last ran
     var state: StepState = .pending
+    var lastRun: Date?
 
     enum StepState: Hashable {
         case pending, running, done
@@ -89,17 +95,17 @@ struct InstallStep: Identifiable, Hashable {
 extension InstallStep {
     /// The A9 (N66) flow as run on 2026-11-30. Each id is the run.sh command line.
     static let pipeline: [InstallStep] = [
-        InstallStep(id: "prepare", title: "Prepare firmware", detail: "Verify and extract the pinned IPSWs", needsPhone: false),
-        InstallStep(id: "kernel-build --through NT7 --package", title: "Build kernel", detail: "Rebuild the ported kernel stage by stage", needsPhone: false),
-        InstallStep(id: "boot-stock-sshrd", title: "Boot stock ramdisk", detail: "iOS 15.8.8 SSH ramdisk over DFU (RAM only)", needsPhone: true),
-        InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and N66 hardware resources", needsPhone: true),
-        InstallStep(id: "build ios16-sshrd --replace", title: "Build installer ramdisk", detail: "Asks for your Mac password once", needsPhone: false),
-        InstallStep(id: "build ios16 --replace", title: "Build boot bundle", detail: "Full-system boot files for disk1s8", needsPhone: false),
-        InstallStep(id: "confirm", title: "Confirm prerequisites", detail: "You type each confirmation (valid 24 h)", needsPhone: false),
-        InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16.1 SSH ramdisk (RAM only)", needsPhone: true),
-        InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume", needsPhone: true),
-        InstallStep(id: "install finalize", title: "Finalize", detail: "Disable the stock kernelcache (kept as .bak)", needsPhone: true),
-        InstallStep(id: "boot ios16", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true),
+        InstallStep(id: "prepare", title: "Prepare firmware", detail: "Verify and extract the pinned IPSWs", needsPhone: false, stage: "resources"),
+        InstallStep(id: "kernel-build --through NT7 --package", title: "Build kernel", detail: "Rebuild the ported kernel stage by stage", needsPhone: false, stage: "kernel"),
+        InstallStep(id: "boot-stock-sshrd", title: "Boot stock ramdisk", detail: "iOS 15.8.8 SSH ramdisk over DFU (RAM only)", needsPhone: true, stage: "boot-stock-sshrd", repeatable: true),
+        InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and N66 hardware resources", needsPhone: true, stage: "capture"),
+        InstallStep(id: "build ios16-sshrd --replace", title: "Build installer ramdisk", detail: "Asks for your Mac password once", needsPhone: false, stage: "build-ios16-sshrd"),
+        InstallStep(id: "build ios16 --replace", title: "Build boot bundle", detail: "Full-system boot files for disk1s8", needsPhone: false, stage: "build-ios16"),
+        InstallStep(id: "confirm", title: "Confirm prerequisites", detail: "You type each confirmation (valid 24 h)", needsPhone: false, stage: "confirmation"),
+        InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16.1 SSH ramdisk (RAM only)", needsPhone: true, stage: "boot-ios16-sshrd", repeatable: true),
+        InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume", needsPhone: true, stage: "install-preboot"),
+        InstallStep(id: "install finalize", title: "Finalize", detail: "Disable the stock kernelcache (kept as .bak)", needsPhone: true, stage: "install-finalize"),
+        InstallStep(id: "boot ios16", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true, stage: "boot-ios16", repeatable: true),
     ]
 }
 

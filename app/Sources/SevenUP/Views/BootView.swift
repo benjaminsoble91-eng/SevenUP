@@ -14,7 +14,7 @@ struct BootView: View {
                     Button(action: model.boot) {
                         HStack {
                             if model.busy { ProgressView().controlSize(.small).tint(.white) }
-                            Text(model.busy ? "Booting…" : "Boot \(model.target.version)")
+                            Text(model.busy ? "Booting…" : "Boot \(model.target.name)")
                                 .font(.title3.weight(.semibold))
                         }
                         .frame(maxWidth: .infinity)
@@ -84,30 +84,35 @@ struct TargetPicker: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             ForEach(PortTarget.all) { target in
+                let selected = model.target == target
                 Button { model.select(target) } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
                             Text(target.version).font(.headline)
-                            Spacer()
+                            Spacer(minLength: 6)
                             Pill(text: target.status.rawValue, color: Theme.color(target.status))
                         }
+                        Text(target.kind).font(.subheadline).foregroundStyle(.primary.opacity(0.85))
                         Text(target.donor).font(.caption).foregroundStyle(.secondary)
-                        Text(target.id).font(.caption.monospaced()).foregroundStyle(.tertiary)
                     }
                     .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(selected ? Theme.accent.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
                     .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(model.target == target ? Theme.accent : Color.secondary.opacity(0.2),
-                                      lineWidth: model.target == target ? 2 : 1))
+                        .strokeBorder(selected ? Theme.accent : Color.secondary.opacity(0.2), lineWidth: selected ? 2 : 1))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                    .animation(.easeInOut(duration: 0.18), value: selected)
                 }
                 .buttonStyle(.plain)
+                .help(target.note)
                 .disabled(target.status == .planned || model.busy)
                 .opacity(target.status == .planned ? 0.5 : 1)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

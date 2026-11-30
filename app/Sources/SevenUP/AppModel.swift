@@ -64,14 +64,29 @@ final class AppModel: ObservableObject {
 
     func refreshTarget() async {
         kernel = await backend.kernelProgress(target: target)
+        await refreshProgress()
         survey = (try? await backend.survey(target: target)) ?? []
+    }
+
+    /// Marks install steps from what the engine has recorded, so the list reflects real progress.
+    func refreshProgress() async {
+        let done = await backend.completedStages(target: target)
+        for index in steps.indices {
+            let ran = done[steps[index].stage]
+            steps[index].lastRun = ran
+            if steps[index].state == .running { continue }
+            if case .failed = steps[index].state { continue }
+            steps[index].state = (ran != nil && !steps[index].repeatable) ? .done : .pending
+        }
+        let installed = await backend.installedExtras(target: target)
+        for index in extras.indices { extras[index].enabled = installed.contains(extras[index].id) }
     }
 
     func select(_ target: PortTarget) {
         guard target != self.target else { return }
         self.target = target
         steps = InstallStep.pipeline
-        append("Switched to \(target.version) (\(target.id))", .info)
+        append("Switched to \(target.name)", .info)
         Task { await refreshTarget() }
     }
 
@@ -89,6 +104,7 @@ final class AppModel: ObservableObject {
             }
             busy = false
             await refreshDevice()
+            await refreshProgress()
         }
     }
 
@@ -104,7 +120,7 @@ final class AppModel: ObservableObject {
             steps[index].state = .running
             do {
                 try await backend.run(step: step, target: target) { line in Task { @MainActor in self.log.append(line) } }
-                steps[index].state = .done
+                steps[index].state = steps[index].repeatable ? .pending : .done
             } catch {
                 steps[index].state = .failed(error.localizedDescription)
                 throw error
@@ -112,9 +128,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Runs the next pending step only. Device-writing steps always need a click.
+    /// The first step still to do: not done, and (for boots) never run.
+    var nextStep: InstallStep? {
+        steps.first { $0.repeatable ? $0.lastRun == nil : $0.state != .done }
+    }
+
+    /// Runs the next step only. Device-writing steps always need a click.
     func runNext() {
-        if let next = steps.first(where: { $0.state != .done }) { runStep(next) }
+        if let next = nextStep { runStep(next) }
     }
 
     func toggle(_ extra: Extra) {

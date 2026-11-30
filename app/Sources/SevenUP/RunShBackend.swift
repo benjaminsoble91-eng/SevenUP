@@ -88,8 +88,15 @@ final class RunShBackend: SevenUPBackend {
             let verdict = (row["verdict"] as? String ?? "").uppercased()
             let kind: SurveyRow.Verdict = verdict.hasPrefix("PORTABLE") ? .portable : verdict.hasPrefix("NATIVE") ? .native
                 : verdict.contains("NEW SLOT") ? .newSlot : verdict.hasPrefix("BLOCK") ? .blocked : .unknown
-            func short(_ key: String) -> String { (row[key] as? String ?? "").components(separatedBy: ".").last ?? "" }
-            return SurveyRow(stage: row["stage"] as? String ?? "?", driver: short("donor"), slot: short("slot"), verdict: kind)
+            func short(_ key: String) -> String? {
+                guard let name = row[key] as? String else { return nil }
+                for prefix in ["com.apple.driver.", "com.apple.iokit.", "com.apple."] where name.hasPrefix(prefix) {
+                    return String(name.dropFirst(prefix.count))
+                }
+                return name
+            }
+            return SurveyRow(stage: row["stage"] as? String ?? "?", driver: short("donor") ?? "?",
+                             slot: short("slot") ?? "personality swap", verdict: kind)
         }
     }
 
@@ -100,6 +107,31 @@ final class RunShBackend: SevenUPBackend {
               let stages = json["stages"] as? [[String: Any]] else { return (0, 0) }
         let ported = stages.filter { ($0["ported"] as? Bool) ?? ($0["base"] != nil) }.count
         return (ported, stages.count)
+    }
+
+    private func state(_ target: PortTarget) -> [String: [String: Any]] {
+        let url = root.appendingPathComponent("work/targets/\(target.engineTarget(board: board))/state.json")
+        guard let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return json["stages"] as? [String: [String: Any]] ?? [:]
+    }
+
+    func completedStages(target: PortTarget) async -> [String: Date] {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var out: [String: Date] = [:]
+        for (name, record) in state(target) {
+            if let at = record["at"] as? String { out[name] = iso.date(from: at) ?? Date.distantPast }
+        }
+        return out
+    }
+
+    func installedExtras(target: PortTarget) async -> Set<String> {
+        let stages = state(target)
+        var out = Set<String>()
+        if (stages["install-patches"]?["ssh"] as? Bool) == true { out.insert("ssh") }
+        if stages["install-trollstore"] != nil { out.insert("trollstore") }
+        return out
     }
 
     // MARK: engine process in a pseudo-terminal

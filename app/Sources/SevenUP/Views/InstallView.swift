@@ -3,20 +3,28 @@ import SwiftUI
 struct InstallView: View {
     @EnvironmentObject var model: AppModel
 
-    var doneCount: Int { model.steps.filter { $0.state == .done }.count }
+    private var counted: [InstallStep] { model.steps.filter { !$0.repeatable } }
+    var doneCount: Int { counted.filter { $0.state == .done }.count }
 
     var body: some View {
-        Screen(title: "Install", subtitle: "One-time setup for \(model.target.version). Every step that writes to the phone asks first.") {
+        Screen(title: "Install", subtitle: "One-time setup for \(model.target.version). Every step that changes the phone asks first.") {
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("\(doneCount) of \(model.steps.count) steps").font(.headline)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(doneCount) of \(counted.count) setup steps done").font(.headline)
+                            Text(model.nextStep.map { "Next: \($0.title)" } ?? "Everything is set up. Boot from the Boot screen.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
                         Spacer()
-                        Button(doneCount == model.steps.count ? "All done" : "Run next step", action: model.runNext)
-                            .buttonStyle(.borderedProminent).tint(Theme.accent)
-                            .disabled(model.busy || doneCount == model.steps.count)
+                        if let next = model.nextStep {
+                            Button("Run \(next.title.lowercased())", action: model.runNext)
+                                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                                .disabled(model.busy)
+                        }
                     }
-                    ProgressView(value: Double(doneCount), total: Double(model.steps.count)).tint(Theme.accent)
+                    ProgressView(value: Double(doneCount), total: Double(max(counted.count, 1))).tint(Theme.accent)
+                        .animation(.easeInOut(duration: 0.3), value: doneCount)
                 }
             }
 
@@ -30,7 +38,7 @@ struct InstallView: View {
             }
 
             Card {
-                Label("Requirements: iPhone 6s Plus (A1634 · iPhone8,2) on a fresh, activated iOS 15.8.8 with no passcode. Your saved blobs are never touched.",
+                Label("Needs an iPhone 6s Plus (A1634 · iPhone8,2) on a freshly restored, activated iOS 15.8.8 with no passcode. Your saved blobs are never touched.",
                       systemImage: "checklist")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -55,19 +63,36 @@ struct StepRow: View {
                 if case .failed(let message) = step.state {
                     Text(message).font(.callout).foregroundStyle(Theme.bad)
                 }
-                Text("run.sh \(step.id)").font(.caption.monospaced()).foregroundStyle(.tertiary)
+                HStack(spacing: 10) {
+                    Text("run.sh \(step.id)").font(.caption.monospaced()).foregroundStyle(.tertiary)
+                    if let when = step.lastRun {
+                        Text(step.repeatable ? "Last run \(when.formatted(.relative(presentation: .named)))"
+                                             : "Done \(when.formatted(.relative(presentation: .named)))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
             Spacer()
-            if step.state != .done {
-                Button(step.state == .pending ? "Run" : "Retry") { model.runStep(step) }
-                    .disabled(model.busy)
-            }
+            Button(label) { model.runStep(step) }
+                .disabled(model.busy || step.state == .running)
+                .opacity(step.state == .done ? 0.7 : 1)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
+    private var label: String {
+        switch step.state {
+        case .failed: return "Retry"
+        case .done: return "Run again"
+        default: return step.repeatable && step.lastRun != nil ? "Run again" : "Run"
+        }
+    }
+
     @ViewBuilder var badge: some View {
         switch step.state {
+        case .pending where step.repeatable && step.lastRun != nil:
+            Image(systemName: "arrow.clockwise.circle.fill").font(.title2).foregroundStyle(Theme.accent.opacity(0.85))
+                .help("Boots are repeated every time; this one has run before.")
         case .pending:
             Text("\(number)").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 .frame(width: 26, height: 26).background(Circle().strokeBorder(.quaternary))

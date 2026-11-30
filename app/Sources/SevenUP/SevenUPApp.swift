@@ -32,7 +32,9 @@ enum AppSection: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
-    @State private var section: AppSection? = .boot
+    // SEVENUP_SECTION=install (etc.) opens a screen directly: used for screenshots during development.
+    @State private var section: AppSection? = ProcessInfo.processInfo.environment["SEVENUP_SECTION"]
+        .flatMap { name in AppSection.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } } ?? .boot
 
     var body: some View {
         NavigationSplitView {
@@ -74,7 +76,7 @@ struct SidebarFooter: View {
                 .foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text("SevenUP").fontWeight(.bold)
-                Text("\(model.target.version) · \(model.target.status.rawValue)")
+                Text("\(model.target.version) · \(model.target.kind)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()

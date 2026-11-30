@@ -23,12 +23,15 @@ struct ExtrasView: View {
                             Text(extra.detail).font(.callout).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Toggle("", isOn: Binding(get: { extra.enabled }, set: { _ in model.toggle(extra) }))
-                            .toggleStyle(.switch)
-                            .labelsHidden()
-                            .disabled(!extra.available || model.busy)
+                        if extra.available {
+                            Toggle("", isOn: Binding(get: { extra.enabled }, set: { _ in model.toggle(extra) }))
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                                .disabled(model.busy)
+                        }
                     }
                 }
+                .opacity(extra.available ? 1 : 0.6)
             }
         }
     }

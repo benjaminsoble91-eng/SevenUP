@@ -4,7 +4,7 @@ struct ResearchView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        Screen(title: "Research", subtitle: "Porting progress for \(model.target.version) (\(model.target.id)).") {
+        Screen(title: "Research", subtitle: "Porting progress for \(model.target.version).") {
             HStack(spacing: 12) {
                 stat("Kernel stages", "\(model.kernel.ported)/\(model.kernel.total)",
                      model.kernel.total > 0 && model.kernel.ported == model.kernel.total ? Theme.good : Theme.warn)
@@ -42,7 +42,7 @@ struct ResearchView: View {
             }
 
             Card {
-                Label("Survey reads the iPad kernel and checks whether each iPhone driver can still be transplanted. Results come from work/targets/<board>-\(model.target.id)/survey.json (n66ap or n66map) once wired up.",
+                Label("The survey reads the iPad kernel and checks that each iPhone driver can still be moved into it. Run it again after changing the target build.",
                       systemImage: "magnifyingglass")
                     .font(.callout).foregroundStyle(.secondary)
             }
