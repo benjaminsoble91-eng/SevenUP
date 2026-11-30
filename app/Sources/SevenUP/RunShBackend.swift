@@ -71,7 +71,8 @@ final class RunShBackend: SevenUPBackend {
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
         switch (extra.id, enabled) {
         case ("assistive-touch", true): try await engine(target, ["assistive-touch"], log: log)
-        case ("trollstore", true): try await engine(target, ["install", "trollstore"], log: log)
+        case ("trollstore", true):
+            try await engine(target, ["install", "trollstore", "--host-app", extra.choice ?? "Tips"], log: log)
         case ("ssh", _): throw BackendError(message: "Full-system SSH is chosen during Install (the installer asks).")
         default: throw BackendError(message: "\(extra.title) can't be \(enabled ? "installed" : "removed") from the app yet.")
         }

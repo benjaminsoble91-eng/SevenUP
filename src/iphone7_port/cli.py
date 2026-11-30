@@ -102,6 +102,7 @@ def parser():
     install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
     install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system', 'system-role-placeholder', 'backboardd-proximity-patch', 'backboardd-proximity-restore', 'virtualaudio-haptics-patch', 'virtualaudio-haptics-restore'], default='all')
     install.add_argument('--port', type=int, default=2222)
+    install.add_argument('--host-app', default='Tips', help='trollstore: removable Apple app that hosts the persistence helper')
     install.add_argument('--existing-forward', action='store_true')
     install.add_argument('--without-ssh', action='store_true', help='Do not install the optional full-system SSH server')
     return root
@@ -235,7 +236,7 @@ def main(argv=None):
             if args.step == 'trollstore':
                 ssh = InstallSSH(project, args.port)
                 with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
-                    install_trollstore(project, ssh)
+                    install_trollstore(project, ssh, args.host_app)
                 return 0
             if args.step == 'reclaim-stock-system':
                 ssh = InstallSSH(project, args.port)

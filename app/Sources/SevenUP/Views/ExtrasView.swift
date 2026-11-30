@@ -21,6 +21,17 @@ struct ExtrasView: View {
                                 if ["home-button", "jailbreak"].contains(extra.id) { Pill(text: "Modifies system files", color: Theme.warn) }
                             }
                             Text(extra.detail).font(.callout).foregroundStyle(.secondary)
+                            if !extra.choices.isEmpty && extra.available {
+                                Picker(extra.choiceLabel, selection: Binding(get: { extra.choice ?? extra.choices[0] },
+                                                                             set: { model.setChoice(extra, $0) })) {
+                                    ForEach(extra.choices, id: \.self) { Text($0).tag($0) }
+                                }
+                                .pickerStyle(.menu)
+                                .fixedSize()
+                                .disabled(extra.enabled || model.busy)
+                                .help(extra.enabled ? "Installed. Pick before enabling." : "Choose before turning it on")
+                                .padding(.top, 4)
+                            }
                         }
                         Spacer()
                         if extra.available {

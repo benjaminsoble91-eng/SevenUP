@@ -394,6 +394,11 @@ final class AppModel: ObservableObject {
         if let next = nextStep { runStep(next) }
     }
 
+    func setChoice(_ extra: Extra, _ choice: String) {
+        guard let index = extras.firstIndex(where: { $0.id == extra.id }) else { return }
+        extras[index].choice = choice
+    }
+
     func toggle(_ extra: Extra) {
         guard let index = extras.firstIndex(where: { $0.id == extra.id }) else { return }
         let enable = !extras[index].enabled

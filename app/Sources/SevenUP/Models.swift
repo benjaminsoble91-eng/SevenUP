@@ -127,12 +127,19 @@ struct Extra: Identifiable, Hashable {
     let symbol: String
     var available: Bool
     var enabled: Bool = false
+    /// Options the user picks before enabling (TrollStore: which app hosts the helper). Empty = no picker.
+    var choices: [String] = []
+    var choice: String? = nil
+    var choiceLabel: String = ""
 }
 
 extension Extra {
     static let all: [Extra] = [
         Extra(id: "assistive-touch", title: "AssistiveTouch", detail: "Floating Home button, handy if the physical one acts up on the port.", symbol: "circle.circle", available: true),
-        Extra(id: "trollstore", title: "TrollStore helper", detail: "Persistence helper installed into Tips. Original kept as Tips.bak. Boot the iOS 16.1 SSH ramdisk first; then boot iOS and open Tips.", symbol: "shippingbox", available: true),
+        Extra(id: "trollstore", title: "TrollStore helper",
+              detail: "Persistence helper installed into the app you pick; its original is kept as a .bak. Boot the iOS 16.1 SSH ramdisk first, then boot iOS and open that app.",
+              symbol: "shippingbox", available: true,
+              choices: ["Tips", "Stocks", "Weather", "Measure", "Compass", "Voice Memos"], choice: "Tips", choiceLabel: "Host app"),
         Extra(id: "jailbreak", title: "Jailbreak (checkm8)", detail: "Rootful Procursus bootstrap, Sileo and ElleKit on the port's system volume. Backed up first; uninstall removes it.", symbol: "lock.open", available: false),
         Extra(id: "ssh", title: "Full-system SSH", detail: "Keep root SSH over USB enabled after install.", symbol: "terminal", available: true),
     ]

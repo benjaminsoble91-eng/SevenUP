@@ -2201,3 +2201,8 @@ Not built yet; nothing about NT7 has run on the phone.
   (test added); the app's TrollStore description says so. Tips is present at
   /private/var/containers/Bundle/Application/<uuid>/Tips.app, where `install trollstore` looks. Not yet run from the
   ramdisk (open question: Data access with the user's passcode set).
+- 2026-11-30 (session 6): TrollStore helper host is now selectable (user request). Engine:
+  `install trollstore --host-app <Tips|Stocks|Weather|Measure|Compass|Voice Memos>` (default Tips); the search and
+  path checks are per app (bundle + executable), the original executable is kept as `<exe>.bak`, the chosen app is
+  recorded in state. Unknown apps are refused before any device command. App: Extras → TrollStore helper has a
+  "Host app" picker (locked once installed). 246 tests pass.

@@ -97,3 +97,39 @@ class TrollStoreTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class HostAppTests(unittest.TestCase):
+    def test_search_finds_only_the_chosen_app(self):
+        from iphone7_port.trollstore import host_search_script, host_pattern
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp).resolve() / 'Application'
+            for bundle, exe in (('Tips.app', 'Tips'), ('VoiceMemos.app', 'VoiceMemos')):
+                path = base / UUID / bundle / exe
+                path.parent.mkdir(parents=True)
+                path.write_bytes(b'x')
+            result = subprocess.run(['/bin/sh', '-eu'], input=host_search_script('Voice Memos', str(base)),
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), str(base / UUID / 'VoiceMemos.app/VoiceMemos'))
+        self.assertIsNotNone(host_pattern('Stocks').fullmatch(BASE + '/' + UUID + '/Stocks.app/Stocks'))
+        self.assertIsNone(host_pattern('Stocks').fullmatch(BASE + '/' + UUID + '/Tips.app/Tips'))
+
+    def test_unknown_host_app_is_refused_before_touching_the_phone(self):
+        from iphone7_port.core import PortError
+        ssh = Mock()
+        with self.assertRaises(PortError):
+            install_trollstore(Mock(), ssh, 'Settings')
+        ssh.run.assert_not_called()
+        ssh.script.assert_not_called()
+
+    def test_installer_records_the_chosen_app(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            p, ssh = TrollStoreTests.project(self, temp), Mock()
+            executable = BASE + '/' + UUID + '/Stocks.app/Stocks'
+            ssh.run.return_value = '/dev/disk1s2 on /mnt2 (apfs, local)\n'
+            ssh.script.side_effect = [executable + '\n', '', '']
+            with patch('iphone7_port.trollstore.verify_ramdisk'), patch('iphone7_port.trollstore.download_helper',
+                                                                      return_value=Path(temp) / 'helper'):
+                self.assertTrue(install_trollstore(p, ssh, 'Stocks'))
+            self.assertEqual(p.read_state()['stages']['install-trollstore']['app'], 'Stocks')
