@@ -56,6 +56,8 @@ final class AppModel: ObservableObject {
     }
 
     func refreshDevice() async {
+        // Never poll USB while the engine works: an irecovery query during checkm8 or an upload can break it.
+        guard !busy else { return }
         let state = await backend.deviceState()
         if state != device { device = state }
     }
