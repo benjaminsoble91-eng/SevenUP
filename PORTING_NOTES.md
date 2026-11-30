@@ -1623,3 +1623,15 @@ Not built yet; nothing about NT7 has run on the phone.
   Output `output/.../ios16-sshrd-kernel-n66ap-20H392/`, differs from `ios16-sshrd` only in the kernel. Boot with
   `boot ios16-sshrd --kernel-from n66ap-20H392` (plan verified). No admin dialog: the 16.1 ramdisk only provides
   SSH; a 16.7.16 kernel with a 16.1 userland ramdisk is a kernel test, not the final 16.7.16 SSHRD.
+- 2026-11-30 (session 4, overnight): **Boot logger for the hung full boot (phone-free, not yet installed).**
+  Upstream says a first full boot shows migration status text (PM1) and brings up USB/SSH; we got a blank backlit
+  screen and no USB, so userland stops between the display handoff and USB. The installed with-ssh variant already
+  has launchd job `com.jmx.ios16.ssh1.capture` running `/bin/sh /usr/local/libexec/ssh1/capture.sh` (ioreg/ps to
+  /private/var/log at 20 s and 60 s), so its logs may already exist on Data (read-only Data mount from the 16.1
+  SSHRD hung; try again with a longer wait, or mount_filesystems). New `bootlog install|remove|fetch`: replaces only
+  that shell script (original kept as capture.sh.bak; its hash must match the with-ssh manifest) with `exec
+  /usr/local/bin/sevenup-bootlog`, a C logger (tools/statfs/sevenup-bootlog.c, ad-hoc signed like the other helpers;
+  the iPad rootfs lacks mkdir/date/sync) that remounts Preboot rw and writes dmesg/ps/mount snapshots at
+  2…600 s (+ ioreg at 20/60 s) to `/private/preboot/sevenup-bootlog/` and /private/var/log. The signed launchd
+  cache is untouched. `fetch` mounts Preboot read-only from the SSHRD and copies the folder to diagnostics/.
+  Caveat: it only helps if launchd gets as far as starting LaunchDaemons (backboardd taking the screen suggests so).

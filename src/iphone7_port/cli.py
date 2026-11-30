@@ -83,6 +83,10 @@ def parser():
     stock_boot.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222)')
     stock_boot.add_argument('--no-ssh-wait', action='store_true', help='Send the boot commands but do not wait for SSH')
     stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
+    bootlog = commands.add_parser('bootlog', help='Research (n66): boot-time logger for the full system (install / remove in the 16.1 SSHRD; fetch after a boot attempt)')
+    bootlog.add_argument('action', choices=['install', 'remove', 'fetch'])
+    bootlog.add_argument('--port', type=int, default=2222)
+    bootlog.add_argument('--existing-forward', action='store_true')
     commands.add_parser('prepare-install', help='Prepare root.dmg, both Cryptex archives and rootfs fixes from firmware and captured stock files; no phone action')
     commands.add_parser('prepare-rootfs-patches', aliases=['import-rootfs-patches'], help='Reconstruct rootfs fixes from bundled recipes, IPSWs and captured stock files; no phone action')
     install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
@@ -206,6 +210,11 @@ def main(argv=None):
         elif args.command in ('prepare-rootfs-patches', 'import-rootfs-patches'):
             with installation_lock(project):
                 prepare_patches(project)
+        elif args.command == 'bootlog':
+            from .bootlog import install_bootlog, remove_bootlog, fetch_bootlog
+            ssh = InstallSSH(project, args.port)
+            with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                {'install': install_bootlog, 'remove': remove_bootlog, 'fetch': fetch_bootlog}[args.action](project, ssh)
         elif args.command == 'install':
             # Check all host inputs before opening a device connection or
             # offering any destructive action.
