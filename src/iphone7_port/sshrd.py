@@ -785,6 +785,20 @@ def panic_reboot_boot_args(arguments: str) -> str:
     return ' '.join(w for w in words if w not in (debug[0], 'panic-wait-forever=1', 'wdt=-1'))
 
 
+def panic_hold_boot_args(arguments: str) -> str:
+    """H7 research: only debug= removed. panic-wait-forever=1 keeps a panic on screen (no reboot), and without the
+    debugger flags the kernel prints the panic text instead of blanking the screen (what we saw with debug=0x2014e)."""
+    words = arguments.split()
+    debug = [w for w in words if w.startswith('debug=')]
+    require(len(debug) == 1 and words.count('panic-wait-forever=1') == 1,
+            'The ramdisk boot arguments do not carry exactly one debug= and panic-wait-forever=1.')
+    return ' '.join(w for w in words if w != debug[0])
+
+
+def build_panic_hold_chain(project: Project, chain: Path, ticket: bytes) -> Path:
+    return build_variant_chain(project, chain, ticket, 'panic-hold', panic_hold_boot_args(project.profile['ramdisk_boot_args']))
+
+
 def build_watchdog_chain(project: Project, chain: Path, ticket: bytes) -> Path:
     """Reboot experiment: the retained stock iBSS plus an iBEC re-patched from the retained plaintext without wdt=-1.
     Kept apart from stock-sshrd-chain; needs no phone."""
@@ -1020,11 +1034,11 @@ def restore_sep_image(project: Project) -> Path:
 
 
 def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False, with_sep=False,
-                     with_rsep=False, panic_reboot=False):
+                     with_rsep=False, panic_reboot=False, panic_hold=False):
     """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
     bundle, record, ticket = check_stock_sshrd(project)
     chain = check_stock_chain(project, ticket)
-    require(not (keep_watchdog and panic_reboot), 'Use --keep-watchdog or --panic-reboot, not both.')
+    require(sum((keep_watchdog, panic_reboot, panic_hold)) <= 1, 'Use only one of --keep-watchdog, --panic-reboot, --panic-hold.')
     if keep_watchdog:
         require(chain is not None, 'Boot the plain stock SSHRD once first (it decrypts and keeps the stock iBEC).')
         chain = build_watchdog_chain(project, chain, ticket)
@@ -1033,6 +1047,10 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, 
         require(chain is not None, 'Boot the plain stock SSHRD once first (it decrypts and keeps the stock iBEC).')
         chain = build_panic_reboot_chain(project, chain, ticket)
         say('Research (H7): a kernel panic reboots (no debug=, panic-wait-forever=1 or wdt=-1).', 'warning')
+    if panic_hold:
+        require(chain is not None, 'Boot the plain stock SSHRD once first (it decrypts and keeps the stock iBEC).')
+        chain = build_panic_hold_chain(project, chain, ticket)
+        say('Research (H7): a kernel panic stays on screen (debug= removed; panic-wait-forever=1 kept).', 'warning')
     for name in ('iBSS', 'iBEC'):
         payload = resource(project, 'iphone7_bootstrap', name).read_bytes()
         require(im4p_type(payload) == name.lower(), f'The stock {name} resource has the wrong IM4P type.')
@@ -1070,7 +1088,7 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, 
         chain = build_stock_chain(project, ticket)
     project.run([project.tool('gaster'), 'reset'], private=True)
     run_boot_steps(project, ecid, stock_boot_sequence(bundle, chain, identity['CPID'], sep=sep))
-    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'keep_watchdog': keep_watchdog, 'panic_reboot': panic_reboot,
+    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'keep_watchdog': keep_watchdog, 'panic_reboot': panic_reboot, 'panic_hold': panic_hold,
                                         'bundle_ticket_sha256': record['ticket_sha256']})
     say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')
     if not wait_ssh:

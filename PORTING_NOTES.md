@@ -1894,3 +1894,6 @@ Not built yet; nothing about NT7 has run on the phone.
   the 16.1 bundles sign everything with the phone's ticket (4e906349…) and hang at the same step, so it is not the whole
   cause; (b) `ap-manifest` and `/chosen/boot-object-manifests` are empty, but the stock iBEC never references them, so
   empty is normal for iOS 15 iBoot on A9.
+- 2026-11-30 (session 6): `boot-stock-sshrd --panic-hold` (user OK'd): iBEC boot args with only `debug=` removed →
+  `rd=md0 cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1`, so a panic should stay on screen
+  with its text (with debug=0x2014e the screen went blank). Output `stock-sshrd-chain-panic-hold/`. 219 tests pass.
