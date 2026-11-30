@@ -1593,3 +1593,12 @@ Not built yet; nothing about NT7 has run on the phone.
   `SevenUPReclaimed`, which must land in slot 1 so the 16.1 volume still becomes disk1s8 (APFS fills the lowest
   free slot); disk1s2–disk1s7 must be unchanged. `inventory()` accepts slot 1 = that placeholder (by name and no
   role). finalize already tolerates a missing System kernelcache (the Preboot copy is renamed).
+- 2026-11-30 (session 4): **Reclaim, first attempt: my APFS slot assumption was wrong (caught by the check).**
+  `apfs_deletefs /dev/disk1s1` succeeded (stock System, UUID 61706673-7575-6964-0001-766F6C756E00). The empty
+  placeholder then landed in **disk1s8**, not the free slot 1: on this container APFS appends new volumes rather
+  than filling holes. The check stopped before anything else; layout was disk1s2–s7 stock (unchanged) + disk1s8
+  `SevenUPReclaimed` (empty, role 0). Redesign: no placeholder. Slot 1 stays empty; `inventory()` accepts a missing
+  slot 1 (stock roles 2–7 still exact), and `verify_ramdisk()` accepts it only when `reclaim-stock-system` is recorded
+  for this container UUID. The reclaim step resumes an interrupted attempt by deleting only that exact empty
+  placeholder (name + role 0, only volume ≥ 8). install_rootfs checks use `stock_slots()`; finalize renames only the
+  Preboot kernelcache when reclaimed. Upstream already relies on delete-disk1s8-then-recreate giving disk1s8 again.

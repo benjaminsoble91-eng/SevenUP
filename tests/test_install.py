@@ -403,12 +403,29 @@ if __name__ == '__main__':
 
 
 class ReclaimLayoutTests(unittest.TestCase):
-    def test_placeholder_slot_is_accepted_only_by_name_and_no_role(self):
-        from iphone7_port.install import is_placeholder, PLACEHOLDER
-        self.assertTrue(is_placeholder({'name': PLACEHOLDER, 'role': None}))
-        self.assertTrue(is_placeholder({'name': PLACEHOLDER, 'role': 0}))
-        self.assertFalse(is_placeholder({'name': PLACEHOLDER, 'role': 1}))
-        self.assertFalse(is_placeholder({'name': 'System', 'role': None}))
+    def info(self, slots):
+        return {'uuid': 'C', 'volumes': {n: {'device': f'/dev/disk1s{n}', 'role': r} for n, r in slots.items()}}
+
+    def test_stock_slots_follow_slot_1(self):
+        from iphone7_port.install import stock_slots
+        full = dict(zip(range(1, 8), [1, 64, 256, 128, 320, 16, 192]))
+        self.assertEqual(stock_slots(self.info(full)), set(range(1, 8)))
+        del full[1]
+        self.assertEqual(stock_slots(self.info(full)), set(range(2, 8)))
+
+    def test_missing_system_requires_a_recorded_reclaim_for_this_container(self):
+        from iphone7_port.install import require_known_layout
+        from iphone7_port.core import PortError
+        slots = dict(zip(range(2, 8), [64, 256, 128, 320, 16, 192]))
+        class P:
+            def __init__(self, stages): self.stages = stages
+            def read_state(self): return {'stages': self.stages}
+        with self.assertRaises(PortError):
+            require_known_layout(P({}), self.info(slots))
+        with self.assertRaises(PortError):
+            require_known_layout(P({'reclaim-stock-system': {'container_uuid': 'OTHER'}}), self.info(slots))
+        require_known_layout(P({'reclaim-stock-system': {'container_uuid': 'C'}}), self.info(slots))
+        require_known_layout(P({}), self.info({1: 1, **slots}))
 
     def test_cli_offers_the_reclaim_step(self):
         from pathlib import Path
