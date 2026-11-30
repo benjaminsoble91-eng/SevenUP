@@ -1645,3 +1645,11 @@ Not built yet; nothing about NT7 has run on the phone.
      keystore messages?). 2. `bootlog install`, boot full, `bootlog fetch` (works only if launchd gets past mounts).
   Also noted: the reclaim left no role-1 (System) volume; upstream always had one, so check whether launchd's fstab
   phase cares (the DT system-vol entry names role 1).
+- 2026-11-30 (session 4): **User decision: try to keep the SEP before going SEP-less.** SEP kexts (bundle versions
+  identical, code sizes 15.8.8 N66 → 16.1 iPad 5 __TEXT_EXEC): SEPManager 212656 → 219152 (+6496), SEPKeyStore
+  204556 → 210200 (+5644), SEPCredentialManager 209192 → 244580 (+35388), MesaSEPDriver +912, SEPGenericTransfer
+  equal, SSE +3104. The iPhone 7 port runs an older SEP with the same 16.1 kernel family and works, so first
+  find where it fails. Plan: (1) 16.1 SSHRD: SEP boot messages in `sevenup-dmesg`, then a background Data mount
+  while reading the log; (2) if the SEP never boots: loading order / DT flags; (3) if it boots but keystore traffic
+  fails: transplant the N66 15.8.8 SEP kexts (SEPManager, SEPKeyStore, ...) into the 16.1 kernel like NT1–NT7;
+  (4) only then SEP-less (loses passcode/Touch ID/Apple Pay/Data encryption; see the yigitzra1n notes).
