@@ -1602,3 +1602,8 @@ Not built yet; nothing about NT7 has run on the phone.
   for this container UUID. The reclaim step resumes an interrupted attempt by deleting only that exact empty
   placeholder (name + role 0, only volume ≥ 8). install_rootfs checks use `stock_slots()`; finalize renames only the
   Preboot kernelcache when reclaimed. Upstream already relies on delete-disk1s8-then-recreate giving disk1s8 again.
+- 2026-11-30 (session 4): **iOS 16.1 INSTALLED on the 6s Plus (disk1s8).** Reclaim resume removed the empty
+  placeholder; free 13.48 GiB. `install all`: disk1s8 `Xystem` created, root.dmg uploaded (~25 MB/s) and inverted,
+  system/app Cryptexes extracted, rootfs patches + full-system SSH (host key generated on-device), Preboot Cryptex
+  paths. `install finalize`: the Preboot stock kernelcache renamed to .bak (no System copy: reclaimed). Next: DFU
+  and `boot ios16` (NT7 kernel raw 59cc575b..., captured SEP). First boot migrates Data.
