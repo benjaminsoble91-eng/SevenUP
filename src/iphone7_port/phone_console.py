@@ -112,7 +112,9 @@ class Console:
 
     # output -------------------------------------------------------------------------------------------------
     def line(self, text: str, partial=False):
-        self.last_line, self.last_data = text, time.time()
+        self.last_data = time.time()
+        if text.strip():
+            self.last_line = text
         self.file.write(('[partial] ' if partial else '') + text + '\n'); self.file.flush()
         print(f'{"P" if partial else "K"}\t{text}' if self.fmt == 'app' else text, flush=True)
 

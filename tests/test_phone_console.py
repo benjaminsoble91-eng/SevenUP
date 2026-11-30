@@ -89,3 +89,18 @@ class ConsoleSessionTests(unittest.TestCase):
             c.file.close()
             saved = c.path.read_text()
             self.assertIn('line 6', saved); self.assertIn('[partial] [   7.000]: SEP/OS is al', saved)
+
+
+class ConsoleLastLineTests(unittest.TestCase):
+    def test_blank_lines_do_not_replace_the_last_line(self):
+        import io, tempfile
+        from contextlib import redirect_stdout
+        from pathlib import Path
+        from types import SimpleNamespace
+        from iphone7_port.phone_console import Console
+        with tempfile.TemporaryDirectory() as tmp:
+            c = Console(SimpleNamespace(work=Path(tmp), tool=lambda n: n), 2222, 'app', 0.25)
+            with redirect_stdout(io.StringIO()):
+                c.line('[ 79.1]: real line'); c.line('')
+            self.assertEqual(c.last_line, '[ 79.1]: real line')
+            c.file.close()

@@ -1852,3 +1852,13 @@ Not built yet; nothing about NT7 has run on the phone.
   2223 (no clash with 2222). Tests: `tests/test_phone_console.py` (diff logic + a simulated session whose fake phone
   dies mid-snapshot). 217 pass; app builds with no warnings. Verified without the phone only (preview screenshots;
   the real engine waits and cleans up). Same limit as before: anything printed after USB dies can't arrive this way.
+- 2026-11-30 (session 6): **H7 CONFIRMED for CoreAnalyticsHub: the "freeze" is a kernel panic.**
+  `boot-stock-sshrd --panic-reboot` (`kern.bootargs` = `rd=md0 cs_enforcement_disable=1 -v keepsyms=1 panic=0`),
+  live console running (first real-phone run: helper copied to /mnt9, streaming fine). One-entry probe of
+  CoreAnalyticsHub at 13:52:28 → SSH dropped at once → **the phone came back by itself in Recovery mode at 13:52:35**
+  (~6 s), instead of the backlit-blank freeze seen with `debug=0x2014e panic-wait-forever=1 wdt=-1`. So these freezes
+  are panics that our usual boot args hold silently. The console got nothing after 13:52:15 (the panic printed
+  nothing over USB first), as expected. Recovery iBoot (iBoot-7459.140.15 RELEASE) does not answer `printenv` over
+  the irecovery shell, so the panic string has to come from `nvram -p` on the next stock SSHRD boot (not yet read).
+  Console fix: blank kernel lines no longer replace the reported last line. Log:
+  `docs/diagnostics/console-h7-coreanalyticshub-20261130.log`.
