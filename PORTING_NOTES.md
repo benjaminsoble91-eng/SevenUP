@@ -2206,3 +2206,10 @@ Not built yet; nothing about NT7 has run on the phone.
   path checks are per app (bundle + executable), the original executable is kept as `<exe>.bak`, the chosen app is
   recorded in state. Unknown apps are refused before any device command. App: Extras → TrollStore helper has a
   "Host app" picker (locked once installed). 246 tests pass.
+- 2026-11-30 (session 6): **Removable Apple apps crash at launch** (user: "system apps won't open"). Crash reports
+  (summary: docs/diagnostics/fullboot-16.1-first-run/app-crashes/summary.txt; raw .ips kept off the repo, they carry
+  device identifiers): DYLD "Symbol missing", e.g. Tips → `_TPSTipURLSchemeKey` (TipsCore), Stocks + StocksWidget →
+  StocksCore Swift symbol, Calendar (MobileCal) → `_CalendarModelSelectedOccurrenceChangedNotification` (EventKitUI).
+  All from `/private/var/containers/Bundle/Application/*` (Data). Cause: these are iOS 15.8.8 builds of the removable
+  apps left on the preserved Data volume, now linked against iOS 16.1 frameworks. Fix in progress: install the 16.1
+  builds of the removable apps.
