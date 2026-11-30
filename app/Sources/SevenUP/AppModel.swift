@@ -22,6 +22,12 @@ final class AppModel: ObservableObject {
     @Published var consoleLoss: ConsoleLoss?
     @Published var consoleFile: String?
     private var consoleTask: Task<Void, Never>?
+    /// Where the Console's lines come from (the app's own session, or the newest session file on disk).
+    @Published var consoleSource: ConsoleSource = .none
+    private var follower: Task<Void, Never>?
+    private var followedURL: URL?
+    private var followedOffset: UInt64 = 0
+    private var followLeftover = Data()
     static let consoleLimit = 20_000
     /// The last state the phone was seen in (not .none). When it vanishes (frozen after a boot, or mid-DFU), this
     /// still tells which DFU timing fits.
@@ -73,6 +79,13 @@ final class AppModel: ObservableObject {
         // Quitting stops the console engine (it also exits by itself if the app disappears).
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stopConsole() }
+        }
+        // Show console sessions started anywhere (terminal included) whenever the app isn't running its own.
+        follower = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.followConsoleFiles()
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
         }
         // Development only: SEVENUP_DEMO_STATE=console starts the console at launch (either backend; read-only).
         if ProcessInfo.processInfo.environment["SEVENUP_DEMO_STATE"] == "console" { startConsole() }
@@ -213,6 +226,7 @@ final class AppModel: ObservableObject {
         guard consoleTask == nil else { return }
         consoleState = .waiting
         consoleLoss = nil
+        consoleSource = .app
         appendConsole("Console started", .status)
         consoleTask = Task { [weak self] in
             guard let self else { return }
@@ -236,13 +250,15 @@ final class AppModel: ObservableObject {
         appendConsole("Console stopped", .status)
     }
 
-    func receiveConsole(_ record: ConsoleRecord) {
+    /// `quiet`: replaying a saved session (no Log entries for old events).
+    func receiveConsole(_ record: ConsoleRecord, date: Date = Date(), quiet: Bool = false) {
         switch record {
         case .line(let text):
+            guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
             if consoleState != .live { consoleState = .live }
-            appendConsole(text, .kernel)
+            appendConsole(text, .kernel, date)
         case .partial(let text):
-            appendConsole(text, .partial)
+            appendConsole(text, .partial, date)
         case .status(let state, let text):
             switch state {
             case "file": consoleFile = text; return
@@ -250,19 +266,66 @@ final class AppModel: ObservableObject {
             case "connected": consoleState = .live; consoleLoss = nil
             case "lost":
                 let last = console.last(where: { $0.kind != .status })?.text ?? ""
-                consoleLoss = ConsoleLoss(date: Date(), lastLine: last)
+                consoleLoss = ConsoleLoss(date: date, lastLine: last)
                 consoleState = .waiting
-                append("The phone stopped answering. Last console line: \(last)", .error)
-            case "stopped": return
+                if !quiet { append("The phone stopped answering. Last console line: \(last)", .error) }
+            case "stopped":
+                if consoleTask == nil { consoleState = .off }
+                return
             default: break
             }
-            appendConsole(text, .status)
+            appendConsole(text, .status, date)
         }
     }
 
-    private func appendConsole(_ text: String, _ kind: ConsoleLine.Kind) {
-        console.append(ConsoleLine(text: text, kind: kind))
+    private func appendConsole(_ text: String, _ kind: ConsoleLine.Kind, _ date: Date = Date()) {
+        console.append(ConsoleLine(date: date, text: text, kind: kind))
         if console.count > Self.consoleLimit { console.removeFirst(console.count - Self.consoleLimit) }
+    }
+
+    /// Follows the newest saved console session (e.g. started from the terminal) while the app runs none itself.
+    private func followConsoleFiles() {
+        guard consoleTask == nil, let folder = backend.consoleFolder(target: target) else { return }
+        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("console-") && $0.pathExtension == "log" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        guard let newest = files.last else { return }
+        if newest != followedURL {
+            followedURL = newest; followedOffset = 0; followLeftover = Data()
+            console.removeAll(); consoleLoss = nil; consoleState = .off
+            consoleFile = newest.path; consoleSource = .file(newest)
+            readFollowed(history: true)
+        } else {
+            readFollowed(history: false)
+        }
+    }
+
+    private func readFollowed(history: Bool) {
+        guard let url = followedURL, let handle = try? FileHandle(forReadingFrom: url) else { return }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        if size < followedOffset { followedOffset = 0; followLeftover = Data() }     // file replaced
+        var start = followedOffset
+        if history && size > 400_000 { start = size - 400_000 }                     // long session: its last part
+        guard size > start else { return }
+        try? handle.seek(toOffset: start)
+        let data = handle.readDataToEndOfFile()
+        followedOffset = start + UInt64(data.count)
+        followLeftover.append(data)
+        var stamp = Date()
+        while let newline = followLeftover.firstIndex(of: 0x0A) {
+            let raw = String(decoding: followLeftover[followLeftover.startIndex..<newline], as: UTF8.self)
+            followLeftover.removeSubrange(followLeftover.startIndex...newline)
+            guard let (record, time) = ConsoleFileFormat.parse(raw) else { continue }
+            if let time, let date = Self.today(at: time) { stamp = date }
+            receiveConsole(record, date: history ? stamp : Date(), quiet: history)
+        }
+    }
+
+    private static func today(at time: String) -> Date? {
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: parts[2], of: Date())
     }
 
     func cancelArmedBoot() {

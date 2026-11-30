@@ -18,6 +18,8 @@ protocol SevenUPBackend {
     func problems() async -> [String]
     /// Live phone console: streams records until the task is cancelled (then the engine stops and saves its file).
     func streamConsole(target: PortTarget, record: @escaping (ConsoleRecord) -> Void) async throws
+    /// Folder where the engine saves console sessions (any session, terminal or app); nil if there is none.
+    func consoleFolder(target: PortTarget) -> URL?
 }
 
 struct BackendError: LocalizedError {
@@ -39,6 +41,8 @@ final class MockBackend: SevenUPBackend {
     }
 
     func deviceState() async -> DeviceState { fakeDevice }
+
+    func consoleFolder(target: PortTarget) -> URL? { nil }
 
     /// Preview: a short fake boot log, a SEP start, then the phone "stops answering" mid-line.
     func streamConsole(target: PortTarget, record: @escaping (ConsoleRecord) -> Void) async throws {

@@ -154,6 +154,10 @@ final class RunShBackend: SevenUPBackend {
 
     // MARK: live console
 
+    func consoleFolder(target: PortTarget) -> URL? {
+        root.appendingPathComponent("work/targets/\(target.engineTarget(board: board))/diagnostics")
+    }
+
     /// Port for the console's own USB forward, separate from the boot/install forward (2222) so they never clash.
     static let consolePort = 2223
 

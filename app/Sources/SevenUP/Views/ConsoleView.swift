@@ -107,6 +107,11 @@ struct ConsoleView: View {
                 }
                 Text("The phone's own text (its kernel log, what scrolls on its screen), live over USB. It starts by itself after a boot. Anything the phone prints after USB drops, like a panic message, can't reach the Mac.")
                     .font(.callout).foregroundStyle(.secondary)
+                if case .file(let url) = model.consoleSource {
+                    Label("Showing \(url.lastPathComponent), a session saved by the engine (from the terminal or an earlier run). New lines appear as they're written.",
+                          systemImage: "doc.text.magnifyingglass")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let loss = model.consoleLoss { ConsoleLossBanner(loss: loss) }
                 HStack {
                     TextField("Filter (e.g. SEP, panic)", text: $filter).textFieldStyle(.roundedBorder).frame(maxWidth: 320)

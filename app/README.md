@@ -66,6 +66,9 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 - App format: `K<TAB>line`, `P<TAB>cut-off line`, `S<TAB>state<TAB>text` (file, waiting, connected, gap, lost, stopped).
 - The app runs it on port **2223** so it never clashes with the boot/install forward on 2222. A boot stops the
   console first and starts a new one when the boot finishes.
+- **Follows any session**: while the app runs no console itself, it shows the newest
+  `work/targets/<t>/diagnostics/console-*.log` and tails it every 0.5 s (so a console started from the terminal shows
+  up live too). File format: `### HH:MM:SS state: text`, `[partial] text`, else a console line.
 - Limit: text printed after USB drops (a panic message) can't arrive over USB; see `boot-stock-sshrd --panic-reboot`.
 - Checked 2026-11-30 without a phone: UI preview (mock) shows live lines, the cut-off line and the loss banner; the
   real engine from the app waits for SSH and cleans up when the app is killed. **Not yet run against the phone.**

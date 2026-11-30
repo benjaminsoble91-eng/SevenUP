@@ -1862,3 +1862,7 @@ Not built yet; nothing about NT7 has run on the phone.
   the irecovery shell, so the panic string has to come from `nvram -p` on the next stock SSHRD boot (not yet read).
   Console fix: blank kernel lines no longer replace the reported last line. Log:
   `docs/diagnostics/console-h7-coreanalyticshub-20261130.log`.
+- 2026-11-30 (session 6): App Console now **follows console sessions started anywhere** (user asked after not seeing
+  the terminal-run console in the app): while the app runs none itself, it loads the newest
+  `diagnostics/console-*.log` and tails it every 0.5 s, with a note naming the file. Checked against the real H7 session
+  file (history, loss banner, correct last line) and a test file grown while the app watched; then removed it.

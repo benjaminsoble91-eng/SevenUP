@@ -157,7 +157,7 @@ struct LogLine: Identifiable, Hashable {
 /// One line of the live phone console (the phone's kernel log, i.e. the verbose text on its screen).
 struct ConsoleLine: Identifiable, Hashable {
     let id = UUID()
-    let date = Date()
+    var date = Date()
     let text: String
     let kind: Kind
 
@@ -184,6 +184,26 @@ enum ConsoleRecord: Equatable {
 }
 
 enum ConsoleState: Equatable { case off, waiting, live }
+
+/// Where the Console's lines come from: the app's own session, or a session file written by the engine
+/// (for example one started from the terminal).
+enum ConsoleSource: Equatable { case none, app, file(URL) }
+
+/// Reads the engine's saved console file format: `### HH:MM:SS state: text` status lines, `[partial] text`
+/// for a cut-off last line, anything else is a console line.
+enum ConsoleFileFormat {
+    static func parse(_ raw: String) -> (ConsoleRecord, time: String?)? {
+        if raw.hasPrefix("### ") {
+            let body = raw.dropFirst(4)
+            let parts = body.split(separator: " ", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let colon = parts[1].range(of: ": ") else { return nil }
+            let state = String(parts[1][..<colon.lowerBound])
+            return (.status(state: state, text: String(parts[1][colon.upperBound...])), parts[0])
+        }
+        if raw.hasPrefix("[partial] ") { return (.partial(String(raw.dropFirst(10))), nil) }
+        return (.line(raw), nil)
+    }
+}
 
 /// When and where the phone stopped answering during a console session.
 struct ConsoleLoss: Equatable {
