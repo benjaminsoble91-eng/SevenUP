@@ -1316,3 +1316,15 @@ retained chain is valid and reusable).
   (not interpreted further). Stable about 15 min on one boot (kern.boottime constant across ~25 polls), so KPP is
   still quiet with the 4-byte change. Temperature not checked by touch this time (user away); no thermal readout in
   the ramdisk. Copies in diagnostics/. **The charging gap is closed**; NB4's premise for N66 is corrected.
+
+- 2026-11-30 (session 4): **Finding: a software `reboot` from the 16.1 SSHRD does not come back.** To start the
+  approved erase-restore hands-free, scheduled `/sbin/reboot` over SSH from the NT6+charging-fix 16.1 ramdisk
+  (after unmounting the tmpfs; nothing else mounted). The ramdisk's usbmux identity disappeared within seconds, then
+  for 6+ minutes **no Apple USB device at all** (no usbmux/lockdown, no irecovery Recovery/DFU, nothing in
+  `ioreg -p IOUSB`). So the ported kernel's restart path either powered the phone off or hung it, rather than
+  restarting into stock 15.8.8. Until now every exit from a ported ramdisk was the user's Side+Home force restart, so
+  this path was untested. Likely suspects (unverified): the restart goes through the PMU (our NT1 AppleD2255PMU
+  transplant and/or the iPad AppleARMPMU) and a 15.8.8 vs 16.1 difference in the restart/shutdown request; compare
+  with a stock-SSHRD software reboot. Recovery: Side+Home force restart (user away; waiting). Restore not started.
+  Until fixed, leave ported ramdisks with a force restart, not `reboot`; the install flow's `offer_reboot` must not
+  be relied on for n66.
