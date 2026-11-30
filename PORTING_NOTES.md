@@ -1635,3 +1635,13 @@ Not built yet; nothing about NT7 has run on the phone.
   2…600 s (+ ioreg at 20/60 s) to `/private/preboot/sevenup-bootlog/` and /private/var/log. The signed launchd
   cache is untouched. `fetch` mounts Preboot read-only from the SSHRD and copies the folder to diagnostics/.
   Caveat: it only helps if launchd gets as far as starting LaunchDaemons (backboardd taking the screen suggests so).
+- 2026-11-30 (session 4, overnight): **Leading hypothesis for the 16.1 full-boot hang: SEP/Data.** The Data volume
+  (mounted by launchd from the DT fstab, role 64, `/private/var`) is exactly what hangs from the 16.1 SSHRD, while the
+  same mount worked from the stock 15.8.8 SSHRD. The yigitzra1n README (A9, same 15.8.8 bootchain/SEP baseline,
+  iPad iOS 16 kernel) states the 15.8.8 SEP is incompatible with the iOS 16 kernel and runs without SEP and with an
+  unencrypted Data volume. If that holds here, launchd blocks at the Data mount and no daemon (USB, SSH, logger)
+  starts. Not yet acted on: changing the SEP/Data design is a big decision for the user. Morning tests (phone):
+  1. 16.1 SSHRD: start a read-only Data mount in the background and read `sevenup-dmesg` while it waits (SEP /
+     keystore messages?). 2. `bootlog install`, boot full, `bootlog fetch` (works only if launchd gets past mounts).
+  Also noted: the reclaim left no role-1 (System) volume; upstream always had one, so check whether launchd's fstab
+  phase cares (the DT system-vol entry names role 1).
