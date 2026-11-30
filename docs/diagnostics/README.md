@@ -20,6 +20,7 @@ gitignored `work/targets/n66ap-20B82/diagnostics/` so the evidence survives. Rea
 | `h1-sep-load-stock-nors-20261130.log` | H1: stock kernel, no rsepfirmware, userland `seputil --load` with the kernel log streamed. Ends `SEP/OS is alive` → `Sending MANIFEST` → hang. |
 | `h1-sep-load-stock-nors-20261130-h4-wdt.log` | H4: same as H1 with the watchdog left on and gigalocker-init; hang after `trace boot timer`, no reset in ~7 min. |
 | `h3-rsep-restore-stock-20261130.log` | H3: stock kernel, rsep via rsepfirmware, `seputil --restore` of the rsep image; hang after `SEP booting`. |
+| `ioreg-probe-ioresources-20261130.log` | One-entry names-only probes: `CoreAnalyticsHub` froze the stock SSHRD; the entries before it were fine. |
 | `idle-watch-stock-20261130.log` | Idle control: plain stock SSHRD answered SSH every 5 s for 10 min (no SEP, no ioreg). |
 | `ioreg-bisect-stock-20261130.log` | Names-only `ioreg -w0` walk also hung the stock SSHRD within ~1 s. |
 | `wdt-control-stock-20261130.log` | Watchdog positive control: AppleARMWatchdogTimer state, then the full-ioreg hang under `--keep-watchdog`; no reset in 5 min. |

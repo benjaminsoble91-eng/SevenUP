@@ -1799,3 +1799,14 @@ Not built yet; nothing about NT7 has run on the phone.
   SSH at 13:03 local, ~3 h 40 min up while idle; the screen showed the live verbose console (repeated launchd
   "Failed lookup … com.apple.…" lines, normal on a bare SSHRD). Contrast with every triggered hang: backlit blank,
   console gone, so the display pipe stops too.
+- 2026-11-30 (session 6): **The ioreg trigger is one entry: listing `CoreAnalyticsHub` freezes the stock SSHRD.**
+  Same idle boot (up since 09:21). `tools/research/ioreg_probe.sh` lists entries one at a time, names only
+  (`ioreg -w0 -d1 -r -n NAME`), logging the name first. IOResources, FairPlayIOKit, KeyDeliveryIOKit, IOReportHub
+  listed fine; **`CoreAnalyticsHub` killed SSH at once** (13:04:48), off USB. Matches both earlier full dumps, which
+  cut off right after IOReportHub (the entry before it). Whole-tree searches (`ioreg -r -c X`) were always fine, so
+  the stall is in fetching that entry's own listing data (state / busy time / retain count), not in iterating.
+  Caveats: 1 direct observation (+2 consistent dumps); the 16.1 kernel lists CoreAnalyticsHub fine (its full dumps
+  complete; on 16.1 it nags 2/s "messageClients of 1 available events"), while the SEP hang happens on both kernels,
+  so a CoreAnalyticsHub ↔ SEP link is a hypothesis only (e.g. the SEP boot-time analytics report). Next: fresh boot,
+  list every other IOResources entry first, CoreAnalyticsHub last (confirm 2/2 and clear the others).
+  Log: `docs/diagnostics/ioreg-probe-ioresources-20261130.log`; list `tools/research/ioresources-entries.txt`.

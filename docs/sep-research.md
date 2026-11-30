@@ -172,3 +172,6 @@ Also found in the H2 run:
   SEP-free ioreg stall as a lead on which block stalls.
 - Idle control: the plain stock SSHRD answers SSH for 10+ min when left alone, so the hangs are triggered (SEP start,
   or an IOService-plane ioreg walk, even names-only), not a timer. Two unrelated-looking triggers, one symptom.
+- **The ioreg trigger is `CoreAnalyticsHub`** (stock kernel): a one-line, names-only listing of that single entry froze the
+  phone; the entries before it were fine (1 direct + 2 consistent full dumps). The 16.1 kernel lists it fine, yet still
+  hangs on SEP start, so whether the SEP hang goes through CoreAnalyticsHub is unproven.
