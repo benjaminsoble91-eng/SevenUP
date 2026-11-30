@@ -1757,3 +1757,13 @@ Not built yet; nothing about NT7 has run on the phone.
   `--with-sep` (mutually exclusive). The stock plan now prints the SEP send step when one is sent (it was silently
   missing for `--with-sep`). `h1_sep_load.sh` takes `SEPMODE` (seputil command) and `PUSH` (image to load from a
   RAM tmpfs). 204 tests pass.
+- 2026-11-30 (session 6): **H3 (RestoreSEP in restore mode): RULED OUT. `rsep` hangs the same way.**
+  `boot-stock-sshrd --with-rsep` (stock kernel; nub shows `rsepfirmware = 0`, `sep-booted = No`, no SEP lines in the
+  kernel log after boot: nothing starts the SEP by itself with an rsep image in SEPFW either). Then
+  `h1_sep_load.sh` with `SEPMODE=--restore PUSH=rsep.img4` (Preboot + xART read-only, gigalocker-init "completed"):
+  `_copyInFirmware sepos_avail_size 0x670000` → `SEP accepted Tz0` → `SEP booting` (shmbuf slave 0x81a084000) →
+  hang before `SEP accepted IMG4`; SSH dropped during `seputil --restore`, off USB within 5 s
+  (`docs/diagnostics/h3-rsep-restore-stock-20261130.log`). The hang point varies run to run (after Shmbuf, after
+  trace boot timer, after Sending MANIFEST), so it is not tied to one IPC step, and the restore-profile image/mode does
+  not avoid it. Side note: `sepos_avail_size` is 0x670000 whenever rsepfirmware was sent (16.1 runs, this run) and
+  0xf00000 without it (H1, H4): the kernel copies into the iBEC SEPFW region when one is handed over.

@@ -19,6 +19,7 @@ gitignored `work/targets/n66ap-20B82/diagnostics/` so the evidence survives. Rea
 | `h2-msgbuf-stock-15.8.8-20261130.txt` | H2: kernel message buffer from the same boot. |
 | `h1-sep-load-stock-nors-20261130.log` | H1: stock kernel, no rsepfirmware, userland `seputil --load` with the kernel log streamed. Ends `SEP/OS is alive` → `Sending MANIFEST` → hang. |
 | `h1-sep-load-stock-nors-20261130-h4-wdt.log` | H4: same as H1 with the watchdog left on and gigalocker-init; hang after `trace boot timer`, no reset in ~7 min. |
+| `h3-rsep-restore-stock-20261130.log` | H3: stock kernel, rsep via rsepfirmware, `seputil --restore` of the rsep image; hang after `SEP booting`. |
 | `wdt-control-stock-20261130.log` | Watchdog positive control: AppleARMWatchdogTimer state, then the full-ioreg hang under `--keep-watchdog`; no reset in 5 min. |
 | `h2-ioreg-stock-15.8.8-20261130.txt` | H2 run: full IOService `ioreg -l`; hung the phone at the same offset as the 11-29 dump. |
 
