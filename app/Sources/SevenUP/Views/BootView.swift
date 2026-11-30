@@ -54,6 +54,8 @@ struct BootView: View {
 struct WaitingForDFUCard: View {
     @EnvironmentObject var model: AppModel
     var openDFUGuide: () -> Void
+    /// Fixed when the card appears (the phone leaves USB while the buttons are held).
+    @State private var timing = DFUTiming.fromNormal
 
     var body: some View {
         Card {
@@ -65,8 +67,8 @@ struct WaitingForDFUCard: View {
                     Button("Cancel", action: model.cancelArmedBoot)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    step(1, "Hold **Side + Home** together for \(DFUTiming.holdBoth) seconds.")
-                    step(2, "Let go of **Side**, keep holding **Home** for \(DFUTiming.holdHome) more seconds.")
+                    step(1, "Hold **Side + Home** together for \(timing.holdBoth) seconds.")
+                    step(2, "Let go of **Side**, keep holding **Home** for \(timing.holdHome) more seconds.")
                     step(3, "Let go. The screen stays black: that's DFU.")
                 }
                 HStack {
@@ -77,6 +79,7 @@ struct WaitingForDFUCard: View {
                 }
             }
         }
+        .onAppear { timing = DFUTiming.for(model.device) }
     }
 
     func step(_ n: Int, _ text: LocalizedStringKey) -> some View {

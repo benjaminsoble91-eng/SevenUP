@@ -15,12 +15,19 @@ struct DFUGuideView: View {
 
     enum PhoneButton { case side, home }
 
-    let phases: [Phase] = [
-        Phase(id: 0, title: "Get ready", instruction: "Plug the iPhone in. Rest your fingers on Side and Home.", seconds: DFUTiming.getReady, buttons: []),
-        Phase(id: 1, title: "Hold both", instruction: "Hold Side + Home together. Keep holding when the screen goes black.", seconds: DFUTiming.holdBoth, buttons: [.side, .home]),
-        Phase(id: 2, title: "Release Side", instruction: "Let go of Side. Keep holding Home.", seconds: DFUTiming.holdHome, buttons: [.home]),
-        Phase(id: 3, title: "Let go", instruction: "Release everything. The screen should stay black.", seconds: 0, buttons: []),
-    ]
+    /// Locked in when Start is pressed: the phone drops off USB while the buttons are held, so the live state
+    /// can't be trusted mid-countdown.
+    @State private var locked: DFUTiming?
+    var timing: DFUTiming { locked ?? DFUTiming.for(model.device) }
+
+    var phases: [Phase] {
+        [
+            Phase(id: 0, title: "Get ready", instruction: "Plug the iPhone in. Rest your fingers on Side and Home.", seconds: DFUTiming.getReady, buttons: []),
+            Phase(id: 1, title: "Hold both", instruction: "Hold Side + Home together. Keep holding when the screen goes black.", seconds: timing.holdBoth, buttons: [.side, .home]),
+            Phase(id: 2, title: "Release Side", instruction: "Let go of Side. Keep holding Home.", seconds: timing.holdHome, buttons: [.home]),
+            Phase(id: 3, title: "Let go", instruction: "Release everything. The screen should stay black.", seconds: 0, buttons: []),
+        ]
+    }
 
     @State private var phaseIndex: Int?
     @State private var remaining = 0
@@ -46,7 +53,7 @@ struct DFUGuideView: View {
                             }
                         } else {
                             Text("Ready when you are").font(.title.weight(.bold))
-                            Text("Takes about \(DFUTiming.getReady + DFUTiming.holdBoth + DFUTiming.holdHome) seconds. The screen stays black in DFU mode, and the guide stops by itself once the Mac sees it.")
+                            Text("Takes about \(timing.total) seconds\(model.device == .recovery ? " (longer from Recovery mode)" : ""). The screen stays black in DFU mode, and the guide stops by itself once the Mac sees it.")
                                 .foregroundStyle(.secondary)
                         }
                         HStack {
@@ -89,6 +96,7 @@ struct DFUGuideView: View {
 
     func start() {
         stop()
+        locked = DFUTiming.for(model.device)
         enter(0)
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             Task { @MainActor in tick() }
@@ -115,7 +123,7 @@ struct DFUGuideView: View {
     func stop() {
         timer?.invalidate()
         timer = nil
-        if !model.device.isReady { phaseIndex = nil }
+        if !model.device.isReady { phaseIndex = nil; locked = nil }
     }
 }
 

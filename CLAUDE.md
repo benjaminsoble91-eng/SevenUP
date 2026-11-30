@@ -125,7 +125,7 @@ Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; N
 SwiftUI, macOS 14. **Drives the real engine** (`RunShBackend`: run.sh in a pseudo-terminal, every engine prompt becomes a dialog with named buttons (user's call: no typing in the app); `SEVENUP_MOCK=1` for the preview). First `swift build` and
 `./make-app.sh` on 2026-11-29: clean, no warnings; launches and renders. The mock
 mirrors the real n66ap state (survey NT1–NT7, 6/14 stages). Screens: Boot, DFU guide (6s
-Plus: Side + Home 10 s, then Home 15 s; `DFUTiming` in Models.swift), Install, Extras, Research, Log. Wiring
+Plus: from normal iOS Side + Home 8 s then Home 8 s, from Recovery 10 s then 15 s; `DFUTiming` in Models.swift), Install, Extras, Research, Log. Wiring
 means writing `RunShBackend` against the `SevenUPBackend` protocol (see
 `app/README.md`).
 
