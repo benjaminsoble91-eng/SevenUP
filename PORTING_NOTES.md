@@ -1694,3 +1694,23 @@ Not built yet; nothing about NT7 has run on the phone.
   kernel too. This is likely what the yigitzra1n README calls "15.8.8 SEP incompatible", and why A9 tethered setups
   use turdus_m3rula's SEP handling or go SEP-less. Options for the user: research turdus_m3rula's tethered SEP
   bring-up (closed-source third-party tool), or SEP-less. The full-boot hang = iOS loading the SEP from Preboot.
+- 2026-11-30 (session 6): **H2 (TZ0 size) read-only check: TZ0 matches 0xC00000, H2 ruled out (by size/position).**
+  Plain `boot-stock-sshrd` (no `--with-sep`, no rsepfirmware; xnu-8020, SSH up). `tools/research/h2_tz0_dump.sh`
+  saved the IODeviceTree plane, `nvram -p` and the kernel log (`docs/diagnostics/h2-*-20261130.txt`).
+  - NVRAM `com.apple.System.tz0-size = 0xC00000`.
+  - iBEC fills `/chosen/carveout-memory-map` (empty in the static `rdtr` DT). `region-id-2` = base 0x87F400000,
+    size **0xC00000**, ending exactly at the top of the 2 GiB DRAM (0x880000000), where TZ0 lives. The uploaded iBEC
+    sizes TZ0 from NVRAM as NAND iBoot would. `sepos_avail_size 0x670000` fits inside it. Caveat: region ids are not
+    labelled in the DT and the AMCC TZ0 lock registers are not readable from userland, so this is by size + position.
+  - Correction to docs/sep-research.md: the memory-map has a `SEPFW` entry **without** rsepfirmware too (the static
+    DT has only `MemoryMapReserved-*`; `/chosen/sepfw-load-at-boot = 1`), so iBEC creates it regardless. iBEC also
+    adds `aot-power = 1` to `sep@DA00000`. Nub has no `rsepfirmware`; `sep-booted = No`.
+  - **Side finding: a full `ioreg -l` (IOService plane) hangs the stock 15.8.8 SSHRD.** The dump stopped at
+    1,523,561 bytes (in `IOReportHub`, IOResources) and the phone went off USB, screen backlit blank: the same
+    symptom as the SEP hang, with **no SEP sent or loaded**. The 2026-11-29 stock dump
+    (`ioreg-stock-sshrd-15.8.8-20261129.txt`) stopped at 1,523,511 bytes, same place, with the same "closed by remote
+    host": reproducible 2/2. The 16.1 kernel's full dumps finish (next entries there: CoreAnalyticsHub, AUC,
+    AppleIPAppender, AppleMesaResources). The culprit entry is within one stdout buffer after the cut, not yet
+    identified. The "decisive" stock `--with-sep` test is NOT confounded by this: it only ran
+    `ioreg -r -c AppleSEPManager`, which returned before `seputil --load` (checked in that session's transcript).
+    Rule from now on: no full `ioreg -l` on the stock kernel; use `-r -c <class>` or the IODeviceTree plane.

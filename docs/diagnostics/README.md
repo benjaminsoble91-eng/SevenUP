@@ -13,7 +13,11 @@ gitignored `work/targets/n66ap-20B82/diagnostics/` so the evidence survives. Rea
 | `msgbuf-replug-16.1-DT1-20261129.txt` | Kernel message buffer, 16.1 SSHRD with the DT1 device-tree experiment. |
 | `ioreg-ios16-sshrd-NT6-20261129.txt` | Full `ioreg -l` from the first ported 16.1 SSHRD boot (all NT1–NT6 drivers attached). |
 | `ioreg-ios16-sshrd-NT6-chrgfix-20261130.txt` | Full `ioreg -l` from the charging-fix 16.1 SSHRD boot. |
-| `ioreg-stock-sshrd-15.8.8-20261129.txt` | Full `ioreg -l` from the stock 15.8.8 SSHRD boot (baseline). |
+| `ioreg-stock-sshrd-15.8.8-20261129.txt` | `ioreg -l` from the stock 15.8.8 SSHRD boot (baseline). **Truncated: the walk hangs the stock kernel** (see h2 files). |
+| `h2-ioreg-dt-stock-15.8.8-20261130.txt` | H2: IODeviceTree plane, plain stock SSHRD, no rsepfirmware (memory-map, carveout-memory-map with TZ0-sized region-id-2, sep node). |
+| `h2-nvram-stock-15.8.8-20261130.txt` | H2: `nvram -p` (`tz0-size 0xC00000`). |
+| `h2-msgbuf-stock-15.8.8-20261130.txt` | H2: kernel message buffer from the same boot. |
+| `h2-ioreg-stock-15.8.8-20261130.txt` | H2 run: full IOService `ioreg -l`; hung the phone at the same offset as the 11-29 dump. |
 
 **Decisive finding (2026-11-30):** the SEP hang reproduces with Apple's unmodified 15.8.8 kernel too
 (`boot-stock-sshrd --with-sep`), so it is the checkm8 tethered SEP bring-up on this A9, not the iOS 16 port.

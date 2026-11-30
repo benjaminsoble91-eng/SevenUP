@@ -19,8 +19,8 @@ PORTING_NOTES (session 3 yigitzra1n read, session 4 SEP entries), the retained d
 6. From the SSH ramdisk, by hand: (optionally mount xART + `seputil --gigalocker-init`) then
    `seputil --load /mnt6/<hash>/usr/standalone/firmware/sep-firmware.img4`
 
-Effect of step 4, seen in ioreg: the `iop-sep-nub` gains `rsepfirmware = 0` and the memory-map gains `SEPFW`, but
-`sep-booted = No`. The kernel does not boot it; step 6 loads a second copy.
+Effect of step 4, seen in ioreg: the `iop-sep-nub` gains `rsepfirmware = 0`, but `sep-booted = No`. (Correction, H2 run:
+the memory-map has `SEPFW` even without step 4; iBEC creates it because `/chosen/sepfw-load-at-boot = 1`.) The kernel does not boot it; step 6 loads a second copy.
 
 ## 2. What the logs show
 
@@ -147,3 +147,16 @@ Test: covered by H1's run (xART mounted). If H1 passes, xART is fine.
 ## 5. Suggested order (when the phone is used again; ask first)
 1. H2 read-only dump (no SEP load, zero risk). 2. H1 repro without `rsepfirmware`. 3. Depending on results: H3 (rsep), H4
 (watchdog on), H5 (Pongo). Each is one variable, RAM only. Return to stock is always a normal reboot (or DFU + `idevicerestore -e`).
+
+## 6. Test results (session 6, 2026-11-30)
+
+| Test | Result | Verdict |
+|---|---|---|
+| **H2** read-only dump, plain stock SSHRD (no rsepfirmware) | NVRAM `tz0-size 0xC00000`; iBEC's `carveout-memory-map` `region-id-2` = 0x87F400000 + **0xC00000**, ending at the top of DRAM | **Ruled out** (TZ0 identified by size + position; region ids unlabelled, AMCC locks unreadable from userland) |
+
+Also found in the H2 run:
+- `SEPFW` is in the memory-map without rsepfirmware (iBEC, `sepfw-load-at-boot = 1`); iBEC adds `aot-power = 1` to `sep@DA00000`.
+- **A full `ioreg -l` hangs the stock 15.8.8 SSHRD** (2/2, stops at the same byte offset in IOResources after `IOReportHub`;
+  backlit blank, off USB) with no SEP involved. Same symptom class as the SEP hang (an AP access that stalls the fabric),
+  which slightly strengthens H4-style "AP touches something gated" explanations. The decisive `--with-sep` test is not
+  confounded (only a class-restricted ioreg, which returned before the load). Files: `docs/diagnostics/h2-*-20261130.txt`.
