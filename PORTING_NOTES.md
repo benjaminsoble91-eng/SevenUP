@@ -1795,3 +1795,7 @@ Not built yet; nothing about NT7 has run on the phone.
   (boottime unchanged). So the stock-SSHRD hangs at ~1–1.5 min were **triggered** by what ran then: the SEP load
   (H1/H3/H4 and the decisive test stand) and the ioreg IOService walk (even names-only). Both triggers give the same
   symptom; what they share is still open. Log: `docs/diagnostics/idle-watch-stock-20261130.log`.
+- 2026-11-30 (session 6): Idle control, extended: the same stock SSHRD boot (kern.boottime 14:21:10 UTC) still answered
+  SSH at 13:03 local, ~3 h 40 min up while idle; the screen showed the live verbose console (repeated launchd
+  "Failed lookup … com.apple.…" lines, normal on a bare SSHRD). Contrast with every triggered hang: backlit blank,
+  console gone, so the display pipe stops too.
