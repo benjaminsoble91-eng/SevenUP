@@ -2224,3 +2224,19 @@ Not built yet; nothing about NT7 has run on the phone.
   /private/var/staged_system_apps, backs up com.apple.migration.plist (.sevenup-bak) and sets LastSystemVersion back
   to 19H422 so the next boot re-runs the update migration. Then a tethered reboot. Apps not in the iPad set
   (Calculator, Compass, Bridge) stay on their iOS 15 builds for now. App: Research → "Update Apple's apps". Tests 251.
+- 2026-11-30 (session 6): **`system-apps` run: migration ran but the app installs failed (passcode).** Staged 27 apps
+  + LastSystemVersion→19H422, rebooted 18:28. datamigrator re-ran; SystemAppMigrator "completed with success" (25.9 s)
+  and emptied staged_system_apps, but every coordinated install failed: installd `MIInstallerErrorDomain 107 Failed to
+  stage …` ← `setattrlist failed … EIO`; kernel `apfs_rewrap_key: AKS rewrap_key failed for class = 2/3, error =
+  e007c00d` / `icp_chclass … changing protection class from 4 to 2 failed (5)`. The migration runs at boot BEFORE the
+  first unlock; with the user's passcode the class A/B/C keys aren't available, so installd can't re-key the staged
+  files (a real OTA gets an unlock-for-update from the passcode prompt). Result: apps unchanged (still 15.8.8 builds),
+  LastSystemVersion back to 20B82, nothing broken further.
+  Tried while unlocked: `ideviceinstaller install Tips.ipa` (16.1 Tips) → "ApplicationVerificationFailed: Attempted to
+  install a deletable system app with incorrect install type" (only SystemAppMigrator-type installs allowed). Replacing
+  the bundle in place from full-system root SSH (tar --recursive-unlink) → EPERM on every file (app bundle containers
+  are protected on the running system); Tips verified unchanged. Backup of old Tips bundle left at
+  /private/var/root/sevenup-backup-Tips.app-15.8.8.tar. Installed `ideviceinstaller` (Homebrew) on the Mac.
+  Next options: (a) replace bundles in place from the 16.1 SSHRD (no sandbox; bundle files are likely class D so
+  writable before unlock), keeping container UUIDs, then reboot; (b) arm the migration and find a way for it to run
+  after the first unlock.
