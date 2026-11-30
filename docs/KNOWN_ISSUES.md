@@ -112,3 +112,14 @@ one supported configuration, not endurance testing or certification.
 
 Do not assume stock iOS security or data protection. Kernel trust/enforcement
 behavior is modified, SEP is partial, and this port is for personal research.
+
+## iPhone 6s Plus (N66AP, A9) — full boot hangs on the SEP (2026-11-30)
+
+The A9 N66 port differs from the D10 (iPhone 7) one above: iOS 16.1 is installed and the ported kernel + all
+drivers boot from a ramdisk, but the **full-system boot hangs** on a blank backlit screen and never reaches USB.
+Diagnosed to the SEP: iOS loads the 15.8.8 sepOS from Preboot early in boot and the AP freezes seconds after the
+SEP starts (`SEP/OS is alive` → hang). **This reproduces with Apple's unmodified 15.8.8 kernel** too
+(`boot-stock-sshrd --with-sep`), so it is the checkm8 **tethered SEP bring-up on A9**, not the iOS 16 port.
+Unlike D10 (which reaches Setup Assistant with *partial* SEP), N66 does not boot to userland at all under the
+current tethered-SEP path. See `docs/STATUS.md` (open decision: RE turdus_m3rula's A9 SEP handling vs. SEP-less)
+and `docs/diagnostics/`.

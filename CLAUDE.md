@@ -1,7 +1,7 @@
 # CLAUDE.md: SevenUP fork (benjaminsoble91-eng/SevenUP, branch `sevenup-17`)
 
-Context handoff from the planning chat. Read this, then `PORTING_NOTES.md`
-(the lab notebook) and `app/README.md`.
+Context handoff from the planning chat. **Read `docs/STATUS.md` first** — the consolidated current state and
+every open thread. Then this file, `PORTING_NOTES.md` (the chronological lab notebook) and `app/README.md`.
 
 ## What this project is
 
