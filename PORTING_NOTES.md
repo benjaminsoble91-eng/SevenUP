@@ -1714,3 +1714,16 @@ Not built yet; nothing about NT7 has run on the phone.
     identified. The "decisive" stock `--with-sep` test is NOT confounded by this: it only ran
     `ioreg -r -c AppleSEPManager`, which returned before `seputil --load` (checked in that session's transcript).
     Rule from now on: no full `ioreg -l` on the stock kernel; use `-r -c <class>` or the IODeviceTree plane.
+- 2026-11-30 (session 6): **H1 (rsepfirmware + second userland load): RULED OUT. The hang reproduces with no
+  rsepfirmware at all.** Plain `boot-stock-sshrd` (stock 15.8.8 kernel, nothing sent to `rsepfirmware`; nub has no
+  `rsepfirmware`, `sep-booted = No`), then `tools/research/h1_sep_load.sh`: Preboot (disk0s1s6) + xART (disk0s1s3)
+  mounted read-only, kernel log streamed 4x/s, `seputil --load` of the captured Preboot sep-firmware.img4.
+  First kernel log of the hang on the **stock** kernel (`docs/diagnostics/h1-sep-load-stock-nors-20261130.log`):
+  `_copyInFirmware sepos_avail_size 0xf00000` → `Platform doesn't support SEPROM iBIC retrieval` → `SEP accepted
+  Tz0` → `SEP booting` (shmbuf slave 0x81a2f0000 size 0x5a000) → `SEP accepted IMG4` (+1.0 s) → trace boot timer →
+  **`SEP/OS is alive`** → NVRAM → **`AppleSEPARTStorage::handle_first_connected(): Sending MANIFEST with timeout`** →
+  silence; off USB within 5 s, backlit blank. Same last line as the 16.1 no-xART run, so the hang is identical on
+  both kernels. Deviation: `--gigalocker-init` did not run (the script called `seputil` without /usr/libexec; fixed
+  in the script). It does not change the verdict: the decisive run had rsepfirmware + gigalocker and hung, this one
+  had neither and hung, and the 16.1 runs hung both with and without gigalocker. (Note: stock `_copyInFirmware`
+  reports 0xf00000 where 16.1 `_copyInData` reported 0x670000; different functions, not comparable as TZ0 sizes.)

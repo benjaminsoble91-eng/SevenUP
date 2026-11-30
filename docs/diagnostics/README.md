@@ -17,6 +17,7 @@ gitignored `work/targets/n66ap-20B82/diagnostics/` so the evidence survives. Rea
 | `h2-ioreg-dt-stock-15.8.8-20261130.txt` | H2: IODeviceTree plane, plain stock SSHRD, no rsepfirmware (memory-map, carveout-memory-map with TZ0-sized region-id-2, sep node). |
 | `h2-nvram-stock-15.8.8-20261130.txt` | H2: `nvram -p` (`tz0-size 0xC00000`). |
 | `h2-msgbuf-stock-15.8.8-20261130.txt` | H2: kernel message buffer from the same boot. |
+| `h1-sep-load-stock-nors-20261130.log` | H1: stock kernel, no rsepfirmware, userland `seputil --load` with the kernel log streamed. Ends `SEP/OS is alive` → `Sending MANIFEST` → hang. |
 | `h2-ioreg-stock-15.8.8-20261130.txt` | H2 run: full IOService `ioreg -l`; hung the phone at the same offset as the 11-29 dump. |
 
 **Decisive finding (2026-11-30):** the SEP hang reproduces with Apple's unmodified 15.8.8 kernel too

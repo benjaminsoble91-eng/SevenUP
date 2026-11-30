@@ -153,6 +153,7 @@ Test: covered by H1's run (xART mounted). If H1 passes, xART is fine.
 | Test | Result | Verdict |
 |---|---|---|
 | **H2** read-only dump, plain stock SSHRD (no rsepfirmware) | NVRAM `tz0-size 0xC00000`; iBEC's `carveout-memory-map` `region-id-2` = 0x87F400000 + **0xC00000**, ending at the top of DRAM | **Ruled out** (TZ0 identified by size + position; region ids unlabelled, AMCC locks unreadable from userland) |
+| **H1** plain stock SSHRD (no rsepfirmware), xART + Preboot ro, `seputil --load`, log streamed | `SEP accepted Tz0` → `accepted IMG4` → `SEP/OS is alive` → `AppleSEPARTStorage … Sending MANIFEST` → hang (off USB < 5 s, backlit blank). Gigalocker-init did not run (script slip, fixed) | **Ruled out**: the hang needs no rsepfirmware. Same last line on the stock and 16.1 kernels |
 
 Also found in the H2 run:
 - `SEPFW` is in the memory-map without rsepfirmware (iBEC, `sepfw-load-at-boot = 1`); iBEC adds `aot-power = 1` to `sep@DA00000`.
