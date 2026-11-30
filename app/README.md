@@ -31,9 +31,11 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 - Every action runs `./run.sh --target <n66ap|n66map>-<build> <command>` in a **pseudo-terminal**: the engine
   requires a TTY for its typed confirmations. Output streams into the Log with the engine's tones
   (ANSI 36 info, 32 success, 33 warning, 31 error); `Running:` lines are hidden.
-- **Prompts** (`Type '…' to proceed:`, `Type exactly '…' to continue:`, `[Y/n]:`) open a sheet with the engine's
-  preceding lines. A typed confirmation is only sent when the user has typed the phrase exactly; Cancel sends an
-  empty answer, which makes the engine cancel the action. Nothing is ever answered automatically.
+- **Prompts** (`Type '…' to proceed:`, `Type exactly '…' to continue:`, `[Y/n]:`) open one dialog with the engine's
+  own sentence about the action, a Details disclosure, and named buttons (Boot / Install / Delete…; destructive
+  actions in red, Yes/No for questions). Clicking the action button sends the engine's phrase; Cancel sends an empty
+  answer, which makes the engine cancel. **Product decision (user, 2026-11-30): no typing in the app**: typed
+  confirmations stay in the terminal engine only; the app replaces them with buttons.
 - `deviceState()`: `Darwin/irecovery -q` (DFU / Recovery, board from `MODEL`), else `ideviceinfo` for normal mode.
   The board picks the engine target folder.
 - Targets: iOS 16.1 full system (`boot ios16`), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
@@ -59,7 +61,7 @@ in `SevenUPApp.swift`. Nothing else has to change.
 - `kernelProgress()`: count `"ported": true` in
   `profiles/targets/<target>/kernel-stages.json`.
 - `survey()`: show `driver_diff.phone_only` (the 6s Plus drivers the iPad 5 kernel lacks).
-- Typed confirmations (`INSTALL DISK1S8` and the like) must stay. Show them in a
-  sheet where the user types the phrase. Never auto-answer them.
+- Confirmations are buttons in the app (user decision, 2026-11-30); the engine's typed phrases remain for the CLI.
+  The app only answers a prompt when the user clicks.
 - Interactive prompts: the engine asks yes/no questions on stdin. Pipe the
   user's answers through instead of passing `--yes`-style shortcuts.

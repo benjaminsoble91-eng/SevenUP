@@ -122,7 +122,7 @@ Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; N
 
 ## The Mac app (`app/`)
 
-SwiftUI, macOS 14. **Drives the real engine** (`RunShBackend`: run.sh in a pseudo-terminal, prompts in a sheet the user types into; `SEVENUP_MOCK=1` for the preview). First `swift build` and
+SwiftUI, macOS 14. **Drives the real engine** (`RunShBackend`: run.sh in a pseudo-terminal, every engine prompt becomes a dialog with named buttons (user's call: no typing in the app); `SEVENUP_MOCK=1` for the preview). First `swift build` and
 `./make-app.sh` on 2026-11-29: clean, no warnings; launches and renders. The mock
 mirrors the real n66ap state (survey NT1–NT7, 6/14 stages). Screens: Boot, DFU guide (6s
 Plus: Side + Home 8 s, then Home 5 s), Install, Extras, Research, Log. Wiring
@@ -131,7 +131,7 @@ means writing `RunShBackend` against the `SevenUPBackend` protocol (see
 
 **Product decision:** once the port works, the user should never need the
 terminal. That means the engine and Python bundled in the app, a first-run Xcode
-check, IPSW downloads in the app, typed confirmations as sheets, and updates from
+check, IPSW downloads in the app, confirmations as button dialogs, and updates from
 the fork's releases. Build the real wiring only **after** the port boots.
 
 ## Extras: all optional, off by default, backed up, removable
