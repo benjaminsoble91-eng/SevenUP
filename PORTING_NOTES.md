@@ -1902,3 +1902,16 @@ Not built yet; nothing about NT7 has run on the phone.
   → SSH gone 14:12:20 → Recovery 14:12:22. So `panic-wait-forever=1` only holds a panic while debugger flags are set,
   and those flags are what blank the screen. Nothing was filmed (I had told the user it would freeze; it didn't).
   Next: phone-free RE of AppleSEPARTStorage::handle_first_connected and the SEP reply/panic paths.
+- 2026-11-30 (session 6): **Static RE of the MANIFEST step and the gigalocker assert → leading cause: xART not
+  writable.** Stock AppleSEPManager (__TEXT_EXEC 0xfffffff00647a000..0xfffffff0064adeb0, `llvm-objdump -D`).
+  `AppleSEPARTStorage::handle_first_connected` (~0xfffffff006498238): logs "Sending MANIFEST with timeout", calls
+  `_msgSend(opcode 3, &timeout)` (0xfffffff0064982e4); result 0xe00002d6 (timeout) → cold panic "Timeout on MANIFEST";
+  any other error → panic "Error return on MANIFEST (%x)" (0xfffffff0064984e4, line 537). Timeout =
+  `boot-timeout-ms` property (looked up on the provider chain, 0xfffffff00648a878) else **60000 ms**; our DT has no
+  such property and the panics come 2–9 s after MANIFEST, so it is **not the timeout**: the SEP replied with an error
+  or crashed ("SEP Panic: %s", async). The `gigalocker.cpp` line 294 assert seen twice on screen just before is at
+  0xfffffff00648c264: the failure branch of `vnode_open(<gigalocker path>, 0x102 = FWRITE|O_NOFOLLOW, …)`
+  (0xfffffff00648c0ac), i.e. **the kernel could not open the gigalocker file on xART for writing**. Every SEP test so far
+  had xART unmounted (first 16.1 run) or mounted read-only (all others, RAM-only rule), so the SEP's anti-replay storage
+  was never usable. Next test (needs the user's OK: writes the xART volume, as every normal iOS boot does): mount xART
+  read-write, gigalocker-init, then `seputil --load`, with the screen filmed.
