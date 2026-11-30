@@ -252,3 +252,15 @@ class PanicHoldArgsTests(unittest.TestCase):
         from iphone7_port.sshrd import panic_hold_boot_args
         args = 'rd=md0 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1'
         self.assertEqual(panic_hold_boot_args(args), 'rd=md0 cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1')
+
+
+class SystemPanicRebootArgsTests(unittest.TestCase):
+    def test_full_system_args_keep_disk1s8(self):
+        from iphone7_port.sshrd import panic_reboot_boot_args
+        args = 'rd=disk1s8 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1'
+        self.assertEqual(panic_reboot_boot_args(args), 'rd=disk1s8 cs_enforcement_disable=1 -v keepsyms=1 panic=0')
+
+    def test_panic_reboot_only_for_full_system(self):
+        from iphone7_port.sshrd import boot
+        with self.assertRaises(PortError):
+            boot(SimpleNamespace(), 'ios16-sshrd', panic_reboot=True)

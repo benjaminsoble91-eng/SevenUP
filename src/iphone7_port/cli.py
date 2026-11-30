@@ -66,6 +66,7 @@ def parser():
     start.add_argument('--port', type=int, default=2222, help='A9 research: local forwarded SSH port (default: 2222)')
     start.add_argument('--no-ssh-wait', action='store_true', help='A9 research: send the boot commands but do not wait for SSH')
     start.add_argument('--kernel-from', metavar='TARGET', help='A9 research (ios16-sshrd): boot the kernel-swap bundle built with build --kernel-from')
+    start.add_argument('--panic-reboot', action='store_true', help='A9 research (ios16): full boot with an iBEC whose boot args let a kernel panic reboot (debug=, panic-wait-forever=1, wdt=-1 removed)')
     capture = commands.add_parser("capture", help="Run mount_filesystems and collect stock SEP/IM4M and D10 hardware resources")
     capture.add_argument("--port", type=int, default=2222)
     capture.add_argument("--preboot-hash")
@@ -195,7 +196,7 @@ def main(argv=None):
                 require(not args.replace, '--replace is only implemented for the A9 research builders.')
                 build_bootstrap(project)
         elif args.command == "boot":
-            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, kernel_from=args.kernel_from)
+            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, kernel_from=args.kernel_from, panic_reboot=args.panic_reboot)
         elif args.command == "capture":
             # collect() picks the booted SSHRD stage (boot-bootstrap or n66 boot-stock-sshrd) and its gate.
             with forward(project, args.port, use_existing=args.existing_forward):

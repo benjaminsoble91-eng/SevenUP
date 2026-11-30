@@ -1964,3 +1964,7 @@ Not built yet; nothing about NT7 has run on the phone.
   probably does not stop phase 1. Nothing was mounted (mounts unchanged). Open: what the full 16.1 boot actually
   panics on: every full-boot freeze so far had the debug boot args that hide panics. Next: a full boot with
   panic-reboot boot args, filmed (USB/SSH is not up that early).
+- 2026-11-30 (session 6): `boot ios16 --panic-reboot` (user OK'd): `build_system_panic_reboot()` copies the verified
+  full-system bundle (iBSS, DT, trustcache, SEP, kernel byte-identical) and re-patches only the iBEC with
+  `rd=disk1s8 cs_enforcement_disable=1 -v keepsyms=1 panic=0` → `output/.../ios16-panic-reboot/`. 221 tests pass;
+  plan verified. Purpose: see what the full 16.1 boot actually dies on (filmed; USB isn't up that early).
