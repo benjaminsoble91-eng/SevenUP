@@ -64,7 +64,7 @@ def final_stage(project):
 DOC_FIELDS = frozenset({'purpose', 'safety', 'milestone', 'note', 'equivalent'})
 HASH_FIELDS = frozenset({'input_raw_sha256', 'output_raw_sha256'})
 RECIPE_FIELDS = frozenset({'id', 'name', 'role', 'base', 'engine', 'options', 'donor', 'donor_role', 'slot', 'dt_node',
-                           'markers', 'bindings', 'source_tag', 'ported'})
+                           'markers', 'bindings', 'source_tag', 'ported', 'personality_overrides'})
 
 
 def bindings_hash(project, stage: dict):
@@ -168,7 +168,8 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                     donor = project.work / 'kernel-inputs' / stage['donor_role'] / 'kernel.research.raw'
                     before_marker, after_marker = (b'\x1b[36m' + m.encode() + b':%.128s\x1b[0m\n\0' for m in stage['markers'])
                     data, edits = kernel_personality.apply(source, donor, staging, stage['slot'], stage['donor'],
-                                                           before_marker, after_marker)
+                                                           before_marker, after_marker,
+                                                           overrides=stage.get('personality_overrides'))
                 elif stage['id'] in SLOT_TRANSPLANTS:
                     # Reviewed N66 slot transplants: donor, slot and markers come from the
                     # stage; only ids listed in SLOT_TRANSPLANTS can take this path.

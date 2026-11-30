@@ -132,7 +132,7 @@
       "donor": "com.apple.driver.AppleMultitouchSPIN66",
       "slot": "com.apple.driver.AppleMultitouchSPIC1F15",
       "dt_node": "/device-tree/arm-io/spi2/multi-touch",
-      "note": "Codeless kext (no executable): add the 'C1,N66,2' personality for the shared AppleMultitouchSPI. Prelink XML only.",
+      "note": "Codeless kext (no executable): add the 'C1,N66,2' personality for the shared AppleMultitouchSPI. Prelink XML only. Adds \"Placement\" = 1 to the N66 personalities (2026-11-30): the 6s Plus touch controller also reports proximity (usage 0xFF00/8); iOS 16 backboardd only builds a proximity wrapper for Placement 1 and otherwise leaves a nil slot that crashes it on -applyUIMode: (blank screen).",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
       "ported": true,
@@ -140,7 +140,10 @@
       "markers": [
         "N3",
         "N4"
-      ]
+      ],
+      "personality_overrides": {
+        "Placement": 1
+      }
     },
     {
       "id": "NT5",

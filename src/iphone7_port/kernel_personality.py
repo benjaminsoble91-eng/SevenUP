@@ -13,14 +13,28 @@ from .kc import KC, plist
 from .kernel_transplant import xml_replace_entry
 
 
-def apply(source, donor, work, old, new, marker, replacement):
+def with_overrides(entry, overrides):
+    """The donor kext entry with extra keys added to every IOKit personality. Only new keys: an override never changes
+    a key the donor already defines. Values: int, bool or str (what the prelink XML writer supports)."""
+    entry = copy.deepcopy(entry)
+    for key, value in (overrides or {}).items():
+        require(isinstance(key, str) and isinstance(value, (bool, int, str)), f'Unsupported personality override {key!r}.')
+        personalities = entry.get('IOKitPersonalities', {})
+        require(personalities, 'The donor kext has no IOKit personalities to extend.')
+        for name, personality in personalities.items():
+            require(key not in personality, f'Personality {name!r} already defines {key!r}; overrides only add keys.')
+            personality[key] = value
+    return entry
+
+
+def apply(source, donor, work, old, new, marker, replacement, overrides=None):
     k, d = KC(source), KC(donor)
     require(old in k.kexts and new not in k.kexts and new in d.kexts, 'Unexpected personality kexts.')
     for kc, name in ((k, old), (d, new)):
         require(not kc.kexts[name].get('_PrelinkExecutableLoadAddr') and not kc.ksegments(name),
                 f'{name} is not codeless.')
     require(not any(old in e.get('OSBundleLibraries', {}) for e in k.kexts.values()), f'A driver depends on {old}.')
-    entry = copy.deepcopy(d.kexts[new])
+    entry = with_overrides(d.kexts[new], overrides)
     missing = [lib for lib in entry.get('OSBundleLibraries', {}) if lib not in k.kexts]
     require(not missing, f'Missing libraries for {new}: {missing}')
     xml, inlined = xml_replace_entry(k, old, entry)
@@ -46,4 +60,5 @@ def apply(source, donor, work, old, new, marker, replacement):
             'Personality swap did not land as expected.')
     return bytes(out), {'replaced_bundle': old, 'donor_bundle': new, 'XML_bytes': len(xml), 'XML_capacity': info['size'],
                         'shared_XML_references_inlined': inlined,
-                        'personalities': sorted(entry.get('IOKitPersonalities', {}))}
+                        'personalities': sorted(entry.get('IOKitPersonalities', {})),
+                        'personality_overrides': dict(overrides or {})}

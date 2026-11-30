@@ -2076,3 +2076,11 @@ Not built yet; nothing about NT7 has run on the phone.
   adds `"Placement" = 1` to the N66 multitouch personalities (personality keys land on the service's registry entry,
   e.g. mt-merge-personality; registry properties are visible to backboardd, e.g. Transport=SPI), so a proximity wrapper
   is built (Discrete, NeedsHostState unset). Rebuild NT4–NT7 + package, rebuild the ios16 bundles, full boot filmed.
+- 2026-11-30 (session 6): **NT4 fix built (user approved): `"Placement" = 1` on the N66 multitouch personalities.**
+  `kernel_personality.with_overrides()` adds keys to every personality of the donor kext (only new keys; int/bool/str),
+  driven by the stage profile's `personality_overrides` (NT4: {"Placement": 1}; same in n66map-20B82, which must share
+  the recipe). `personality_overrides` added to the build cache's RECIPE_FIELDS (otherwise a cached NT4 would have been
+  reused). Fresh private rebuild and main-workspace rebuild agree byte for byte: NT4 63a220742afd9a12…, NT5
+  e5405bcbf872e748…, NT6 76adbb019024f96c…, NT7 **d0f01ea448718666…**, IM4P 49f8a4d6cab2a222…; both N66 personalities
+  carry Placement 1 in the final kernel. Bundles rebuilt: `ios16-sshrd` (ramdisk reused, no admin dialog; old kept as
+  ios16-sshrd.prev-5), `ios16`, and `ios16-panic-hold` (rebuilt from the new ios16). 235 tests pass.
