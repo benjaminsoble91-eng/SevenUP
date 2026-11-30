@@ -1990,3 +1990,18 @@ Not built yet; nothing about NT7 has run on the phone.
   `init_data_protection` (SEP load); `mount -P 1` would also have mounted xART rw. Leading suspect: no role-1 System
   volume (deleted by `install reclaim-stock-system`; upstream iPhone 7 kept it), matching the dry run's "failed to get
   boot device". Next: RE how /sbin/mount and libignition find the boot container (phone-free, binaries pulled).
+- 2026-11-30 (session 6): **ROOT CAUSE of the full-boot blocker (static RE, iPad 16.1 kernel apfs.kext): the boot
+  container is "the container with a role-1 System volume", and this phone has none.** apfs __TEXT_EXEC
+  0xfffffff006579000..0xfffffff006674730 (`llvm-objdump -D`). In `getBootContainer` (strings "getBootContainer",
+  "failed to find system volume in container %s (%p)" at 0xfffffff0056f299d): it walks the container list calling
+  0xfffffff00659ec5c(container, **role 1**) (0xfffffff00660f958); none found → waits for a container service with a
+  5 s / 10 s timeout (x9 = 0x12a05f200 ns or 0x2540be400 ns), asks again for role 1 (0xfffffff00660f9b8), then logs
+  "failed to find system volume" and fails. Userland `APFSContainerGetBootDevice` (used by /sbin/mount: "%sfailed to
+  get boot device - %s" / "mount: found boot container: %s, data volume: %s env: %u") and libignition depend on it →
+  "libignition boot failed: 2", "mount: failed to get boot container", launchd reboots. Upstream (iPhone 7) works
+  because the stock iOS System volume (role 1) stays in the container while root is the role-r `Xystem`; here
+  `install reclaim-stock-system` deleted it. **Fix candidates (storage writes, need the user's OK):** (B, preferred)
+  create an empty placeholder volume with role S (System) in the container: same situation as upstream (a role-1
+  volume exists, root stays on Xystem); lands in slot disk1s9 (APFS appends), engine inventory checks need updating.
+  (A, riskier) change Xystem's role to System: the kernel then treats the root as a sealed-system-volume (ROSV/SSV
+  paths, "system-volume-auth-blob"), likely to break the root mount.
