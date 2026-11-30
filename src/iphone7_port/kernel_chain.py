@@ -67,6 +67,15 @@ RECIPE_FIELDS = frozenset({'id', 'name', 'role', 'base', 'engine', 'options', 'd
                            'markers', 'bindings', 'source_tag', 'ported'})
 
 
+def bindings_hash(project, stage: dict):
+    """Content hash of a stage's bindings/ABI profile, so editing that file invalidates the cached checkpoint."""
+    if not stage.get('bindings'):
+        return None
+    import hashlib
+    name = stage['bindings'].split()[0]          # some stages annotate it: "d2255-bindings.json (tools/derive_...)"
+    return hashlib.sha256(project.profile_path(name).read_bytes()).hexdigest()
+
+
 def recipe_of(record: dict) -> dict:
     """The build-relevant part of a stage (or of a receipt that embeds one)."""
     return {key: record.get(key) for key in RECIPE_FIELDS}
@@ -99,7 +108,9 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
             # keep_chrg_lookup, session 4) or a rebuilt earlier stage must not reuse a stale output.
             receipt = load_json(destination / 'receipt.json')
             stale = [why for why, bad in (('input', receipt.get('observed_input_raw_sha256') != actual),
-                                          ('recipe', recipe_of(receipt) != recipe_of(stage))) if bad]
+                                          ('recipe', recipe_of(receipt) != recipe_of(stage)),
+                                          ('bindings profile', receipt.get('bindings_sha256') != bindings_hash(project, stage)))
+                     if bad]
             if stale:
                 aside = destination.with_name(destination.name + '.stale-1')
                 n = 1
@@ -288,7 +299,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                 before, after = KC(source), KC(raw)
                 require(before.segments == after.segments and (stage['id'] in {'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, *CODEC_TRANSPLANTS, *AMP_TRANSPLANTS, 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
                         f"Unexpected base-stage Mach-O or prelink change: {stage['id']}")
-                receipt = {**stage, 'edits': edits, 'full_raw_hash_match': expected_out is not None,
+                receipt = {**stage, 'bindings_sha256': bindings_hash(project, stage), 'edits': edits, 'full_raw_hash_match': expected_out is not None,
                            'observed_input_raw_sha256': actual, 'observed_output_raw_sha256': result,
                            'unchanged_outer_layout': True, 'prelink_changed': before.xml != after.xml}
                 save_json(staging / 'receipt.json', receipt)

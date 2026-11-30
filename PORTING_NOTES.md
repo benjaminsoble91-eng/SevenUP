@@ -1467,3 +1467,18 @@ Not built yet; nothing about NT7 has run on the phone.
   `ios16-sshrd.prev-1` = original NT6 (no charging). `ios16` = full-system NT7; `ios16.prev-1` = full-system
   charging-fix NT6. The NT7 SSHRD differs from prev-3 only in kernelcache.img4. To fall back: rename prev-3 back
   and re-record the stage, or rebuild through NT6. Builder messages now print the kernel hash instead of "NT6".
+- 2026-11-30 (session 4): **NT7 review item resolved; checkpoint cache keyed on bindings content.**
+  The slot-189 call (0x…e964c) and the slot-169 call (0x…e966c) are made on the object returned by the
+  AppleEmbeddedAudio secondary-function helper (0x…60a8e1c: `OSDynamicCast(AppleSecondaryAudioFunction,
+  [this+0xe8]->getObject(sym))`, then tail-call 0x…60be504 = `[[obj+0x48]+0x238]`). My earlier reasoning was wrong
+  (AppleSecondaryAudioFunction has only 17 slots; the callee is the object it points to; the 16.1 getter reads
+  `+0x240`, so `[obj+0x48]` is an EA-family device, and its member at 568 is not CS35L19's own timer). **Proof
+  that the calls stay at slots 189/169:** Apple's native 16.1 AppleCS35L26Amp (iPhone 8 16.1 kernel) calls the
+  same helper's result with `ldr x8, [x8, #0x5e8]` (189) and `#0x548` (169), even followed by the same
+  `lsr w8, w0, #3`. The profile leaves both unpatched, which is correct. Derivation tool and profile updated
+  (review text only; patches/bindings byte-identical).
+  Cache: a stage's recipe named its bindings profile only by filename, so editing e.g. cs35l19-abi.json could
+  reuse a stale checkpoint. Receipts now record `bindings_sha256` (annotated names like "d2255-bindings.json
+  (tools/…)" use the first word) and a mismatch rebuilds. First run rebuilt NT1/NT5/NT6/NT7; all four outputs
+  byte-identical (NT1 274dd472…, NT5 3541c4c6…, NT6 73ae36b6…, NT7 59cc575b…). Note: rebuilt-aside checkpoints
+  accumulate as `<stage>.stale-N` folders (~60 MB each); safe to delete when space matters.

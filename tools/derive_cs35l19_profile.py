@@ -51,8 +51,11 @@ CLONES = {0xfffffff0060b6f10: {'kind': 'legacy-decoder', 'size': 1592,
                                'why': 'CS codec config decoder; 16.1 dropped cases (cloned exactly like NT6/MC1)'},
           0xfffffff0060a8424: {'kind': 'pure', 'size': 56,
                                'why': 'pure clamp-and-divide helper; no copy anywhere in the 16.1 kernel'}}
-REVIEW = [{'address': '0xfffffff0064e964c', 'what': 'slot 189 virtual call on OSDynamicCast(AppleSecondaryAudioFunction, ...);'
-           ' class is outside the EA family and every non-family vtable keeps its slot count, so left unchanged'}]
+REVIEW = [{'address': '0xfffffff0064e964c', 'what': 'slot 189 (and slot 169 at 0x…e966c) on the object returned by the'
+           ' AppleEmbeddedAudio secondary-function helper (0x…60a8e1c -> getter [[obj+0x48]+0x238]); left unchanged. Proof:'
+           " Apple's native 16.1 AppleCS35L26Amp (iPhone 8 16.1) calls the same helper's result with slots 0x5e8 (189) and"
+           ' 0x548 (169). (The cast class AppleSecondaryAudioFunction has 17 slots; the callee is the object it points to.)',
+           'resolved': True}]
 M64 = (1 << 64) - 1
 
 
