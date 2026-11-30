@@ -170,3 +170,5 @@ Also found in the H2 run:
   so the trigger is not one SEP message. Whatever the SEP does in its first ~1 s of running stalls the AP the same way
   the ioreg walk does. Remaining: H5 (Pongo-style boot environment: `fuse lock` + `tz_lockdown` before XNU), and the
   SEP-free ioreg stall as a lead on which block stalls.
+- Idle control: the plain stock SSHRD answers SSH for 10+ min when left alone, so the hangs are triggered (SEP start,
+  or an IOService-plane ioreg walk, even names-only), not a timer. Two unrelated-looking triggers, one symptom.

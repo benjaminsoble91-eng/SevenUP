@@ -1789,3 +1789,9 @@ Not built yet; nothing about NT7 has run on the phone.
   H1/H3/H4 and the "decisive" test); survives → the SEP load / ioreg really trigger it.
   Files: `docs/diagnostics/ioreg-bisect-stock-20261130.log`, `ioreg-tree-noprops-stock-20261130.txt`;
   script `tools/research/ioreg_bisect.sh`.
+- 2026-11-30 (session 6): **Idle control: the plain stock SSHRD stays up ≥10 min doing nothing → timing ruled out.**
+  `boot-stock-sshrd` (09:21), then only `echo; uptime/sysctl kern.boottime` over SSH every 5 s
+  (`tools/research/idle_watch.sh`): 114 answers, 09:21:15–09:31:04, still answering at 09:31:05, same boot
+  (boottime unchanged). So the stock-SSHRD hangs at ~1–1.5 min were **triggered** by what ran then: the SEP load
+  (H1/H3/H4 and the decisive test stand) and the ioreg IOService walk (even names-only). Both triggers give the same
+  symptom; what they share is still open. Log: `docs/diagnostics/idle-watch-stock-20261130.log`.
