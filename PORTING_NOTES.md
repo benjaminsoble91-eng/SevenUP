@@ -1866,3 +1866,15 @@ Not built yet; nothing about NT7 has run on the phone.
   the terminal-run console in the app): while the app runs none itself, it loads the newest
   `diagnostics/console-*.log` and tails it every 0.5 s, with a note naming the file. Checked against the real H7 session
   file (history, loss banner, correct last line) and a test file grown while the app watched; then removed it.
+- 2026-11-30 (session 6): **THE SEP HANG IS A KERNEL PANIC.** `boot-stock-sshrd --panic-reboot` (stock 15.8.8
+  kernel, no rsepfirmware), Preboot + xART read-only, gigalocker-init "completed", then `seputil --load` of the
+  captured SEP at 14:02:26. Kernel log (`docs/diagnostics/h7-sep-load-panicreboot-20261130.log`): `SEP accepted Tz0` →
+  `SEP booting` → `SEP accepted IMG4` (159.43 s) → `AppleSEPManager starting trace boot timer` (159.44 s) → SSH
+  dropped → **the phone came back by itself in Recovery at 14:02:35** (~9 s), exactly like the CoreAnalyticsHub panic,
+  instead of the backlit-blank freeze. So every "SEP hang" so far (stock and 16.1) was most likely a panic held
+  silently by `debug=0x2014e panic-wait-forever=1 wdt=-1`, not a hardware/fabric stall. The panic string is the next
+  goal: NVRAM after the CoreAnalyticsHub panic had **no** panic entry (`h7-nvram-after-coreanalyticshub-panic-
+  20261130.txt`; /chosen shows `debug-enabled = 1`, `embedded-panic-log-size = 0x800`), so the reboot path (Recovery →
+  DFU → pwned boot) does not carry it; the user filmed the screen during this run to catch the panic text.
+  Tooling bug found: the separate live console went quiet at 14:00:46 because the load script re-copied the dmesg
+  helper over the same /mnt9 path the console was running (fix: the console uses its own copy).
