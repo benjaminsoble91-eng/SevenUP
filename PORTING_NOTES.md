@@ -2084,3 +2084,14 @@ Not built yet; nothing about NT7 has run on the phone.
   e5405bcbf872e748…, NT6 76adbb019024f96c…, NT7 **d0f01ea448718666…**, IM4P 49f8a4d6cab2a222…; both N66 personalities
   carry Placement 1 in the final kernel. Bundles rebuilt: `ios16-sshrd` (ramdisk reused, no admin dialog; old kept as
   ios16-sshrd.prev-5), `ios16`, and `ios16-panic-hold` (rebuilt from the new ios16). 235 tests pass.
+- 2026-11-30 (session 6): **Full boot with the NT4 `Placement` kernel change: still blank, and why.** Boot 15:34:38,
+  on USB as 16.1 by 15:35:05; backboardd still restarts (4 PIDs in 40 s). Live log: **`backboardd: ignoring discrete prox
+  service 10000027A not top placement`** (exactly the predicted path). Kernel side is right (`ioreg`: AppleMultitouchN1SPI
+  has `"Placement" = 1`), but at the HID layer (`hidutil property`) Placement is still (null): the touch service is
+  plugin-backed (MultitouchHID.plugin, code in the shared cache) and exposes only its own property set; of the kernel
+  keys tried only `Transport` passes (mt-merge-personality, Family ID, ForceSupported, MT Built-In, IOClass, Placement
+  all null). `N66.mtprops` (rootfs) holds firmware/calibration config only. So no kernel or data-file property can
+  reach backboardd; the NT4 override is harmless but ineffective (kept for now). Control flow of the proximity block
+  (0x100043680): `Placement` nil → cbz at 0x1000436c4, or intValue ≠ 1 → b.ne at 0x1000436d4 → log "ignoring …" → `b
+  0x1000438b8` → return nil; else NeedsHostState → Discrete/HostState proximity wrapper → initWithIOHIDService:.
+  Live log saved: `docs/diagnostics/fullboot-16.1-first-run/syslog-boot2-nt4placement.txt`.
