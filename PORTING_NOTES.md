@@ -2105,3 +2105,5 @@ Not built yet; nothing about NT7 has run on the phone.
   verify_target): file must be the original or already this patch; original kept as `backboardd.sevenup-orig`; staged
   upload + chmod 755/chown 0:0 + mv; installed hash verified; typed `PATCH BACKBOARDD-PROXIMITY`.
   `install backboardd-proximity-restore` puts the original back. 239 tests pass.
+- 2026-11-30 (session 6): backboardd-proximity patch **installed** on the phone (16.1 SSHRD): installed hash = patched
+  3d52c230… (re-sign is deterministic), original kept as /usr/libexec/backboardd.sevenup-orig. Next: full boot, filmed.
