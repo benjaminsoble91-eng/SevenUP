@@ -2060,3 +2060,19 @@ Not built yet; nothing about NT7 has run on the phone.
   ForceSupported); CoreBrightness logs "Incoming proximity sensor service". The iPad 5 has no proximity sensor, so the
   iPad backboardd/plugin pairing likely builds a wrapper path it never exercises. Not yet pinned: which wrapper class
   lacks `applyUIMode:` and which property makes the matcher pick it.
+- 2026-11-30 (session 6): **backboardd crash ROOT CAUSE: the touch service claims proximity but has no `Placement`.**
+  backboardd RE (16.1 iPad build; objc class/method lists parsed by `tools`-style scripts, constant NSNumbers decoded):
+  `+[BKHIDUISensorConfiguratorFactory sensorConfiguratorForCurrentPlatform]` (0x1000432a4) installs, on a device whose
+  deviceClass is iPhone, a proximity matching wrapper (`+_proximityServiceWrapper`, 0x100043458: matching
+  DeviceUsagePage **0xFF00** / DeviceUsage **8**) plus the digitizer one (`+_digitizerServiceWrapper`: page 0x0D,
+  Built-In). The proximity instantiate block (0x100043680) reads the service's **`Placement`**; unless it is 1 ("top
+  placement") it logs "ignoring discrete prox service %llX not top placement" and returns **nil**; otherwise it reads
+  `NeedsHostState` → BKHIDUIHostStateProximityServiceWrapper / BKHIDUIDiscreteProximityServiceWrapper. All real wrapper
+  classes implement `applyUIMode:` (checked in the class metadata), so the crash is the nil slot from `bs_map:` (a null
+  placeholder) receiving `applyUIMode:`. Live (`hidutil property` over SSH): touch service 0x10000025a (AppleMultitouchN1SPI,
+  personality `AppleMultitouchSPI - C1,N66`) has DeviceUsagePairs {0x0D/0x0C, 0x0D/4, **0xFF00/8**}, **Placement (null)**,
+  NeedsHostState (null), Built-In 1. On the 6s Plus the prox sensor is part of the touch controller and never published
+  Placement; iOS 16 iPhones have discrete prox sensors that do. **Proposed fix (needs OK, kernel stage change):** NT4
+  adds `"Placement" = 1` to the N66 multitouch personalities (personality keys land on the service's registry entry,
+  e.g. mt-merge-personality; registry properties are visible to backboardd, e.g. Transport=SPI), so a proximity wrapper
+  is built (Discrete, NeedsHostState unset). Rebuild NT4–NT7 + package, rebuild the ios16 bundles, full boot filmed.
