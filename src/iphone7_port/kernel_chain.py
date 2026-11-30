@@ -13,7 +13,7 @@ from .kernel import bootstrap_donor_folder, prepare_research_input, prepare_boot
 from . import kernel_base, kernel_d2255, kernel_personality
 from . import kernel_chestnut, kernel_ch2, kernel_d2333, kernel_ag1, kernel_transplant, kernel_vmca, kernel_aop
 from . import kernel_maggie, kernel_ak1, kernel_ak2
-from . import kernel_battery, kernel_microphone
+from . import kernel_amp, kernel_battery, kernel_microphone
 from . import kernel_panic, kernel_mc2
 from . import kernel_uart
 from . import kernel_uart_fixes, kernel_homer_consumer
@@ -53,6 +53,7 @@ SLOT_TRANSPLANTS = {'NT2', 'NT3', 'NT5'}
 PERSONALITY_SWAPS = {'NT4'}
 # N66 CS42L71: upstream MC1's engine with the N66 translated profile (cs42l71-abi.json).
 CODEC_TRANSPLANTS = {'NT6'}
+AMP_TRANSPLANTS = {'NT7'}
 
 
 def final_stage(project):
@@ -117,7 +118,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
             # A stage with "base" reuses one upstream base patch (D..O) through kernel_base's
             # derived site map. It never routes to transplant code written for another phone.
             require(stage.get('base') in {*kernel_base.FUNCTIONS, 'I'} if 'base' in stage else
-                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, *CODEC_TRANSPLANTS, 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
+                    stage['id'] in {*kernel_base.FUNCTIONS, 'I', 'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, *CODEC_TRANSPLANTS, *AMP_TRANSPLANTS, 'CH1', 'CH2', 'DS2', 'AG1', 'AU3', 'AU4', 'AU5', 'AU6', 'MG1', 'AK1', 'AK2', 'BT1', 'MC1', 'MC1D', 'MC2D', 'HU9', 'HU10', 'HU11', 'HU12', 'HC1', 'HC3'},
                     f"Stage {stage['id']} is not ported yet. Earlier verified checkpoints are preserved; no final kernel was published.")
             if stage.get('ported') is False:
                 require(attempt_unported, f"Stage {stage['id']} has not been ported to {project.target} yet. "
@@ -127,6 +128,14 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
             try:
                 if 'base' in stage:
                     data, edits = kernel_base.apply(stage['base'], source, project, staging, stage.get('options'))
+                elif stage['id'] in AMP_TRANSPLANTS:
+                    require(stage.get('engine') == 'cs35l19-amp' and stage.get('slot') == kernel_amp.SLOT and
+                            stage.get('donor') == kernel_amp.DONOR, f"Stage {stage['id']} must use the cs35l19-amp recipe.")
+                    prepare_research_input(project, stage['donor_role'])
+                    donor = project.work / 'kernel-inputs' / stage['donor_role'] / 'kernel.research.raw'
+                    before_marker, after_marker = (b'\x1b[36m' + m.encode() + b':%.128s\x1b[0m\n\0' for m in stage['markers'])
+                    data, edits = kernel_amp.apply(source, donor, staging, project.profile_path(stage['bindings']),
+                                                   before_marker, after_marker)
                 elif stage['id'] in CODEC_TRANSPLANTS:
                     require(stage.get('engine') == 'mc1-codec' and stage['slot'] == kernel_microphone.OLD,
                             f"Stage {stage['id']} must use MC1's slot geometry ({kernel_microphone.OLD}).")
@@ -277,7 +286,7 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
                 raw = staging / 'kernelcache.raw'
                 raw.write_bytes(data)
                 before, after = KC(source), KC(raw)
-                require(before.segments == after.segments and (stage['id'] in {'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, *CODEC_TRANSPLANTS, 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
+                require(before.segments == after.segments and (stage['id'] in {'NT1', *SLOT_TRANSPLANTS, *PERSONALITY_SWAPS, *CODEC_TRANSPLANTS, *AMP_TRANSPLANTS, 'CH1', 'DS2', 'AU3', 'AU4', 'AU6', 'MG1', 'BT1', 'MC1', 'HU9', 'HU10', 'HC1'} or before.xml == after.xml),
                         f"Unexpected base-stage Mach-O or prelink change: {stage['id']}")
                 receipt = {**stage, 'edits': edits, 'full_raw_hash_match': expected_out is not None,
                            'observed_input_raw_sha256': actual, 'observed_output_raw_sha256': result,

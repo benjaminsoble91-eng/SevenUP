@@ -193,7 +193,14 @@
       "note": "Speaker amp and the Taptic Engine actuator.",
       "input_raw_sha256": null,
       "output_raw_sha256": null,
-      "ported": false
+      "ported": true,
+      "engine": "cs35l19-amp",
+      "markers": [
+        "N6",
+        "N7"
+      ],
+      "bindings": "cs35l19-abi.json",
+      "safety": "Speaker amp + Taptic. Research build, never boot-tested; the amplifier keeps the 15.8.8 driver's own limits."
     },
     {
       "id": "NB7",

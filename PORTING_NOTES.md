@@ -1445,3 +1445,18 @@ metaclass header); (4) rebuild the `__kalloc_type` signature `site.AppleCS35L19A
 parent's 60-word prefix + the 20-word own suffix = 80; (5) clones (decoder, math) at the end of the slot's
 TEXT_EXEC with their bindings pointing at them; (6) review the one slot-189 call on AppleSecondaryAudioFunction.
 Not built yet; nothing about NT7 has run on the phone.
+- 2026-11-30 (session 4): **NT7 (CS35L19 speaker amp + Taptic) built and verified phone-free.** New engine
+  `src/iphone7_port/kernel_amp.py` (stage engine `cs35l19-amp`; NT7 marked ported for both boards, shared recipe).
+  `kernel-build --through NT7`: all kernel_transplant checks pass (changes only inside the slot allocation and
+  prelink; other drivers untouched; KASLR offsets consistent; each patch applied over its exact old word); output
+  raw **59cc575b13902940...**, deterministic across rebuilds. Two build fixes on the way: the decoder-clone size
+  probe needs a realistic address (BL range), and NT7 had to be added to the chain's prelink-change whitelist.
+  Independent check of the built kernel: AppleCS35L19Amp in prelink (personality `audio-control,cs35l19`),
+  AppleCS42L81Audio gone; 315/315 patches present; vtable 361 slots, 0 empty, 312 equal to the native 16.1 parent,
+  49 into CS35L19 code (48 overrides at mapped slots + its own slot 360), slots 180–182 from the parent;
+  kalloc_type element size 640 with an 80-word signature in the slot's __TEXT; both clones decode (decoder
+  prologue; math helper byte-identical). The phone DT has two matching nodes: i2c1/audio-speaker (0x40) and
+  i2c1/audio-actuator (0x41), both `compatible = audio-control,cs35l19`. `tests/test_nt7_amp.py` (+5). 187 pass.
+  **Not boot-tested.** Next with the phone: boot a 16.1 SSHRD with NT7 (one variable vs the charging-fix NT6
+  kernel), check AppleCS35L19Amp attaches to both nodes and the kernel stays up; audio playback needs the full
+  system (ramdisk has no audio stack). Open review item: the slot-189 call on AppleSecondaryAudioFunction.
