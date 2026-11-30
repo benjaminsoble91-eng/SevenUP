@@ -2144,3 +2144,6 @@ Not built yet; nothing about NT7 has run on the phone.
   `ioimageloader.debug.csr-access=1`. `ios16` and `ios16-panic-hold` rebuilt (panic-hold iBEC: `rd=disk1s8
   cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1 ioimageloader.debug.csr-access=1`).
   240 tests pass. Next: full boot, check the setup Wi-Fi list / FirmwareLoaded.
+- 2026-11-30 (session 6): **Wi-Fi firmware LOADS with `ioimageloader.debug.csr-access=1`.** Full boot 16:04:48 (kern.bootargs
+  confirmed): AppleBCMWLANCore `FirmwareLoaded = Yes`, `FirmwareVersion = "wl0: Jul  6 2021 17:44:00 version
+  7.64.133.15 (r936348) FWID 01-b2abcc1"`; no new "FW Loading Failed" CoreCapture.
