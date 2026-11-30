@@ -147,11 +147,19 @@ def inspect(ssh):
     return inventory(ssh.run('/usr/sbin/ioreg -l -w 0', timeout=45))
 
 
+NOT_RAMDISK = ('The phone is running normal iOS, not the iOS 16.1 SSH ramdisk. This step only runs from the ramdisk: '
+               'put the phone in DFU, boot "iOS 16.1 SSH ramdisk" on the Boot screen, then try again. Nothing was changed.')
+
+
 def verify_ramdisk(project, ssh, check_layout=True):
     require_confirmed(project)
     project.stage('boot-ios16-sshrd')
     identity = project.stage('device')['identity']
-    output = ssh.run('/usr/bin/sw_vers')
+    try:
+        output = ssh.run('/usr/bin/sw_vers')
+    except PortError as error:
+        # The full 16.1 system has no sw_vers: say so plainly instead of the raw "command returned 127".
+        raise PortError(NOT_RAMDISK) from error
     version = {}
     for line in output.splitlines():
         key, separator, value = line.partition(':')

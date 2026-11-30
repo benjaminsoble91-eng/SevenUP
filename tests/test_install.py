@@ -496,3 +496,16 @@ class SystemPlaceholderTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / 'src/iphone7_port/cli.py').read_text()
         self.assertIn("'system-role-placeholder'", source)
         self.assertIn('system_role_placeholder(project, ssh)', source)
+
+
+class FullIOSGuardTests(unittest.TestCase):
+    def test_full_ios_gets_a_plain_message(self):
+        from iphone7_port.install import verify_ramdisk, NOT_RAMDISK
+        ssh = Mock()
+        ssh.run.side_effect = PortError('Command returned 127: ssh: /usr/bin/sw_vers')
+        project = Mock()
+        project.stage.return_value = {'identity': {'ECID': '0x1'}}
+        with patch('iphone7_port.install.require_confirmed'), self.assertRaises(PortError) as caught:
+            verify_ramdisk(project, ssh)
+        self.assertEqual(str(caught.exception), NOT_RAMDISK)
+        ssh.script.assert_not_called()

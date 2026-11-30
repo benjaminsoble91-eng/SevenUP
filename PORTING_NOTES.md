@@ -2195,3 +2195,9 @@ Not built yet; nothing about NT7 has run on the phone.
   database and the actuator VAD; apply the same entry-104 redirect to it if its table matches.
   Passcode: the phone reported "passcode protected" over USB, so the user set a passcode in setup (deliberately); the
   SEP unlocked Data after a full reboot.
+- 2026-11-30 (session 6): TrollStore toggle in the app failed with "Command returned 127: ssh: /usr/bin/sw_vers": it was
+  run while the phone was in normal iOS (full-system SSH answered; it has no sw_vers). Nothing changed on the phone.
+  `verify_ramdisk` now turns that into a plain "running normal iOS, boot the iOS 16.1 SSH ramdisk first" message
+  (test added); the app's TrollStore description says so. Tips is present at
+  /private/var/containers/Bundle/Application/<uuid>/Tips.app, where `install trollstore` looks. Not yet run from the
+  ramdisk (open question: Data access with the user's passcode set).
