@@ -94,3 +94,7 @@ in `SevenUPApp.swift`. Nothing else has to change.
   The app only answers a prompt when the user clicks.
 - Interactive prompts: the engine asks yes/no questions on stdin. Pipe the
   user's answers through instead of passing `--yes`-style shortcuts.
+
+## Icon
+
+`Resources/AppIcon.icns` is drawn in code by `tools/make-icon.swift` (dark navy-teal rounded square, glowing iPhone 6s outline, upward arrow). Regenerate: `swift tools/make-icon.swift /tmp/AppIcon.iconset && iconutil -c icns /tmp/AppIcon.iconset -o Resources/AppIcon.icns`. `make-app.sh` copies it into the bundle.
