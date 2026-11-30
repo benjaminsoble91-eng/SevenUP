@@ -1738,3 +1738,11 @@ Not built yet; nothing about NT7 has run on the phone.
   experiment), and `debug=0x2014e` may keep the kernel from arming it. So either the watchdog is not armed, or
   something still services it while display/USB are dead. Next (no code): narrow read of AppleARMWatchDogTimer, then a
   positive control with the known no-SEP hang (full `ioreg -l` on the stock kernel) under the same chain.
+- 2026-11-30 (session 6): **Watchdog positive control: a non-SEP hang does not reset the phone either → the watchdog
+  is not effective in this chain, so H4 cannot be tested by "reset or not".** `boot-stock-sshrd --keep-watchdog`
+  (bootargs confirmed without `wdt=-1`). `AppleARMWatchdogTimer` is attached under `wdt@102B0000`
+  (`PanicWatchdogEnabled = No`). Then the known no-SEP hang, a full `ioreg -l` (1,753,136 bytes reached the Mac this
+  time): off USB, no Apple USB device for 5 min (08:53:54–08:58:57), user saw backlit blank. So the H4 "no reset"
+  result carries no information. It does show the SEP hang and the ioreg hang look identical from outside (backlit
+  blank, off USB, no watchdog reset), i.e. probably the same class: an AP access that never completes.
+  Log: `docs/diagnostics/wdt-control-stock-20261130.log`.
