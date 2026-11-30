@@ -1362,3 +1362,27 @@ retained chain is valid and reusable).
     with the phone: (1) baseline: software `reboot` from the *stock* 15.8.8 SSHRD; (2) if that returns to iOS, build
     a one-variable kernel with NB1 `keep_pmu_lookup` and test boot + reboot. Risk: waitForMatching("IOPMU") could
     stall boot if the transplanted D2255 doesn't match as IOPMU; RAM-only, so recoverable. 181 tests pass.
+
+### NT7 analyzer #3 and the real AppleEmbeddedAudio layout change (2026-11-30, session 4)
+
+`tools/research/nt7_access.py` (Capstone dataflow; read-only). Per path it tracks registers holding `this`
+and `this`'s vtable; any instruction that writes a register clears it (regs_access); follows branches, BL into
+the kext when `this` is in x0, address-taken kext functions (actions; owner in x0), `this + reg`, `madd` with
+`this` as addend, and qualified super-calls (`ldr xN, [GOT]` → a known parent vtable, then `ldr [xN, #slot]`).
+It discovers every vtable-shaped table in the kext's __DATA_CONST (two zero words + code pointers), which adds
+the metaclass vtables (14 slots) and classes the profile lacks. Bugs found on the way: Capstone 5 reports branch
+targets as **signed** 64-bit values (every kernel-address comparison failed until masked); and a GOT super-call
+marker was dropped in the same instruction that set it.
+**Validation against the 1007 reviewed CS42L71 immediates (cs42l71-abi.json):** 124 → 663 → 698 → 812 →
+**841 covered**. Remaining: 15 class-size constants (`mov w3, #size` before the OSMetaClass ctor; separate rule),
+and code reached only as methods of *other* classes called on member objects (`ldr x0, [this, #0x4e8]; bl
+fn`), plus member-object virtual calls (`ldr x0, [this, #0xc08]; ldr x8, [x0]; ldr x8, [x8, #off]`). Those need
+member types, which the 7-class codec has and the **one-class** CS35L19 driver doesn't.
+**Rules from the codec's main class (AppleCS42L71Audio, AppleEmbeddedAudio family), 410 field + 375 virtual
+accesses, no conflicts:** fields ≥ 408 → +8 (144 unchanged); vtable slots ≤ 175 unchanged, 188–279 → +3,
+346–360 → +1, i.e. MC1's slot map (s<180 same; 180–330 +3; 331–332 removed; ≥333 +1).
+**AppleEmbeddedAudio root, 15.8.8 vs 16.1, 72 shape-identical method pairs (slot-mapped), no conflicts:**
+offsets ≤ 168 unchanged; **176 never seen (an 8-byte field removed in 16.1)**; **184–344 → −8**; 352–432 → +8.
+Net −8 + 16 = +8 (440 → 448). **This corrects the earlier note above** ("no field-offset change in the root ...
+the 8 bytes come after them"): the root's tail did move, down by 8, and 16 new bytes sit between 344 and 352.
+So the family field map is: `<176 same; 176 removed; 184..344 −8; ≥352 +8` (subclass fields included).
