@@ -1942,3 +1942,17 @@ Not built yet; nothing about NT7 has run on the phone.
   AppleMesaSEPDriver attached; securitymode Production 1 / Security 1. So the 15.8.8 sepOS works with the iPad 16.1
   kernel — no SEP-less route needed. Remaining: the full 16.1 boot must mount xART read-write (and init the
   gigalocker) before the SEP is loaded; find why it doesn't on the installed system.
+- 2026-11-30 (session 6): **Full-boot hypothesis (H9): no role-1 System volume → `mount -P 1` never mounts xART rw.**
+  Read-only from the 16.1 SSHRD. DT `/filesystems/fstab` (phone 15.8.8 DT, also used by `boot ios16`): system-vol role
+  1 → `/` (ro, mntorder 0, pass 1); preboot-vol role 0x10 (ro, 1, pass 1); **xart-vol role 0x100 → /private/xarts
+  (rw, mntorder 2, pass 1)**; data-vol role 0x40 (rw, 3, pass 2); baseband 0x80 (rw, 4, pass 2); update-vol ….
+  Installed 16.1 launchd (disk1s8 `/sbin/launchd`) boot tasks include `mount-phase-1` (`/sbin/mount -P 1`),
+  `data-protection` (`/usr/libexec/init_data_protection`, CSIdentityOverride com.apple.seputil, RequireSuccess: this
+  loads the SEP), `keybag` (`keybagd --init`), `mount-phase-2` (`/sbin/mount -P 2`). `/sbin/mount` reads
+  `IODeviceTree:/filesystems/fstab` and finds volumes by APFS role. The installer creates the 16.1 volume as `Xystem`
+  with **role 4 (Recovery)** (`newfs_apfs -o role=r`, upstream design) and on this phone the stock **role-1 System
+  volume was deleted** (`install reclaim-stock-system`); upstream's iPhone 7 kept it. So phase 1 has no role-1 match at
+  its first entry; if `mount -P 1` stops there, xART is never mounted rw and the SEP load panics exactly as in the
+  ramdisk tests. Not yet verified. Candidate fixes (both RAM-side, no storage write): patch the DT we upload for the
+  full boot so system-vol's `vol.fs_role` = 4 (matches Xystem; no other role-4 volume exists), or similar.
+  Verification idea: `/mnt1/sbin/mount -d -v -P 1` (dry run) from the 16.1 SSHRD.
