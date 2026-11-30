@@ -43,3 +43,4 @@ resources/sshrd/0x8010.shsh
 resources/sshrd/0x8000.shsh
 resources/sshrd/0x8003.shsh
 .download-*
+inputs/partial/

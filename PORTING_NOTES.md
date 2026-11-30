@@ -1513,3 +1513,20 @@ Not built yet; nothing about NT7 has run on the phone.
   across 4 polls 20:56–20:58, both amps still present. (No dmesg: the reused ramdisk predates the helper.) Actual
   sound/haptics need the full system (no audio stack in the ramdisk). Then a software reboot was sent from the
   ported ramdisk (result next entry).
+- 2026-11-30 (session 4): **TSMC board (n66map) deferred:** `prepare` would extract ~13 GB and the Mac has 13 GB free;
+  it is also only for a TSMC phone (this one is Samsung).
+- 2026-11-30 (session 4): **Goal 2 started: iOS 16.7.16 (20H392) kernel-only research target `n66ap-20H392`.**
+  `tools/research/ipsw_partial.py` fetches single IPSW members by HTTP range request (no 5 GB downloads): iPad
+  6,11 16.7.16 `kernelcache.release.ipad6f` (sha256 47f65612...) + BuildManifest, iPhone 8 16.7.16
+  `kernelcache.release.iphone10` (a2088b9d...); stored in `inputs/partial/20H392/` (gitignored), hard-linked into
+  `work/targets/n66ap-20H392/extracted/<role>/` with minimal resources.json (kernel only). Profiles copied from
+  20B82; every address-bearing profile must be re-derived.
+  **Kernel diff 16.1 → 16.7.16 (iPad 5):** xnu-8792.42.7 → xnu-8796.142.1.703.8; 221 → 220 kexts (only
+  LSKDIOKit removed, none added). Every slot kext our stages use still exists, same versions (D2365PMU, BasebandN61,
+  cdc.acm, Orion, ANXDPTX) except AppleMultitouchSPIC1F15 6110.6 → 6140.3 (NT4) and AppleCS42L81Audio /
+  AppleEmbeddedAudio 600.99 → 640.8 (NT6/NT7: audio ABI must be re-measured).
+  **Base sites:** the A10 reference kernel is no longer on this Mac, so `tools/derive_base_sites_chained.py` chains
+  through the verified A9 16.1 map with the same rules. Of 26 code sites: 20 byte-identical; 3 same shape with
+  only branch/page immediates moved (OTG 0x…27c2d4, both M68Buttons sites; the patches rewrite these BLs, so they
+  need an "equivalent BL" rule, not new logic); **6 not found: apfs ×4 (0x…402120/124, 0x…4023a4/3a8) and XNU ×2
+  (0x…5f196c/970)**, i.e. Apple changed that code; these need porting by hand. Next: identify those patches.
