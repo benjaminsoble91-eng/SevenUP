@@ -113,6 +113,9 @@ struct ConfirmAction {
         case "MOUNT FILESYSTEMS": (title, button, destructive) = ("Mount the phone's volumes", "Mount", false)
         case "INSTALL DISK1S8": (title, button, destructive) = ("Install iOS 16.1", "Install", true)
         case "DELETE STOCK SYSTEM DISK1S1": (title, button, destructive) = ("Delete the stock iOS 15 system", "Delete", true)
+        case "CREATE SYSTEM PLACEHOLDER": (title, button, destructive) = ("Create the System placeholder volume", "Create", false)
+        case "PATCH BACKBOARDD-PROXIMITY": (title, button, destructive) = ("Install the display fix", "Install", false)
+        case "RESTORE BACKBOARDD-PROXIMITY": (title, button, destructive) = ("Restore the original backboardd", "Restore", false)
         case "ACTIVATED", "NO PASSCODE", "NO IMPORTANT DATA", "RESTORE READY", "I ACCEPT", "iPhone8,2", "15.8.8":
             (title, button, destructive) = ("Ready to install?", "All of this is true", false)
         default:

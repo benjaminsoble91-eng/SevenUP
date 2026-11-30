@@ -2154,3 +2154,11 @@ Not built yet; nothing about NT7 has run on the phone.
   Data protection, display/backboardd (proximity patch), touch, Wi-Fi (image-verification skip boot-arg), charging.
   Open: Bluetooth (firmware missing for this platform), then audio, Touch ID, cellular, camera, sensors. Passcode
   status: ask the user (project rule says never set one; user was weighing testing it).
+- 2026-11-30 (session 6): **App wired to today's state.** Full-system target = Working, boots `boot ios16 --panic-hold`;
+  Install pipeline gains "System placeholder volume" (`install system-role-placeholder`) and "Display fix"
+  (`install backboardd-proximity-patch`), First boot uses `--panic-hold`; button dialogs for CREATE SYSTEM PLACEHOLDER /
+  PATCH / RESTORE BACKBOARDD-PROXIMITY; Research → "Installed system fixes" (re-apply/restore display fix, check/create
+  placeholder) via `AppModel.runMaintenance`. Engine: the placeholder step is a clean 'not-needed' when the stock System
+  volume still exists (so "Continue setup" works on phones that never reclaimed it). Checked against the real engine
+  state: Install shows 10/10 done (both new steps recognised), Boot shows the phone running iOS 16.1. CLAUDE.md
+  "Immediate next step" and app/README updated. 240 tests pass; app builds with no warnings.

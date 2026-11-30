@@ -19,11 +19,11 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 
 | Screen | What it does | Engine command it will call |
 | --- | --- | --- |
-| Boot | Device status, target (iPhone 6s Plus · iOS 16.1), one-click tethered boot | `boot ios16` |
+| Boot | Device status, target (iPhone 6s Plus · iOS 16.1), one-click tethered boot | `boot ios16 --panic-hold` (the configuration that reaches the home screen) |
 | DFU guide | iPhone 6s Plus timing from `DFUTiming`, by starting state (normal iOS 8 s + 8 s, Recovery 10 s + 15 s; locked in at Start) with countdown; stops when DFU is detected | `irecovery -m` polling |
 | Install | The 10-step pipeline with per-step run/retry | `start` … `install finalize` |
 | Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (checkm8, coming soon) | `assistive-touch`, `install trollstore`, … |
-| Research | Kernel stage progress and the transplant survey table | `survey`, `work/targets/<build>/survey.json` |
+| Research | Kernel stage progress, the transplant survey table, and **Installed system fixes** (re-apply/restore the backboardd display fix, check/create the System placeholder) | `survey`; `install backboardd-proximity-patch/-restore`, `install system-role-placeholder` |
 | Console | The phone's live text (kernel log, what scrolls on its screen) over USB; starts by itself after a boot; red banner with the time and last line when the phone stops answering; filter, follow, copy, show saved file. Also a compact live card on the Boot screen | `console --format app --port 2223` |
 | Log | Every command and its output, copyable | — |
 
@@ -49,9 +49,9 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
   confirmations stay in the terminal engine only; the app replaces them with buttons.
 - `deviceState()`: `Darwin/irecovery -q` (DFU / Recovery, board from `MODEL`), else `ideviceinfo` for normal mode.
   The board picks the engine target folder.
-- Targets: iOS 16.1 full system (`boot ios16`), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
+- Targets: iOS 16.1 full system (`boot ios16 --panic-hold`, Working since 2026-11-30), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
   test (`boot ios16-sshrd --kernel-from n66ap-20H392`). The Install screen follows the A9 flow used on 2026-11-30
-  (`prepare` … `install finalize`, `boot ios16`).
+  (`prepare` … `install finalize`, `install system-role-placeholder`, `install backboardd-proximity-patch`, `boot ios16 --panic-hold`).
 - Checked headless on 2026-11-30 (no phone): device none, kernel 13/14, survey 7 rows, `boot ios16 --plan` streamed
   20 lines with tones, the `confirm` prompt was detected as a phrase and cancelling it left state.json unchanged.
 

@@ -12,6 +12,8 @@ struct ResearchView: View {
                 stat("Donor", model.target.donor, .secondary)
             }
 
+            MaintenanceCard()
+
             Card(padding: 0) {
                 VStack(spacing: 0) {
                     HStack {
@@ -64,6 +66,45 @@ struct ResearchView: View {
         case .newSlot: return Theme.warn
         case .blocked: return Theme.bad
         case .unknown: return .secondary
+        }
+    }
+}
+
+
+/// Fixes on the installed 16.1 system that can be re-applied or undone. Each needs the iOS 16.1 SSH ramdisk booted.
+struct MaintenanceCard: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Installed system fixes").font(.headline)
+                Text("Boot the iOS 16.1 SSH ramdisk first (Boot screen). Each fix keeps the original file on the phone.")
+                    .font(.callout).foregroundStyle(.secondary)
+                row("Display fix (backboardd)",
+                    "Lets the 6s Plus proximity sensor through, so the screen comes up.",
+                    primary: ("Re-apply", "install backboardd-proximity-patch"),
+                    secondary: ("Restore original", "install backboardd-proximity-restore"))
+                row("System placeholder volume",
+                    "Empty System-role volume so iOS finds its boot container. Created once; nothing to undo day to day.",
+                    primary: ("Check / create", "install system-role-placeholder"), secondary: nil)
+            }
+        }
+    }
+
+    private func row(_ title: String, _ detail: String, primary: (String, String), secondary: (String, String)?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let secondary {
+                Button(secondary.0) { model.runMaintenance(secondary.1, title: "\(title): \(secondary.0.lowercased())") }
+                    .disabled(model.busy)
+            }
+            Button(primary.0) { model.runMaintenance(primary.1, title: "\(title): \(primary.0.lowercased())") }
+                .disabled(model.busy)
         }
     }
 }

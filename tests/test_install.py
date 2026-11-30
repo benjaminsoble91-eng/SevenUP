@@ -474,10 +474,9 @@ class SystemPlaceholderTests(unittest.TestCase):
         extra = {1: {'device': '/dev/disk1s1', 'role': 1, 'uuid': 'P', 'name': 'SevenUPSystem'}}
         self.assertEqual(placeholder_plan(self.project(), self.info(extra)), 'present')
 
-    def test_refuses_when_stock_system_exists(self):
+    def test_not_needed_when_stock_system_exists(self):
         from iphone7_port.install import placeholder_plan
-        with self.assertRaises(PortError):
-            placeholder_plan(self.project(), self.info(with_system=True))
+        self.assertEqual(placeholder_plan(self.project(), self.info(with_system=True)), 'not-needed')
 
     def test_refuses_without_recorded_reclaim_or_wrong_install(self):
         from iphone7_port.install import placeholder_plan

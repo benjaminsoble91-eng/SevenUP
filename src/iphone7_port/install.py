@@ -335,13 +335,14 @@ def is_system_placeholder(volume):
 
 
 def placeholder_plan(project, info):
-    """What `install system-role-placeholder` would do on this layout: 'create', or 'present' when it already exists.
+    """What `install system-role-placeholder` would do on this layout: 'create', 'present' when it already exists, or
+    'not-needed' when the stock System volume (role 1) is still there (it already provides the System role).
     Pure (no device I/O) so it can be tested. Requires the reclaimed layout with the installed 16.1 system:
     disk1s2-disk1s7 stock, disk1s8 = the recorded Xystem (role 4), and nothing else except an existing placeholder."""
     placed = [n for n in SYSTEM_PLACEHOLDER_SLOTS if is_system_placeholder(info['volumes'].get(n))]
-    require(1 not in info['volumes'] or placed == [1],
-            'disk1s1 (stock System) is present: it already provides the System role. '
-            'The placeholder is only for phones whose stock System was reclaimed.')
+    if 1 in info['volumes'] and placed != [1]:
+        require(info['volumes'][1]['role'] == 1, 'disk1s1 is not a System-role volume. Stopping.')
+        return 'not-needed'
     if not placed:
         require_known_layout(project, info)
     else:
@@ -371,7 +372,13 @@ def system_role_placeholder(project, ssh):
     nearly no space; removing it undoes this. A later rootfs reinstall deletes every volume >= disk1s8 (including
     this one) so 16.1 lands in disk1s8 again; run this step again afterwards."""
     info = verify_ramdisk(project, ssh, check_layout=False)     # layout checked by placeholder_plan
-    if placeholder_plan(project, info) == 'present':
+    plan = placeholder_plan(project, info)
+    if plan == 'not-needed':
+        say('The stock System volume (disk1s1, role 1) is still present, so iOS finds its boot container. Nothing to do.', 'success')
+        project.record('system-role-placeholder', {'ecid': project.stage('device')['identity']['ECID'],
+                                                    'container_uuid': info['uuid'], 'state': 'not-needed'})
+        return None
+    if plan == 'present':
         volume = next(info['volumes'][n] for n in SYSTEM_PLACEHOLDER_SLOTS if is_system_placeholder(info['volumes'].get(n)))
         say(f"The System-role placeholder already exists: {volume['device']}. Nothing to do.", 'success')
     else:

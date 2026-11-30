@@ -19,8 +19,9 @@ struct PortTarget: Identifiable, Hashable {
 
     /// iPhone 6s Plus. iOS 16 is the ceiling: the A9 iPad 5 never got iPadOS 17.
     static let all: [PortTarget] = [
-        PortTarget(id: "20B82", version: "iOS 16.1", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .research, engineBuild: "20B82",
-                   bootCommand: ["boot", "ios16"], note: "Installed full system (disk1s8). First boots reach the kernel, then stop."),
+        PortTarget(id: "20B82", version: "iOS 16.1", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
+                   bootCommand: ["boot", "ios16", "--panic-hold"],
+                   note: "Installed full system (disk1s8). Boots to the home screen (2026-11-30): SEP, encryption, touch and Wi-Fi work; Bluetooth not yet."),
         PortTarget(id: "20B82-sshrd", version: "iOS 16.1", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16-sshrd"], note: "SSH ramdisk with the ported kernel. RAM only."),
         PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .research,
@@ -105,7 +106,13 @@ extension InstallStep {
         InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16.1 SSH ramdisk (RAM only)", needsPhone: true, stage: "boot-ios16-sshrd", repeatable: true),
         InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume", needsPhone: true, stage: "install-preboot"),
         InstallStep(id: "install finalize", title: "Finalize", detail: "Disable the stock kernelcache (kept as .bak)", needsPhone: true, stage: "install-finalize"),
-        InstallStep(id: "boot ios16", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true, stage: "boot-ios16", repeatable: true),
+        InstallStep(id: "install system-role-placeholder", title: "System placeholder volume",
+                    detail: "Empty System-role volume so iOS finds its boot container (only if the stock System was removed)",
+                    needsPhone: true, stage: "system-role-placeholder"),
+        InstallStep(id: "install backboardd-proximity-patch", title: "Display fix",
+                    detail: "Patches backboardd for the 6s Plus proximity sensor; the original is kept",
+                    needsPhone: true, stage: "system-patch-backboardd-proximity"),
+        InstallStep(id: "boot ios16 --panic-hold", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true, stage: "boot-ios16", repeatable: true),
     ]
 }
 

@@ -35,6 +35,21 @@ check.
 
 ## Immediate next step
 
+**2026-11-30 (session 6): iOS 16.1 REACHES THE HOME SCREEN on the 6s Plus.** Boot it with
+`./run.sh --target n66ap-20B82 boot ios16 --panic-hold` (or the app's Boot button). What made it work, in order
+(details in `docs/STATUS.md`, `docs/sep-research.md` §7 and PORTING_NOTES session 6):
+1. SEP: the xART volume must be writable when the SEP loads (the "SEP hang" was an AppleSEPManager panic hidden by the
+   debug boot args; `boot-stock-sshrd --panic-reboot`/`--panic-hold` make panics reboot).
+2. Boot container: iOS needs a role-1 System volume in the container → `install system-role-placeholder` (empty
+   `SevenUPSystem`, landed in disk1s1; newfs_apfs role letters are lowercase, `s` = System).
+3. Display: backboardd crashed on the touch-integrated proximity sensor (no `Placement`) →
+   `install backboardd-proximity-patch` (2 NOPs, re-signed like Apple's; `-restore` undoes it).
+4. Wi-Fi: the dext's image verification rejected our firmware set → boot-arg `ioimageloader.debug.csr-access=1`.
+Working: SEP/keybag/Data protection, display, touch, Wi-Fi, charging, setup. **Next: Bluetooth** (`BlueTool: no
+firmware for this platform`), then audio, Touch ID, cellular, camera, sensors. Live logs: `idevicesyslog`; full-system
+SSH on device port 22; Wi-Fi driver diagnostics in CoreCapture (/private/var/logs/CrashReporter/CoreCapture/WiFi).
+The app (`app/`) has all of this wired in (Boot, Install pipeline, Research → Installed system fixes, Console).
+
 Status (2026-11-29, details and evidence in `PORTING_NOTES.md`): the phone is **N66AP**,
 so the target is `n66ap-20B82`. Survey done. Kernel: NB1–NB6 (base patches, ported by
 pattern) and NT1–NT6 (PMU, Chestnut, Pinot, touch, charger, codec) build through

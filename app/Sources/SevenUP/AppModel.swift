@@ -333,6 +333,17 @@ final class AppModel: ObservableObject {
         append("Boot cancelled before it started.", .info)
     }
 
+    /// One-off engine commands that aren't setup steps (maintenance on the installed system).
+    func runMaintenance(_ command: String, title: String) {
+        perform { [self] in
+            append("\(title)…", .info)
+            try await backend.run(step: InstallStep(id: command, title: title, detail: "", needsPhone: true), target: target) { line in
+                Task { @MainActor in self.receive(line) }
+            }
+            append("\(title): done.", .success)
+        }
+    }
+
     func runStep(_ step: InstallStep) {
         perform { [self] in try await execute(step) }
     }
