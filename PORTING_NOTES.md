@@ -1778,3 +1778,14 @@ Not built yet; nothing about NT7 has run on the phone.
   Recovery before the trampoline. Ways forward all need a decision: (a) temporarily rename `kernelcache.bak` back on
   Preboot for the test (a storage write); (b) build PongoOS ourselves with `loadx` (still needs iBoot to reach the
   trampoline); (c) skip H5 for now. Nothing was run on the phone.
+- 2026-11-30 (session 6): **ioreg bisect: even a names-only `ioreg -w0` (no properties) killed the stock SSHRD,
+  ~1 s into the walk** (65,536 bytes / 449 entries reached the Mac: a buffer boundary, not an entry). So the "one
+  registry entry stalls" idea is doubtful. **New competing explanation: timing.** Every hang lands ~1–1.5 min after
+  kernel start: H1 last log line 57.2 s, H3 67.0 s, H4 72.8 s, 16.1 SEP loads 75.5 s / 91.9 s; the ioreg runs were
+  also ~1–1.5 min after boot (not timestamped). Each time the heavy step simply happened then, because setup takes
+  that long. The 16.1 SSHRD was stable ≥6 min without a SEP load, but no record shows the **stock** SSHRD watched
+  that long while idle. Next (one variable, no ioreg, no SEP): plain stock SSHRD, only a light `uptime` over SSH every
+  5 s for 10 min. Dies at ~1–1.5 min by itself → the stock-SSHRD hangs are not caused by the SEP or ioreg (re-read
+  H1/H3/H4 and the "decisive" test); survives → the SEP load / ioreg really trigger it.
+  Files: `docs/diagnostics/ioreg-bisect-stock-20261130.log`, `ioreg-tree-noprops-stock-20261130.txt`;
+  script `tools/research/ioreg_bisect.sh`.
