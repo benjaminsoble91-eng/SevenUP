@@ -58,8 +58,8 @@ works (A9 Preboot = SHA-1 of apticket.der). **Charging works on the port too** (
 bypass; n66 keeps the CHRG lookup). **NT7 (CS35L19 speaker amp + Taptic) is built and verified phone-free, not boot-tested**
 (engine `kernel_amp.py`, profile from `tools/derive_cs35l19_profile.py`; see PORTING_NOTES "NT7"). Bundles: `ios16-sshrd` =
 NT7 (untested), `ios16-sshrd.prev-3` = charging-fix NT6 (known good). A full-system boot path (`build ios16`, `boot ios16`)
-exists for A9. **Do not software-reboot a ported ramdisk**: it left the phone off USB (suspect NB1's no-PMU watchdog edit;
-an off-by-default `keep_pmu_lookup` option is ready). Install needs about 9.4 GiB free on the 16 GB phone (5.46 measured);
+exists for A9. Software reboot from the stock SSHRD **works** (the earlier "off USB" was USB Restricted Mode: after a
+reboot, press Home and unlock before the Mac sees the phone); not yet re-checked from a ported ramdisk. Install needs about 9.4 GiB free on the 16 GB phone (5.46 measured);
 the user approved an erase-restore. Next with the phone (ask first): force restart, stock-SSHRD reboot baseline, NT7 boot
 test, erase-restore + re-capture, install. 187 tests pass.
 Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; NT7 (yigitzra1n's

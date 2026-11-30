@@ -1497,3 +1497,11 @@ Not built yet; nothing about NT7 has run on the phone.
   --keep-watchdog` (no `wdt=-1`; SSH up, xnu-8020), scheduled `/sbin/reboot` at 20:42:41: no Apple USB device in any
   mode after 5+ min, same as with `wdt=-1`. Remaining common factors: checkm8 boot itself, `panic-wait-forever=1`
   (a panic during shutdown would sit on screen forever), and what the screen shows after the reboot (asked the user).
+- 2026-11-30 (session 4): **CORRECTION: the software reboot works. The "off USB" result was wrong.** After the
+  `--keep-watchdog` reboot the screen was black; one Home press showed **stock iOS 15.8.8 at the lock screen**. The Mac
+  saw nothing because iOS keeps Lightning charge-only after a restart until the first unlock (USB Restricted Mode).
+  After unlocking: `idevice_id` lists it, ProductVersion 15.8.8, ECID 0x28ccd1e6e9c, battery 84 %. So the three
+  earlier "reboot left the phone off USB" entries (ported 16.1 SSHRD, stock SSHRD, stock with watchdog) were most
+  likely all successful reboots into a locked, asleep phone, and NB1's watchdog edit and `wdt=-1` are **cleared**.
+  Still unproven for the ported kernel specifically (that run wasn't checked with an unlock). Lesson: after a
+  reboot, press Home and unlock before deciding the phone is gone. `--keep-watchdog` stays as a diagnostic.
