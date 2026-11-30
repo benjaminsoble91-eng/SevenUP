@@ -2147,3 +2147,5 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-11-30 (session 6): **Wi-Fi firmware LOADS with `ioimageloader.debug.csr-access=1`.** Full boot 16:04:48 (kern.bootargs
   confirmed): AppleBCMWLANCore `FirmwareLoaded = Yes`, `FirmwareVersion = "wl0: Jul  6 2021 17:44:00 version
   7.64.133.15 (r936348) FWID 01-b2abcc1"`; no new "FW Loading Failed" CoreCapture.
+- 2026-11-30 (session 6): **Wi-Fi WORKS on 16.1:** the user sees Wi-Fi networks listed in setup ("Choose a Wi-Fi
+  Network") after the image-verification skip boot-arg. Next: join a network / activation, then Bluetooth firmware.
