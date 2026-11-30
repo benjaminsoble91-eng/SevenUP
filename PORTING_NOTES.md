@@ -1668,3 +1668,12 @@ Not built yet; nothing about NT7 has run on the phone.
   read-only and there is no /dev/stdin; load from Preboot.)
 - 2026-11-30 (session 4): DFU entry from Recovery needs longer holds (8 s + 5 s failed repeatedly; 10 s + 15 s
   worked); from normal iOS 8 s + 8 s works. The app's `DFUTiming` holds both.
+- 2026-11-30 (session 4): **Where the SEP boot hangs (kernel log streamed live to the Mac).** `seputil --load` from
+  read-only Preboot on the 16.1 SSHRD: `SEP accepted Tz0` → `SEP booting` → `SEP accepted IMG4` → `AppleSEPManager
+  starting trace boot timer` → **`SEP/OS is alive`** → NVRAM read → `AppleSEPARTStorage::handle_first_connected():
+  Sending MANIFEST with timeout` → silence; the phone hung (off USB, backlit blank). The 15.8.8 sepOS runs under the
+  16.1 kernel; the hang is at the SEP's first anti-replay (xART) exchange. In this test the xART volume (disk1s3)
+  was not mounted and no gigalocker init ran (Apple's `mount_filesystems` mounts xART and initializes it before
+  `seputil --load`; the stock-SSHRD capture earlier logged "Gigalocker initialization failed: 5"). Log saved:
+  work/targets/n66ap-20B82/diagnostics/sep-load-hang-20261130.log. Next: mount xART read-only, gigalocker init,
+  then load (one variable).
