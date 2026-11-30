@@ -6,8 +6,11 @@ struct ResearchView: View {
     var body: some View {
         Screen(title: "Research", subtitle: "Porting progress for \(model.target.version).") {
             HStack(spacing: 12) {
-                stat("Kernel stages", "\(model.kernel.ported)/\(model.kernel.total)",
-                     model.kernel.total > 0 && model.kernel.ported == model.kernel.total ? Theme.good : Theme.warn)
+                let needed = model.kernel.total - model.kernel.held
+                stat("Kernel stages",
+                     model.kernel.held > 0 ? "\(model.kernel.ported) of \(needed) needed" : "\(model.kernel.ported)/\(model.kernel.total)",
+                     needed > 0 && model.kernel.ported >= needed ? Theme.good : Theme.warn,
+                     note: model.kernel.held > 0 ? "+\(model.kernel.held) optional, held" : nil)
                 stat("Drivers to transplant", model.survey.isEmpty ? "—" : "\(model.survey.count)", Theme.accent)
                 stat("Donor", model.target.donor, .secondary)
             }
@@ -51,11 +54,12 @@ struct ResearchView: View {
         }
     }
 
-    func stat(_ title: String, _ value: String, _ color: Color) -> some View {
+    func stat(_ title: String, _ value: String, _ color: Color, note: String? = nil) -> some View {
         Card(padding: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.caption).foregroundStyle(.secondary)
                 Text(value).font(.title3.weight(.semibold)).foregroundStyle(color).lineLimit(1)
+                if let note { Text(note).font(.caption2).foregroundStyle(.secondary) }
             }
         }
     }

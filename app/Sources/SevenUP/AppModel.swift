@@ -8,7 +8,7 @@ final class AppModel: ObservableObject {
     @Published var steps: [InstallStep] = InstallStep.pipeline
     @Published var extras: [Extra] = Extra.all
     @Published var survey: [SurveyRow] = []
-    @Published var kernel: (ported: Int, total: Int) = (0, 0)
+    @Published var kernel: (ported: Int, total: Int, held: Int) = (0, 0, 0)
     @Published var log: [LogLine] = []
     @Published var busy = false
     @Published var alert: String?

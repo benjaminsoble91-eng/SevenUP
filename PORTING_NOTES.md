@@ -2250,3 +2250,5 @@ Not built yet; nothing about NT7 has run on the phone.
   kept; owner 33:33), original moved to /mnt2/root/sevenup-app-backups, restored automatically if the copy fails.
   `system-apps` stays as the no-passcode alternative. App: Research row "Repair Apple's apps" (ramdisk) / "Via update";
   Install step text. Tests 253.
+- 2026-11-30 (session 6): App Research stat now separates held stages: "13 of 13 needed" + "+1 optional, held" (NB7,
+  `ported: false` with "Held" in its purpose) instead of "13/14", which read as unfinished.

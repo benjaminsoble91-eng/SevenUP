@@ -9,7 +9,7 @@ protocol SevenUPBackend {
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func survey(target: PortTarget) async throws -> [SurveyRow]
-    func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int)
+    func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int, held: Int)
     /// Engine stages already recorded for this target (state.json), with when they ran.
     func completedStages(target: PortTarget) async -> [String: Date]
     /// Extras the engine has recorded as installed.
@@ -121,12 +121,12 @@ final class MockBackend: SevenUPBackend {
     func installedExtras(target: PortTarget) async -> Set<String> { [] }
     func problems() async -> [String] { [] }
 
-    func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int) {
+    func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int, held: Int) {
         // Real count: "ported": true in profiles/targets/<target>/kernel-stages.json (6 of 14 for n66ap).
         switch target.status {
-        case .working: return (1, 1)
-        case .research: return (6, 14)
-        default: return (0, 0)
+        case .working: return (1, 1, 0)
+        case .research: return (6, 14, 0)
+        default: return (0, 0, 0)
         }
     }
 }

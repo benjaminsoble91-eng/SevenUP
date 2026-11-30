@@ -101,13 +101,15 @@ final class RunShBackend: SevenUPBackend {
         }
     }
 
-    func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int) {
+    func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int, held: Int) {
         let url = root.appendingPathComponent("profiles/targets/\(target.engineTarget(board: board))/kernel-stages.json")
         guard let data = try? Data(contentsOf: url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let stages = json["stages"] as? [[String: Any]] else { return (0, 0) }
+              let stages = json["stages"] as? [[String: Any]] else { return (0, 0, 0) }
         let ported = stages.filter { ($0["ported"] as? Bool) ?? ($0["base"] != nil) }.count
-        return (ported, stages.count)
+        // "Held" = deliberately not ported yet (e.g. NB7, kept in reserve): optional, not missing.
+        let held = stages.filter { ($0["ported"] as? Bool) == false && (($0["purpose"] as? String) ?? "").lowercased().contains("held") }.count
+        return (ported, stages.count, held)
     }
 
     private func state(_ target: PortTarget) -> [String: [String: Any]] {
