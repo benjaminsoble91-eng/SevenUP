@@ -17,11 +17,16 @@ struct InstallView: View {
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if let next = model.nextStep {
-                            Button("Run \(next.title.lowercased())", action: model.runNext)
+                        if model.nextStep != nil {
+                            Button(model.busy ? "Working…" : "Continue setup", action: model.continueSetup)
                                 .buttonStyle(.borderedProminent).tint(Theme.accent)
                                 .disabled(model.busy)
                         }
+                    }
+                    if let waiting = model.waitingForDFUStep {
+                        Label("Next: \(waiting). Put the iPhone in DFU (hold Side + Home 8 s, then only Home 5 s). It continues by itself.",
+                              systemImage: "hand.tap")
+                            .font(.callout).foregroundStyle(Theme.accent)
                     }
                     ProgressView(value: Double(doneCount), total: Double(max(counted.count, 1))).tint(Theme.accent)
                         .animation(.easeInOut(duration: 0.3), value: doneCount)

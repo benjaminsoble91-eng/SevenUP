@@ -13,6 +13,10 @@ final class AppModel: ObservableObject {
     @Published var busy = false
     @Published var alert: String?
     @Published var prompt: EnginePrompt?
+    @Published var bootStage: Int?            // index into BootStage.all while a boot runs
+    @Published var bootArmed = false
+    @Published var problems: [String] = []    // startup check; empty = all good (nothing shown)          // Boot pressed before DFU: boots by itself once DFU shows up
+    private var attestationsAccepted = false
     private var promptReply: CheckedContinuation<String?, Never>?
 
     let backend: SevenUPBackend
@@ -27,7 +31,12 @@ final class AppModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
-        Task { await refreshTarget() }
+        Task { await refreshTarget(); problems = await backend.problems() }
+        // Development only (screenshots, mock backend): SEVENUP_DEMO_STATE=armed|booting
+        if backend is MockBackend, let demo = ProcessInfo.processInfo.environment["SEVENUP_DEMO_STATE"] {
+            if demo == "armed" { bootArmed = true }
+            if demo == "booting" { bootStage = 2; busy = true }
+        }
     }
 
     var isMock: Bool { backend is MockBackend }
@@ -40,9 +49,29 @@ final class AppModel: ObservableObject {
         return MockBackend()
     }
 
-    /// Shows the engine's question in a sheet and waits for the user's answer. Never answered automatically.
+    /// Every engine line comes through here: command lines move the boot progress, the rest go to the Log.
+    func receive(_ line: LogLine) {
+        if bootStage != nil, let index = BootStage.all.lastIndex(where: { stage in stage.markers.contains { line.text.contains($0) } }),
+           index > (bootStage ?? -1) {
+            withAnimation(.easeInOut(duration: 0.25)) { bootStage = index }
+        }
+        if line.tone != .trace { log.append(line) }
+    }
+
+    func acceptAttestations() { attestationsAccepted = true }
+
+    /// Answers what the user's own click already confirmed; asks (with buttons) only for what writes to the phone.
     func ask(_ prompt: EnginePrompt) async -> String? {
-        await withCheckedContinuation { continuation in
+        switch prompt.kind {
+        case .yesNo:
+            append("\(prompt.question) yes (recommended)", .info)
+            return "y"
+        case .phrase(let phrase):
+            let action = ConfirmAction(phrase: phrase)
+            if action.automatic { return phrase }
+            if action.attestation && attestationsAccepted { return phrase }
+        }
+        return await withCheckedContinuation { continuation in
             promptReply?.resume(returning: nil)
             promptReply = continuation
             self.prompt = prompt
@@ -60,6 +89,11 @@ final class AppModel: ObservableObject {
         guard !busy else { return }
         let state = await backend.deviceState()
         if state != device { device = state }
+        if bootArmed && state == .dfu {          // one press: the boot starts by itself when DFU appears
+            bootArmed = false
+            append("DFU detected. Booting \(target.name).", .success)
+            boot()
+        }
     }
 
     func refreshTarget() async {
@@ -108,23 +142,63 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// One press: boots now if the phone is in DFU, otherwise waits for DFU and then boots by itself.
     func boot() {
+        guard device == .dfu || isMock else {
+            withAnimation { bootArmed = true }
+            append("Waiting for DFU, then booting \(target.name).", .info)
+            return
+        }
+        withAnimation { bootStage = 0 }
         perform { [self] in
-            try await backend.boot(target: target) { line in Task { @MainActor in self.log.append(line) } }
+            defer { Task { @MainActor in try? await Task.sleep(nanoseconds: 4_000_000_000); withAnimation { self.bootStage = nil } } }
+            try await backend.boot(target: target) { line in Task { @MainActor in self.receive(line) } }
+            withAnimation { bootStage = BootStage.all.count - 1 }
         }
     }
 
+    func cancelArmedBoot() {
+        withAnimation { bootArmed = false }
+        append("Boot cancelled before it started.", .info)
+    }
+
     func runStep(_ step: InstallStep) {
+        perform { [self] in try await execute(step) }
+    }
+
+    /// Runs one step and records its result on the list.
+    private func execute(_ step: InstallStep) async throws {
         guard let index = steps.firstIndex(where: { $0.id == step.id }) else { return }
+        steps[index].state = .running
+        do {
+            try await backend.run(step: step, target: target) { line in Task { @MainActor in self.receive(line) } }
+            steps[index].state = steps[index].repeatable ? .pending : .done
+            steps[index].lastRun = Date()
+        } catch {
+            steps[index].state = .failed(error.localizedDescription)
+            throw error
+        }
+    }
+
+    @Published var waitingForDFUStep: String?   // set while "Continue setup" waits for DFU before a phone boot
+
+    /// One press for the whole setup: runs every remaining step in order. Before a step that boots the phone it
+    /// waits for DFU (the DFU steps show on screen) and carries on by itself. Stops on the first error or a
+    /// cancelled confirmation; steps that write to the phone still ask with a button.
+    func continueSetup() {
         perform { [self] in
-            steps[index].state = .running
-            do {
-                try await backend.run(step: step, target: target) { line in Task { @MainActor in self.log.append(line) } }
-                steps[index].state = steps[index].repeatable ? .pending : .done
-            } catch {
-                steps[index].state = .failed(error.localizedDescription)
-                throw error
+            while let next = nextStep {
+                if next.repeatable && next.needsPhone && device != .dfu && !isMock {
+                    waitingForDFUStep = next.title
+                    defer { waitingForDFUStep = nil }
+                    while device != .dfu {
+                        try await Task.sleep(nanoseconds: 1_000_000_000)
+                        device = await backend.deviceState()
+                    }
+                }
+                try await execute(next)
             }
+            append("Setup finished. Boot from the Boot screen.", .success)
         }
     }
 
@@ -143,7 +217,7 @@ final class AppModel: ObservableObject {
         let enable = !extras[index].enabled
         perform { [self] in
             try await backend.setExtra(extras[index], enabled: enable, target: target) { line in
-                Task { @MainActor in self.log.append(line) }
+                Task { @MainActor in self.receive(line) }
             }
             extras[index].enabled = enable
         }

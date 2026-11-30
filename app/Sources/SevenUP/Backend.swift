@@ -14,6 +14,8 @@ protocol SevenUPBackend {
     func completedStages(target: PortTarget) async -> [String: Date]
     /// Extras the engine has recorded as installed.
     func installedExtras(target: PortTarget) async -> Set<String>
+    /// Startup check. Empty when the engine, its tools and the boot files are all in place.
+    func problems() async -> [String]
 }
 
 struct BackendError: LocalizedError {
@@ -89,6 +91,7 @@ final class MockBackend: SevenUPBackend {
 
     func completedStages(target: PortTarget) async -> [String: Date] { [:] }
     func installedExtras(target: PortTarget) async -> Set<String> { [] }
+    func problems() async -> [String] { [] }
 
     func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int) {
         // Real count: "ported": true in profiles/targets/<target>/kernel-stages.json (6 of 14 for n66ap).

@@ -30,8 +30,18 @@ struct PromptSheet: View {
                     .foregroundStyle(action?.destructive == true ? Color.red : Theme.accent)
                 Text(action?.title ?? "Quick question").font(.title2.weight(.semibold))
             }
-            Text(summary).font(.body)
-            if !details.isEmpty {
+            if action?.attestation == true {
+                Text("Before installing, check that all of this is true:").font(.body)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(ConfirmAction.attestations, id: \.phrase) { item in
+                        Label(item.text, systemImage: "checkmark.circle").foregroundStyle(.primary)
+                    }
+                }
+                .padding(.leading, 4)
+            } else {
+                Text(summary).font(.body)
+            }
+            if !details.isEmpty && action?.attestation != true {
                 DisclosureGroup("Details") {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(Array(details.enumerated()), id: \.offset) { _, line in
@@ -46,7 +56,11 @@ struct PromptSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { model.answer(nil) }
                     .keyboardShortcut(.cancelAction)
-                if let phrase, let action {
+                if let phrase, let action, action.attestation {
+                    Button("All of this is true") { model.acceptAttestations(); model.answer(phrase) }
+                        .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        .keyboardShortcut(.defaultAction)
+                } else if let phrase, let action {
                     Button(action.button, role: action.destructive ? .destructive : nil) { model.answer(phrase) }
                         .buttonStyle(.borderedProminent)
                         .tint(action.destructive ? .red : Theme.accent)
@@ -71,7 +85,25 @@ struct ConfirmAction {
     let button: String
     let destructive: Bool
 
+    /// Your Boot/Run click already confirmed these (RAM-only boots, read-only captures): no dialog.
+    var automatic: Bool { ConfirmAction.automaticPhrases.contains(phrase) }
+    /// The setup checks: one grouped dialog, then the rest are answered from it.
+    var attestation: Bool { ConfirmAction.attestations.contains(where: { $0.phrase == phrase }) }
+    private(set) var phrase = ""
+
+    static let automaticPhrases: Set<String> = ["BOOT IOS16", "BOOT IOS16 RAMDISK", "BOOT STOCK RAMDISK", "BOOT RAMDISK", "CAPTURE STOCK SEP"]
+    static let attestations: [(phrase: String, text: String)] = [
+        ("iPhone8,2", "The phone is an iPhone 6s Plus (iPhone8,2)"),
+        ("15.8.8", "It was just fully restored to iOS 15.8.8"),
+        ("ACTIVATED", "iOS is activated and setup is finished"),
+        ("NO PASSCODE", "No passcode is set"),
+        ("NO IMPORTANT DATA", "Nothing important is on it"),
+        ("RESTORE READY", "You can restore it with a Mac if something fails"),
+        ("I ACCEPT", "You accept that this is experimental"),
+    ]
+
     init(phrase: String) {
+        defer { self.phrase = phrase }
         switch phrase {
         case "BOOT IOS16": (title, button, destructive) = ("Boot iOS 16.1", "Boot", false)
         case "BOOT IOS16 RAMDISK": (title, button, destructive) = ("Boot the iOS 16.1 ramdisk", "Boot", false)
@@ -82,7 +114,7 @@ struct ConfirmAction {
         case "INSTALL DISK1S8": (title, button, destructive) = ("Install iOS 16.1", "Install", true)
         case "DELETE STOCK SYSTEM DISK1S1": (title, button, destructive) = ("Delete the stock iOS 15 system", "Delete", true)
         case "ACTIVATED", "NO PASSCODE", "NO IMPORTANT DATA", "RESTORE READY", "I ACCEPT", "iPhone8,2", "15.8.8":
-            (title, button, destructive) = ("Confirm", "Yes, that's right", false)
+            (title, button, destructive) = ("Ready to install?", "All of this is true", false)
         default:
             let destructive = phrase.hasPrefix("DELETE") || phrase.hasPrefix("ERASE") || phrase.hasPrefix("INSTALL")
             (title, button) = (phrase.capitalized, destructive ? "Do it" : "Continue")

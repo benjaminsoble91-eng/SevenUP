@@ -20,6 +20,7 @@ enum Theme {
         case .success: return good
         case .warning: return warn
         case .error: return bad
+        case .trace: return .secondary
         }
     }
 }

@@ -26,6 +26,16 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 | Research | Kernel stage progress and the transplant survey table | `survey`, `work/targets/<build>/survey.json` |
 | Log | Every command and its output, copyable | — |
 
+## Product principles (user, 2026-11-30)
+
+- **As few presses as possible; the experience should be seamless.** One press to boot: pressing Boot before DFU
+  shows the DFU steps inline and boots by itself once DFU is detected. One press for setup: "Continue setup" runs
+  every remaining step, waits for DFU before phone boots and carries on by itself.
+- **No typing.** Confirmations are buttons. The click that started an action confirms what can't harm the phone
+  (RAM-only boots, read-only captures); the SSH question takes the recommended Yes; the seven setup checks are one
+  "All of this is true" dialog. Only steps that write to or delete from the phone stop for a button (red when
+  destructive), and "Mount the phone's volumes" (may change SEP/xART state) also asks.
+
 ## How the real backend works (`RunShBackend.swift`)
 
 - Every action runs `./run.sh --target <n66ap|n66map>-<build> <command>` in a **pseudo-terminal**: the engine

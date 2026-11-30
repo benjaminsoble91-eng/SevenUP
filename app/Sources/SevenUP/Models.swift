@@ -151,5 +151,20 @@ struct LogLine: Identifiable, Hashable {
     let text: String
     let tone: Tone
 
-    enum Tone { case info, success, warning, error }
+    enum Tone { case info, success, warning, error, trace }   // trace: engine command lines, not shown in the Log
+}
+
+/// The stages of a tethered boot, ticked off from the engine's output.
+struct BootStage: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let markers: [String]     // any of these in an engine line means this stage has started
+
+    static let all: [BootStage] = [
+        BootStage(id: "exploit", title: "Unlocking the bootrom (checkm8)", markers: ["gaster"]),
+        BootStage(id: "bootloaders", title: "Sending bootloaders", markers: ["iBSS.img4", "iBEC.img4"]),
+        BootStage(id: "firmware", title: "Sending device tree and firmware", markers: ["devicetree.img4", "trustcache.img4", "sep.img4", "ramdisk.img4"]),
+        BootStage(id: "kernel", title: "Starting the kernel", markers: ["kernelcache.img4", "bootx"]),
+        BootStage(id: "handoff", title: "Handing over to iOS", markers: ["commands sent", "Boot commands sent", "SSH over USB works"]),
+    ]
 }

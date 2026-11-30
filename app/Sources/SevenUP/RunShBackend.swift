@@ -134,6 +134,24 @@ final class RunShBackend: SevenUPBackend {
         return out
     }
 
+    func problems() async -> [String] {
+        let fm = FileManager.default
+        var out: [String] = []
+        for tool in ["Darwin/irecovery", "Darwin/gaster", "Darwin/img4", "Darwin/iBoot64Patcher", "Darwin/iproxy", "Darwin/sshpass"]
+            where !fm.isExecutableFile(atPath: root.appendingPathComponent(tool).path) {
+            out.append("Missing engine tool \((tool as NSString).lastPathComponent). Run ./run.sh doctor.")
+        }
+        if !fm.isExecutableFile(atPath: "/opt/homebrew/bin/ideviceinfo") {
+            out.append("libimobiledevice is not installed (brew install libimobiledevice); normal-mode detection is off.")
+        }
+        let output = root.appendingPathComponent("output/targets/\(board.lowercased())-20B82")
+        for (bundle, what) in [("ios16-sshrd", "16.1 ramdisk"), ("ios16", "16.1 full-system")]
+            where !fm.fileExists(atPath: output.appendingPathComponent("\(bundle)/receipt.json").path) {
+            out.append("The \(what) boot files aren't built yet (Install screen).")
+        }
+        return out
+    }
+
     // MARK: engine process in a pseudo-terminal
 
     func engine(_ target: PortTarget, _ arguments: [String], log: @escaping (LogLine) -> Void) async throws {
@@ -214,7 +232,8 @@ final class PromptReader {
 
     private func emit(_ raw: String) {
         let (text, tone) = Self.parse(raw)
-        guard !text.trimmingCharacters(in: .whitespaces).isEmpty, !text.hasPrefix("Running:") else { return }
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        if text.hasPrefix("Running:") { log(LogLine(text: text, tone: .trace)); return }
         recent = Array((recent + [text]).suffix(8))
         if tone == .error { lastError = text.replacingOccurrences(of: "ERROR: ", with: "") }
         log(LogLine(text: text, tone: tone))
