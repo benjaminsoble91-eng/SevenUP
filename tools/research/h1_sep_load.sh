@@ -32,13 +32,18 @@ rsh 'cat > /mnt9/sevenup-dmesg && chmod 755 /mnt9/sevenup-dmesg' < $DMESG
 say "kernel log since boot (SEP lines):"; rsh '/mnt9/sevenup-dmesg' 2>&1 | grep -i -E 'sep|tz0' | tee -a $LOG
 IMG=/mnt6/$H/usr/standalone/firmware/sep-firmware.img4
 if [[ -n $PUSH ]]; then rsh 'cat > /mnt9/sep.img4' < $PUSH; IMG=/mnt9/sep.img4; say "pushed $PUSH ($(rsh 'ls -la /mnt9/sep.img4'))"; fi
-rsh 'mkdir -p /mnt6 /mnt7; for s in 3 6; do echo "disk0s1s$s: $(/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk0s1s$s)"; done' 2>&1 | tee -a $LOG
+
 # XART=rw mounts the xART volume read-write (writes the SEP's anti-replay file, like a normal iOS boot). Default ro.
 XART=${XART:-ro}
+# DEV: volume device prefix (stock 15.8.8 kernel: disk0s1s, 16.1 kernel: disk1s)
+DEV=${DEV:-disk0s1s}
 [[ $XART == rw || $XART == ro ]] || { echo "XART must be ro or rw"; exit 1; }
 if [[ $XART == rw ]]; then XOPT=""; else XOPT="-o ro"; fi
 say "xART mount: $XART"
-rsh "mount_apfs -o ro /dev/disk0s1s6 /mnt6; mount_apfs $XOPT /dev/disk0s1s3 /mnt7; mount | grep -E '/mnt[67]'" 2>&1 | tee -a $LOG
+names=$(rsh "mkdir -p /mnt6 /mnt7; for s in 3 6; do echo \$(/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/${DEV}\$s); done" | tr '\n' ' ')
+say "volumes ${DEV}3/${DEV}6: $names"
+[[ $names == "xART Preboot " ]] || { say "unexpected volume names, not mounting"; exit 2; }
+rsh "mount_apfs -o ro /dev/${DEV}6 /mnt6; mount_apfs $XOPT /dev/${DEV}3 /mnt7; mount | grep -E '/mnt[67]'" 2>&1 | tee -a $LOG
 rsh "ls -la /mnt6/$H/usr/standalone/firmware/sep-firmware.img4" 2>&1 | tee -a $LOG
 
 # Live kernel log stream (separate SSH session).

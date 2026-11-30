@@ -1932,3 +1932,13 @@ Not built yet; nothing about NT7 has run on the phone.
   Next: confirm on the 16.1 kernel (16.1 SSHRD + xART rw), then the full-boot path.
   Console bug found: it only shows lines present at each (re)connect; sevenup-dmesg's ring order is not strictly
   chronological, so "new lines after the last ones seen" misses lines. Fix: track seen lines instead.
+- 2026-11-30 (session 6): **CONFIRMED ON THE iOS 16.1 KERNEL: the SEP stays up with xART read-write.** `boot
+  ios16-sshrd` (NT7 kernel, xnu-8792.42.7; this bundle also sends the captured SEP via rsepfirmware), volume names
+  checked (disk1s3 xART, disk1s6 Preboot), Preboot read-only, xART read-write, gigalocker-init "completed",
+  `seputil --load` at 14:27:06 → `sep-booted = Yes` for 110+ s, phone alive. Kernel
+  (`docs/diagnostics/h8-161-msgbuf-sep-up-xart-rw-20261130.txt`): SEP-xART locker fetched (CRC 0x8bb7, same as on
+  15.8.8), **AppleSEPKeyStore: EP 18 enabled, IPC negotiated v2, PRNG re-seeded**, **AppleBiometricServices::start
+  -> result:1** (IOSEPBiometricService powerOn err 0x0); SEP endpoints arts, cntl, sbio, scrd, sks, sse, xarm, xars;
+  AppleMesaSEPDriver attached; securitymode Production 1 / Security 1. So the 15.8.8 sepOS works with the iPad 16.1
+  kernel — no SEP-less route needed. Remaining: the full 16.1 boot must mount xART read-write (and init the
+  gigalocker) before the SEP is loaded; find why it doesn't on the installed system.
