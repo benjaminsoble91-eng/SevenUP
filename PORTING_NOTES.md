@@ -1767,3 +1767,14 @@ Not built yet; nothing about NT7 has run on the phone.
   trace boot timer, after Sending MANIFEST), so it is not tied to one IPC step, and the restore-profile image/mode does
   not avoid it. Side note: `sepos_avail_size` is 0x670000 whenever rsepfirmware was sent (16.1 runs, this run) and
   0xf00000 without it (H1, H4): the kernel copies into the iBEC SEPFW region when one is handed over.
+- 2026-11-30 (session 6): **H5 (PongoOS boot) is blocked under the RAM-only rule on this phone as it is now.**
+  palera1n v2.4 is already installed (`~/.local/bin/palera1n`, arm64, sha256 950c357b…, installed 2026-10-13); it
+  bundles closed-source checkra1n (help: "path the built-in checkra1n will be extracted to"). PongoOS source
+  (palera1n fork e98323f, read only): Pongo does not replace iBoot. `patch_bootloader()` (src/boot/stage3.c) patches
+  the phone's own NAND iBoot so its final trampoline jump lands in Pongo; `bootx`/`bootux` then boot the kernel
+  **iBoot already loaded from Preboot** (the uploaded-kernel command `loadx` is commented out, xnu.c:1137). Here
+  `install finalize` renamed the Preboot stock kernelcache to `kernelcache.bak` (on purpose: stock iOS 15 must not
+  boot after Data migration) and the stock System volume is gone, so NAND iBoot has no kernel to load and stops in
+  Recovery before the trampoline. Ways forward all need a decision: (a) temporarily rename `kernelcache.bak` back on
+  Preboot for the test (a storage write); (b) build PongoOS ourselves with `loadx` (still needs iBoot to reach the
+  trampoline); (c) skip H5 for now. Nothing was run on the phone.
