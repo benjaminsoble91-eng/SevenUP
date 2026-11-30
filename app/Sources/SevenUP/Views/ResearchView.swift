@@ -86,7 +86,7 @@ struct MaintenanceCard: View {
                     primary: ("Re-apply", "install backboardd-proximity-patch"),
                     secondary: ("Restore original", "install backboardd-proximity-restore"))
                 row("Haptics fix (VirtualAudio)",
-                    "Gives the 6s Plus Taptic Engine back its iOS 15 settings, so vibration works.",
+                    "Partial fix: the audio plug-in accepts the Taptic Engine again. Vibration itself is still being worked on.",
                     primary: ("Re-apply", "install virtualaudio-haptics-patch"),
                     secondary: ("Restore original", "install virtualaudio-haptics-restore"))
                 row("System placeholder volume",

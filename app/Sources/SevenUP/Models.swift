@@ -21,7 +21,7 @@ struct PortTarget: Identifiable, Hashable {
     static let all: [PortTarget] = [
         PortTarget(id: "20B82", version: "iOS 16.1", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16", "--panic-hold"],
-                   note: "Installed full system (disk1s8). Boots to the home screen (2026-11-30): SEP, encryption, touch and Wi-Fi work; Bluetooth not yet."),
+                   note: "Installed full system (disk1s8). Boots to the home screen (2026-11-30): SEP, encryption, touch, Wi-Fi and sound work; vibration and Bluetooth not yet."),
         PortTarget(id: "20B82-sshrd", version: "iOS 16.1", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16-sshrd"], note: "SSH ramdisk with the ported kernel. RAM only."),
         PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .research,
@@ -113,7 +113,7 @@ extension InstallStep {
                     detail: "Patches backboardd for the 6s Plus proximity sensor; the original is kept",
                     needsPhone: true, stage: "system-patch-backboardd-proximity"),
         InstallStep(id: "install virtualaudio-haptics-patch", title: "Haptics fix",
-                    detail: "Restores the 6s Plus Taptic Engine case in the audio plug-in; the original is kept",
+                    detail: "Partial: the audio plug-in accepts the Taptic Engine again; vibration still needs work. Original kept",
                     needsPhone: true, stage: "system-patch-virtualaudio-haptics"),
         InstallStep(id: "boot ios16 --panic-hold", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true, stage: "boot-ios16", repeatable: true),
     ]

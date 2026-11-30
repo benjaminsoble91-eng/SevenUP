@@ -45,8 +45,15 @@ check.
 3. Display: backboardd crashed on the touch-integrated proximity sensor (no `Placement`) →
    `install backboardd-proximity-patch` (2 NOPs, re-signed like Apple's; `-restore` undoes it).
 4. Wi-Fi: the dext's image verification rejected our firmware set → boot-arg `ioimageloader.debug.csr-access=1`.
-Working: SEP/keybag/Data protection, display, touch, Wi-Fi, charging, setup. **Next: Bluetooth** (`BlueTool: no
-firmware for this platform`), then audio, Touch ID, cellular, camera, sensors. Live logs: `idevicesyslog`; full-system
+5. Haptics (PARTIAL, paused 2026-11-30): `install virtualaudio-haptics-patch` (1-byte jump-table redirect in the iPad
+   VirtualAudio HAL plug-in; installed, original kept) stops "Invalid Product Type", but there is still no vibration:
+   MediaExperience only creates its vibrator if a HAL device `VirtualAudioDevice_Actuator` exists, and the iPad build
+   of VirtualAudio never creates it. Planned next: try the iPhone 8 16.1 VirtualAudio (inputs/ipsw/iPhone_4.7_P3_16.1)
+   with the same entry-104 redirect. Full trace in PORTING_NOTES ("Haptics, part 2").
+Working: SEP/keybag/Data protection, display, touch, Wi-Fi, sound (speaker), ring/silent switch, charging, setup.
+Not working: vibration (above), Bluetooth (`BlueTool: no firmware for this platform`). Untested: Touch ID, cellular,
+camera, sensors. A passcode WAS set on purpose by the user during setup (2026-11-30); the SEP unlocks Data after a
+full reboot, so treat every boot change as able to lock the user out until a restore. Live logs: `idevicesyslog`; full-system
 SSH on device port 22; Wi-Fi driver diagnostics in CoreCapture (/private/var/logs/CrashReporter/CoreCapture/WiFi).
 The app (`app/`) has all of this wired in (Boot, Install pipeline, Research → Installed system fixes, Console).
 
