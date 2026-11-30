@@ -273,6 +273,13 @@ def offer_reboot(project: Project, ssh: SSH, ask=input, *, completed_stage='capt
     """Schedule reboot after SSH exits; never wait for the device to return."""
     project.stage(completed_stage)
     record_name = 'post-capture-reboot' if completed_stage == 'capture' else 'post-install-reboot'
+    if project.research and project.profile['device']['cpid'] in ('0x8000', '0x8003'):
+        # Session 4: a software reboot from the n66 16.1 SSHRD left the phone off USB entirely (see PORTING_NOTES).
+        # Until the restart path is understood, never send it on A9; the user force-restarts instead.
+        project.record(record_name, {'requested': False, 'status': 'a9-force-restart-advised'})
+        say('Complete. The iPhone stays in SSHRD. To leave it, hold Side + Home until the Apple logo '
+            '(a software reboot is not used on this chip yet).', 'success')
+        return False
     if not sys.stdin.isatty() and ask is input:
         project.record(record_name, {'requested': False, 'status': 'noninteractive-skipped'})
         say('Complete. Reboot skipped because no interactive terminal is available.', 'success')

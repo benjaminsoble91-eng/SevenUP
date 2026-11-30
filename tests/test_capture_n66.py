@@ -111,5 +111,18 @@ class A9PrebootHashTests(unittest.TestCase):
             with self.assertRaisesRegex(PortError, 'Unexpected SSHRD collection source path'):
                 ssh.download(bad, Path('/nonexistent'))
 
+class A9RebootTests(unittest.TestCase):
+    def test_a9_never_sends_a_software_reboot(self):
+        from iphone7_port.device import offer_reboot
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            p = Project(ROOT, 'n66ap-20B82')
+            p.work, p.output = Path(temp) / 'work', Path(temp) / 'output'
+            p.work.mkdir(); p.output.mkdir()
+            p.record('capture', {'ecid': '0xabc'})
+            ssh, ask = Mock(), Mock(return_value='y')
+            self.assertFalse(offer_reboot(p, ssh, ask))
+            ask.assert_not_called(); ssh.run.assert_not_called()
+            self.assertEqual(p.stage('post-capture-reboot')['status'], 'a9-force-restart-advised')
+
 if __name__ == '__main__':
     unittest.main()
