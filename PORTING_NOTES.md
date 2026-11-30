@@ -1460,3 +1460,10 @@ Not built yet; nothing about NT7 has run on the phone.
   **Not boot-tested.** Next with the phone: boot a 16.1 SSHRD with NT7 (one variable vs the charging-fix NT6
   kernel), check AppleCS35L19Amp attaches to both nodes and the kernel stays up; audio playback needs the full
   system (ramdisk has no audio stack). Open review item: the slot-189 call on AppleSecondaryAudioFunction.
+- 2026-11-30 (session 4): **NT7 test bundles prepared.** `kernel-build --through NT7 --package` (IM4P
+  99e2cceba1d09b79..., captured ticket); `build ios16-sshrd --replace` and `build ios16 --replace`. Bundle map
+  (output/targets/n66ap-20B82/): `ios16-sshrd` = **NT7** (raw 59cc575b..., untested); `ios16-sshrd.prev-3` =
+  **charging-fix NT6 (raw 73ae36b6..., the known-good one: boots, charges)**; `ios16-sshrd.prev-2` = DT1 test;
+  `ios16-sshrd.prev-1` = original NT6 (no charging). `ios16` = full-system NT7; `ios16.prev-1` = full-system
+  charging-fix NT6. The NT7 SSHRD differs from prev-3 only in kernelcache.img4. To fall back: rename prev-3 back
+  and re-record the stage, or rebuild through NT6. Builder messages now print the kernel hash instead of "NT6".

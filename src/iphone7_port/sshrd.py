@@ -253,8 +253,8 @@ def build_ios16_a9(project: Project, *, replace=False):
         say(f'Build workspace retained: {work}', 'info')
         raise
     project.record('build-ios16-sshrd', {'folder': str(destination), 'receipt': record})
-    say('n66 iOS 16.1 SSHRD built: phone 15.8.8 bootchain/DT, iPad 5 16.1 ramdisk, NT6 kernel, captured SEP. '
-        'RESEARCH, never boot-tested.', 'success')
+    say(f"n66 iOS 16.1 SSHRD built: phone 15.8.8 bootchain/DT, iPad 5 16.1 ramdisk, kernel raw {kstage['raw_sha256'][:12]}, "
+        'captured SEP. RESEARCH, never boot-tested.', 'success')
 
 
 def build_ios16(project: Project, *, replace=False):
@@ -382,7 +382,8 @@ def build_system_a9(project: Project, *, replace=False):
     check_images(images)
     publish_directory(images, destination)
     project.record('build-ios16', {'folder': str(destination), 'receipt': record})
-    say('n66 full iOS 16.1 boot bundle built: disk1s8, same NT6 kernel/SEP/DT as the SSHRD, no ramdisk. RESEARCH.', 'success')
+    say(f"n66 full iOS 16.1 boot bundle built: disk1s8, kernel raw {source_record['kernel_raw_sha256'][:12]} with the "
+        'SSHRD\'s SEP/DT, no ramdisk. RESEARCH.', 'success')
     return record
 
 
