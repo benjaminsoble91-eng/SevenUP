@@ -2044,3 +2044,19 @@ Not built yet; nothing about NT7 has run on the phone.
   newly matched HID service, most likely a property type from one of the transplanted iPhone drivers that the iPad
   backboardd doesn't expect. No `log` tool on the system to read the reason. Next: RE backboardd at those offsets +
   compare the live HID services' properties (ioreg on the full system).
+- 2026-11-30 (session 6): **backboardd crash loop, investigation (read-only, phone booted in full 16.1).** Live logs work:
+  the Mac's lockdown pairing survived on Data, so `idevicesyslog` streams (`docs/diagnostics/fullboot-16.1-first-run/
+  syslog-backboardd-25s.txt`; the iOS 16 system has no `log` tool and a hand-built .logarchive is unreadable by `log
+  show`). backboardd (16.1 iPad build, pulled to the Mac) RE with `otool`/`llvm-objdump` + own decoding of objc stubs
+  (`__objc_stubs`) and chained-fixup cfstrings: the crashing frames are `-[… _applyUIMode:toWrappers:]` (0x10005bc58…),
+  which sends **`applyUIMode:`** to every "wrapper" built by a `bs_map:` block (0x10005c14c) for newly matched
+  **UI-sensor** services (log "instantiated %@ for service:%@", BKLogUISensor); wrapper classes in the binary:
+  BKHIDUIDiscreteProximityServiceWrapper, BKHIDUIHostStateProximityServiceWrapper,
+  BKHIDUIHostStateDigitizerServiceWrapper. One wrapper doesn't implement `applyUIMode:` → unrecognized selector → abort.
+  Trigger timing: right after "System shell connected: … com.apple.springboard" (SpringBoard sets the UI mode).
+  The suspect service is the phone's touch controller `AppleMultitouchN1SPI` (id 0x10000025a, personality
+  `com.apple.driver.AppleMultitouchSPIN66`, Family 92, HIDServiceSupport, userland MultitouchHID.plugin), which on the
+  6s Plus also carries the **proximity sensor** ("Prox Calibration Data", "ProximityBaseline") and 3D Touch ("orb-*",
+  ForceSupported); CoreBrightness logs "Incoming proximity sensor service". The iPad 5 has no proximity sensor, so the
+  iPad backboardd/plugin pairing likely builds a wrapper path it never exercises. Not yet pinned: which wrapper class
+  lacks `applyUIMode:` and which property makes the matcher pick it.
