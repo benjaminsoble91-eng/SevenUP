@@ -1897,3 +1897,8 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-11-30 (session 6): `boot-stock-sshrd --panic-hold` (user OK'd): iBEC boot args with only `debug=` removed →
   `rd=md0 cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1`, so a panic should stay on screen
   with its text (with debug=0x2014e the screen went blank). Output `stock-sshrd-chain-panic-hold/`. 219 tests pass.
+- 2026-11-30 (session 6): **`--panic-hold` does not hold: the phone rebooted into Recovery anyway.** Boot args
+  `rd=md0 cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1` (confirmed). SEP load 14:12:13
+  → SSH gone 14:12:20 → Recovery 14:12:22. So `panic-wait-forever=1` only holds a panic while debugger flags are set,
+  and those flags are what blank the screen. Nothing was filmed (I had told the user it would freeze; it didn't).
+  Next: phone-free RE of AppleSEPARTStorage::handle_first_connected and the SEP reply/panic paths.

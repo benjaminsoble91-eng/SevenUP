@@ -180,3 +180,6 @@ the fork's releases. Build the real wiring only **after** the port boots.
 - Git commits: keep the `Co-Authored-By: Claude …` line, but **no Claude-Session
   link**.
 - When revising a prompt for them to paste elsewhere, send the whole prompt.
+- **Before any phone test that could show something on screen (crash, panic, verbose text), ask the user to start
+  recording first**, even if you expect the result to stay on screen. Don't promise an outcome you haven't seen
+  (2026-11-30: a "it will freeze" call was wrong and the panic text was missed).
