@@ -53,6 +53,9 @@ struct RootView: View {
             case .log: LogView()
             }
         }
+        .sheet(item: Binding(get: { model.prompt }, set: { if $0 == nil && model.prompt != nil { model.answer(nil) } })) { prompt in
+            PromptSheet(prompt: prompt)
+        }
         .alert("Something went wrong", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

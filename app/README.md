@@ -1,8 +1,8 @@
 # SevenUP.app
 
-A SwiftUI Mac front end for the SevenUP engine. **Right now it's UI only.** It
-runs on `MockBackend`, never touches USB or the phone, and shows a yellow
-"UI preview" banner on every screen.
+A SwiftUI Mac front end for the SevenUP engine. **It drives the real engine** (`RunShBackend`) whenever it
+finds a SevenUP checkout (`$SEVENUP_ROOT`, the folders above the app, or `~/SevenUP`). Set `SEVENUP_MOCK=1` to
+run the UI preview on `MockBackend` instead (yellow "UI preview" banner, never touches USB).
 
 ## Build and run
 
@@ -26,7 +26,25 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 | Research | Kernel stage progress and the transplant survey table | `survey`, `work/targets/<build>/survey.json` |
 | Log | Every command and its output, copyable | — |
 
-## Wiring it up later
+## How the real backend works (`RunShBackend.swift`)
+
+- Every action runs `./run.sh --target <n66ap|n66map>-<build> <command>` in a **pseudo-terminal**: the engine
+  requires a TTY for its typed confirmations. Output streams into the Log with the engine's tones
+  (ANSI 36 info, 32 success, 33 warning, 31 error); `Running:` lines are hidden.
+- **Prompts** (`Type '…' to proceed:`, `Type exactly '…' to continue:`, `[Y/n]:`) open a sheet with the engine's
+  preceding lines. A typed confirmation is only sent when the user has typed the phrase exactly; Cancel sends an
+  empty answer, which makes the engine cancel the action. Nothing is ever answered automatically.
+- `deviceState()`: `Darwin/irecovery -q` (DFU / Recovery, board from `MODEL`), else `ideviceinfo` for normal mode.
+  The board picks the engine target folder.
+- Targets: iOS 16.1 full system (`boot ios16`), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
+  test (`boot ios16-sshrd --kernel-from n66ap-20H392`). The Install screen follows the A9 flow used on 2026-11-30
+  (`prepare` … `install finalize`, `boot ios16`).
+- Checked headless on 2026-11-30 (no phone): device none, kernel 13/14, survey 7 rows, `boot ios16 --plan` streamed
+  20 lines with tones, the `confirm` prompt was detected as a phrase and cancelling it left state.json unchanged.
+
+## Engine notes for the UI
+
+
 
 The whole engine boundary is the `SevenUPBackend` protocol in `Backend.swift`.
 To connect the app, write a `RunShBackend` and pass it to `AppModel(backend:)`

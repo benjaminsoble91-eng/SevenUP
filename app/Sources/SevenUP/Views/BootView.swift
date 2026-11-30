@@ -23,7 +23,7 @@ struct BootView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.accent)
                     .controlSize(.large)
-                    .disabled(!model.device.isReady || model.busy || model.target.status != .working)
+                    .disabled(!model.device.isReady || model.busy || model.target.status == .planned)
 
                     if !model.device.isReady {
                         HStack {
@@ -34,8 +34,11 @@ struct BootView: View {
                         }
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    } else if model.target.status != .working {
+                    } else if model.target.status == .planned {
                         Label("\(model.target.version) doesn't boot yet. It's still being ported.", systemImage: "wrench.and.screwdriver")
+                            .font(.callout).foregroundStyle(Theme.warn)
+                    } else if model.target.status == .research {
+                        Label("Research boot: \(model.target.note)", systemImage: "flask")
                             .font(.callout).foregroundStyle(Theme.warn)
                     }
                 }

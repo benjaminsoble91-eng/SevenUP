@@ -12,12 +12,15 @@ final class AppModel: ObservableObject {
     @Published var log: [LogLine] = []
     @Published var busy = false
     @Published var alert: String?
+    @Published var prompt: EnginePrompt?
+    private var promptReply: CheckedContinuation<String?, Never>?
 
     let backend: SevenUPBackend
     private var polling: Task<Void, Never>?
 
-    init(backend: SevenUPBackend = MockBackend()) {
+    init(backend: SevenUPBackend = AppModel.defaultBackend()) {
         self.backend = backend
+        (backend as? RunShBackend)?.prompter = { [weak self] prompt in await self?.ask(prompt) }
         polling = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshDevice()
@@ -28,6 +31,29 @@ final class AppModel: ObservableObject {
     }
 
     var isMock: Bool { backend is MockBackend }
+
+    /// The real engine when a SevenUP checkout is found (and SEVENUP_MOCK is unset); otherwise the UI preview.
+    nonisolated static func defaultBackend() -> SevenUPBackend {
+        if ProcessInfo.processInfo.environment["SEVENUP_MOCK"] == nil, let root = EngineLocator.root() {
+            return RunShBackend(root: root)
+        }
+        return MockBackend()
+    }
+
+    /// Shows the engine's question in a sheet and waits for the user's answer. Never answered automatically.
+    func ask(_ prompt: EnginePrompt) async -> String? {
+        await withCheckedContinuation { continuation in
+            promptReply?.resume(returning: nil)
+            promptReply = continuation
+            self.prompt = prompt
+        }
+    }
+
+    func answer(_ text: String?) {
+        prompt = nil
+        promptReply?.resume(returning: text)
+        promptReply = nil
+    }
 
     func refreshDevice() async {
         let state = await backend.deviceState()

@@ -1,0 +1,234 @@
+import Foundation
+import Darwin
+
+/// A question the engine asks on its terminal. Typed confirmations must be typed by the user in the app's sheet;
+/// the backend never answers them itself.
+struct EnginePrompt: Identifiable, Equatable {
+    enum Kind: Equatable { case phrase(String), yesNo }
+    let id = UUID()
+    let kind: Kind
+    let question: String      // the prompt line
+    let context: [String]     // the engine's lines just before it (what the action does)
+}
+
+/// Finds the SevenUP checkout: $SEVENUP_ROOT, then the folders above the app bundle, then ~/SevenUP.
+enum EngineLocator {
+    static func root() -> URL? {
+        let fm = FileManager.default
+        func ok(_ url: URL) -> Bool { fm.isExecutableFile(atPath: url.appendingPathComponent("run.sh").path) }
+        if let env = ProcessInfo.processInfo.environment["SEVENUP_ROOT"] {
+            let url = URL(fileURLWithPath: env)
+            if ok(url) { return url }
+        }
+        var url = Bundle.main.bundleURL
+        for _ in 0..<6 {
+            url = url.deletingLastPathComponent()
+            if ok(url) { return url }
+        }
+        let home = fm.homeDirectoryForCurrentUser.appendingPathComponent("SevenUP")
+        return ok(home) ? home : nil
+    }
+}
+
+/// The real engine: runs `./run.sh --target <t> …` in a pseudo-terminal (the engine requires a TTY for typed
+/// confirmations), streams its lines into the log with their tones, and routes every prompt to `prompter`.
+final class RunShBackend: SevenUPBackend {
+    let root: URL
+    /// Set by AppModel: shows the prompt to the user and returns what they typed (nil = cancel).
+    var prompter: (@MainActor (EnginePrompt) async -> String?)?
+    private(set) var board = "N66AP"
+
+    init(root: URL) { self.root = root }
+
+    // MARK: device
+
+    func deviceState() async -> DeviceState {
+        if let rec = try? await capture(root.appendingPathComponent("Darwin/irecovery").path, ["-q"], timeout: 4) {
+            let mode = rec.firstMatch(#"MODE: (\w+)"#)
+            if let model = rec.firstMatch(#"MODEL: (\w+)"#) { board = model.uppercased() }
+            if mode == "DFU" { return .dfu }
+            if mode == "Recovery" { return .recovery }
+        }
+        let info = "/opt/homebrew/bin/ideviceinfo"
+        if let type = try? await capture(info, ["-s", "-k", "ProductType"], timeout: 4).trimmed, type.hasPrefix("iPhone") {
+            let version = (try? await capture(info, ["-s", "-k", "ProductVersion"], timeout: 4).trimmed) ?? "?"
+            if let hw = try? await capture(info, ["-s", "-k", "HardwareModel"], timeout: 4).trimmed, !hw.isEmpty { board = hw.uppercased() }
+            return .normal(name: type == "iPhone8,2" ? "iPhone 6s Plus" : type, version: "iOS \(version)")
+        }
+        return .none
+    }
+
+    // MARK: actions
+
+    func boot(target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
+        try await engine(target, target.bootCommand, log: log)
+    }
+
+    func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
+        try await engine(target, step.id.split(separator: " ").map(String.init), log: log)
+    }
+
+    func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
+        switch (extra.id, enabled) {
+        case ("assistive-touch", true): try await engine(target, ["assistive-touch"], log: log)
+        case ("trollstore", true): try await engine(target, ["install", "trollstore"], log: log)
+        case ("ssh", _): throw BackendError(message: "Full-system SSH is chosen during Install (the installer asks).")
+        default: throw BackendError(message: "\(extra.title) can't be \(enabled ? "installed" : "removed") from the app yet.")
+        }
+    }
+
+    func survey(target: PortTarget) async throws -> [SurveyRow] {
+        let url = root.appendingPathComponent("work/targets/\(target.engineTarget(board: board))/survey.json")
+        guard let data = try? Data(contentsOf: url),
+              let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rows = json["transplants"] as? [[String: Any]] else {
+            throw BackendError(message: "No survey yet for \(target.engineTarget(board: board)). Run Survey.")
+        }
+        return rows.map { row in
+            let verdict = (row["verdict"] as? String ?? "").uppercased()
+            let kind: SurveyRow.Verdict = verdict.hasPrefix("PORTABLE") ? .portable : verdict.hasPrefix("NATIVE") ? .native
+                : verdict.contains("NEW SLOT") ? .newSlot : verdict.hasPrefix("BLOCK") ? .blocked : .unknown
+            func short(_ key: String) -> String { (row[key] as? String ?? "").components(separatedBy: ".").last ?? "" }
+            return SurveyRow(stage: row["stage"] as? String ?? "?", driver: short("donor"), slot: short("slot"), verdict: kind)
+        }
+    }
+
+    func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int) {
+        let url = root.appendingPathComponent("profiles/targets/\(target.engineTarget(board: board))/kernel-stages.json")
+        guard let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let stages = json["stages"] as? [[String: Any]] else { return (0, 0) }
+        let ported = stages.filter { ($0["ported"] as? Bool) ?? ($0["base"] != nil) }.count
+        return (ported, stages.count)
+    }
+
+    // MARK: engine process in a pseudo-terminal
+
+    func engine(_ target: PortTarget, _ arguments: [String], log: @escaping (LogLine) -> Void) async throws {
+        let args = ["--target", target.engineTarget(board: board)] + arguments
+        log(LogLine(text: "./run.sh " + args.joined(separator: " "), tone: .info))
+        var master: Int32 = -1, slave: Int32 = -1
+        guard openpty(&master, &slave, nil, nil, nil) == 0 else { throw BackendError(message: "Could not open a terminal for the engine.") }
+        let process = Process()
+        process.executableURL = root.appendingPathComponent("run.sh")
+        process.arguments = args
+        process.currentDirectoryURL = root
+        let tty = FileHandle(fileDescriptor: slave, closeOnDealloc: true)
+        process.standardInput = tty; process.standardOutput = tty; process.standardError = tty
+        let output = FileHandle(fileDescriptor: master, closeOnDealloc: true)
+        let reader = PromptReader(log: log, prompter: prompter) { answer in
+            output.write((answer + "\n").data(using: .utf8)!)
+        }
+        output.readabilityHandler = { handle in
+            let data = handle.availableData
+            if !data.isEmpty { reader.feed(data) }
+        }
+        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
+            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+            do { try process.run() } catch { continuation.resume(throwing: error) }
+        }
+        try? tty.close()
+        usleep(200_000)                                  // let the last output drain
+        output.readabilityHandler = nil
+        reader.flush()
+        guard status == 0 else {
+            throw BackendError(message: reader.lastError ?? "The engine stopped (exit \(status)). See the Log.")
+        }
+    }
+
+    private func capture(_ tool: String, _ arguments: [String], timeout: TimeInterval) async throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe; process.standardError = Pipe()
+        try process.run()
+        let deadline = Date().addingTimeInterval(timeout)
+        while process.isRunning && Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
+        if process.isRunning { process.terminate() }
+        return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    }
+}
+
+/// Splits the engine's terminal output into lines with tones, and spots prompts waiting for input.
+final class PromptReader {
+    private var buffer = ""
+    private var recent: [String] = []
+    private var asking = false
+    private let lock = NSLock()
+    private let log: (LogLine) -> Void
+    private let prompter: (@MainActor (EnginePrompt) async -> String?)?
+    private let answer: (String) -> Void
+    private(set) var lastError: String?
+
+    init(log: @escaping (LogLine) -> Void, prompter: (@MainActor (EnginePrompt) async -> String?)?, answer: @escaping (String) -> Void) {
+        self.log = log; self.prompter = prompter; self.answer = answer
+    }
+
+    func feed(_ data: Data) {
+        lock.lock(); defer { lock.unlock() }
+        buffer += String(decoding: data, as: UTF8.self)
+        while let index = buffer.firstIndex(where: { $0.isNewline }) {   // a pty sends "\r\n", one Character in Swift
+            emit(String(buffer[..<index]))
+            buffer.removeSubrange(...index)
+        }
+        checkPrompt()
+    }
+
+    func flush() {
+        lock.lock(); defer { lock.unlock() }
+        if !buffer.isEmpty { emit(buffer); buffer = "" }
+    }
+
+    private func emit(_ raw: String) {
+        let (text, tone) = Self.parse(raw)
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty, !text.hasPrefix("Running:") else { return }
+        recent = Array((recent + [text]).suffix(8))
+        if tone == .error { lastError = text.replacingOccurrences(of: "ERROR: ", with: "") }
+        log(LogLine(text: text, tone: tone))
+    }
+
+    private func checkPrompt() {
+        guard !asking else { return }
+        let (line, _) = Self.parse(buffer)
+        let kind: EnginePrompt.Kind
+        if let phrase = line.firstMatch(#"Type (?:exactly )?'([^']+)' to (?:proceed|continue): ?$"#) {
+            kind = .phrase(phrase)
+        } else if line.range(of: #"\[Y/n\]: ?$"#, options: .regularExpression) != nil {
+            kind = .yesNo
+        } else { return }
+        asking = true
+        let prompt = EnginePrompt(kind: kind, question: line, context: recent)
+        log(LogLine(text: line, tone: .warning))
+        buffer = ""
+        Task { @MainActor [prompter, answer] in
+            let reply = await prompter?(prompt) ?? nil
+            answer(reply ?? "")                          // nothing typed = the engine cancels the action
+            self.finishAsking()
+        }
+    }
+
+    private func finishAsking() {
+        lock.withLock { asking = false }
+    }
+
+    /// Strips ANSI colours and maps the engine's say() tones (36 info, 32 success, 33 warning, 31 error).
+    static func parse(_ raw: String) -> (String, LogLine.Tone) {
+        var tone = LogLine.Tone.info
+        if raw.contains("\u{1b}[32m") { tone = .success } else if raw.contains("\u{1b}[33m") { tone = .warning }
+        else if raw.contains("\u{1b}[31m") { tone = .error }
+        let text = raw.replacingOccurrences(of: "\u{1b}\\[[0-9;]*m", with: "", options: .regularExpression)
+        if text.hasPrefix("ERROR:") { tone = .error }
+        return (text, tone)
+    }
+}
+
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+    func firstMatch(_ pattern: String) -> String? {
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: self, range: NSRange(startIndex..., in: self)), m.numberOfRanges > 1,
+              let r = Range(m.range(at: 1), in: self) else { return nil }
+        return String(self[r])
+    }
+}
