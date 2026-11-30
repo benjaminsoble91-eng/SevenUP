@@ -1746,3 +1746,14 @@ Not built yet; nothing about NT7 has run on the phone.
   result carries no information. It does show the SEP hang and the ioreg hang look identical from outside (backlit
   blank, off USB, no watchdog reset), i.e. probably the same class: an AP access that never completes.
   Log: `docs/diagnostics/wdt-control-stock-20261130.log`.
+- 2026-11-30 (session 6): **H3 prep (phone-free, user approved the boot-code change): `boot-stock-sshrd --with-rsep`.**
+  The 15.8.8 IPSW's `sep-firmware.n66.RELEASE.im4p` (range-fetched to `work/.../research/rsep/`) is type `sepi`;
+  its SHA-1 233d327c… is the BuildManifest `SEP` digest, and the captured Preboot sep-firmware.img4 has the
+  byte-identical payload. Apple's `RestoreSEP` is the same file tagged `rsep`: retagged, its SHA-1 is 03500e05…, the
+  BuildManifest `RestoreSEP` digest and the `rsep digest` seputil prints from this phone's ticket. So the phone's
+  ticket signs it. New `img4.retag()` (type only, length and other bytes unchanged) and `restore_sep_image()`
+  (captured image → rsep, fails closed unless the digest matches the BuildManifest RestoreSEP for n66ap, wrapped with
+  the same IM4M → `work/.../research/rsep/rsep.img4`). `--with-rsep` sends it via `rsepfirmware` at the same step as
+  `--with-sep` (mutually exclusive). The stock plan now prints the SEP send step when one is sent (it was silently
+  missing for `--with-sep`). `h1_sep_load.sh` takes `SEPMODE` (seputil command) and `PUSH` (image to load from a
+  RAM tmpfs). 204 tests pass.

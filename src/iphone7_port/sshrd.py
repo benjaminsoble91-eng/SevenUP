@@ -21,7 +21,7 @@ from .assets import asset, bootstrap_ticket
 from .core import PortError, Project, digest_file, load_json, publish_directory, require, save_json
 from .device import parse_query, query_device
 from .firmware import fetch_bootstrap, resource
-from .img4 import im4p_type, reticket, split_image, wrap
+from .img4 import im4p_type, reticket, retag, split_image, wrap
 from .kernel import bootstrap_donor_folder, prepare_bootstrap_donor, reference
 
 
@@ -700,7 +700,7 @@ def stock_boot_sequence(bundle: Path, chain: Path, cpid: str, *, sep: Path | Non
     return steps[:at] + [('send', sep), ('command', 'rsepfirmware')] + steps[at:]
 
 
-def describe_stock_boot(project: Project, bundle: Path, chain: Path | None, port: int) -> list[str]:
+def describe_stock_boot(project: Project, bundle: Path, chain: Path | None, port: int, sep: Path | None = None) -> list[str]:
     cpid = project.profile['device']['cpid']
     lines = ['irecovery -q: require the same phone (%s / %s / CPID %s) in DFU mode'
              % (project.profile['device']['product'], project.profile['device']['model'], cpid),
@@ -713,7 +713,7 @@ def describe_stock_boot(project: Project, bundle: Path, chain: Path | None, port
         lines.append(f'reuse verified iBSS/iBEC from {chain}')
     lines.append('gaster reset')
     placeholder = chain or project.output / 'stock-sshrd-chain'
-    for kind, value in stock_boot_sequence(bundle, placeholder, cpid):
+    for kind, value in stock_boot_sequence(bundle, placeholder, cpid, sep=sep):
         lines.append({'send': lambda v: f'irecovery -f {v}', 'command': lambda v: f'irecovery -c {v}',
                       'sleep': lambda v: f'wait {v} s', 'wait': lambda v: f'wait until the phone shows up in {v} mode'}[kind](value))
     lines += [f'iproxy {port} 22, then SSH root@127.0.0.1:{port} (password alpine) until it answers, up to 180 s',
@@ -972,7 +972,34 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     return record
 
 
-def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False, with_sep=False):
+def restore_sep_image(project: Project) -> Path:
+    """H3 research (docs/sep-research.md): the captured Preboot SEP (type sepi) retagged as Apple's RestoreSEP
+    (type rsep), with the same phone ticket. Fails closed unless the result hashes to the BuildManifest RestoreSEP
+    digest for this board, which is also what the phone's ticket signs."""
+    capture = project.stage('capture')
+    source = Path(capture['sep'])
+    require(digest_file(source) == capture['sep_hashes'], 'Collected SEP image changed.')
+    payload, ticket = split_image(source.read_bytes())
+    require(im4p_type(payload) == 'sepi', 'The captured SEP image is not type sepi.')
+    manifest = plistlib.loads((project.work / 'extracted' / 'iphone7_bootstrap' / 'BuildManifest.plist').read_bytes())
+    model = project.profile.get('model', project.target.split('-')[0])
+    digests = {identity['Manifest']['RestoreSEP']['Digest'] for identity in manifest['BuildIdentities']
+               if identity['Info'].get('DeviceClass', '').lower() == model and 'RestoreSEP' in identity['Manifest']}
+    require(len(digests) == 1, f'Expected one RestoreSEP digest for {model} in the BuildManifest.')
+    restore = retag(payload, 'rsep')
+    expected = digests.pop()
+    actual = (hashlib.sha1 if len(expected) == 20 else hashlib.sha384)(restore).digest()
+    require(actual == expected, 'The retagged SEP does not match the BuildManifest RestoreSEP digest.')
+    out = project.work / 'research' / 'rsep' / 'rsep.img4'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    image = wrap(restore, ticket)
+    require(split_image(image) == (restore, ticket), 'rsep IMG4 validation failed.')
+    out.write_bytes(image)
+    return out
+
+
+def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False, with_sep=False,
+                     with_rsep=False):
     """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
     bundle, record, ticket = check_stock_sshrd(project)
     chain = check_stock_chain(project, ticket)
@@ -996,8 +1023,13 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, 
         sep = Path(capture['sep'])
         require(digest_file(sep) == capture['sep_hashes'], 'Collected SEP image changed.')
         say('Research: the captured SEP image is also sent (rsepfirmware), as in the 16.1 SSHRD.', 'warning')
-    steps = describe_stock_boot(project, bundle, chain, port)
-    say('Stock 15.8.8 SSHRD boot plan (stock kernel + KPlooshFinder, no ported code, no SEP):', 'title')
+    require(not (with_sep and with_rsep), 'Use --with-sep or --with-rsep, not both.')
+    if with_rsep:
+        sep = restore_sep_image(project)
+        say(f'Research (H3): the RestoreSEP image (rsep, digest verified) is sent via rsepfirmware: {sep}', 'warning')
+    steps = describe_stock_boot(project, bundle, chain, port, sep)
+    say('Stock 15.8.8 SSHRD boot plan (stock kernel + KPlooshFinder, no ported code, '
+        + ('research SEP image sent):' if sep else 'no SEP):'), 'title')
     for number, line in enumerate(steps, 1):
         say(f'  {number:2}. {line}', 'info')
     if plan:

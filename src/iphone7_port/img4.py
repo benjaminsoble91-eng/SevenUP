@@ -66,6 +66,17 @@ def reticket(image: bytes, ticket: bytes) -> bytes:
     return result
 
 
+def retag(payload: bytes, kind: str) -> bytes:
+    """The same IM4P with only its 4-character type changed (e.g. sepi -> rsep, as Apple's RestoreSEP)."""
+    rows = children(payload)
+    require(rows[0][1] == b"IM4P" and rows[1][0] == 0x16 and len(rows[1][1]) == 4, "Invalid IM4P type.")
+    require(len(kind) == 4 and kind.isascii(), "IM4P type must be 4 ASCII characters.")
+    result = pack(0x30, b"".join(pack(0x16, kind.encode()) if index == 1 else raw
+                                 for index, (_, _, raw) in enumerate(rows)))
+    require(len(result) == len(payload) and im4p_type(result) == kind, "IM4P retag validation failed.")
+    return result
+
+
 def im4p_type(payload: bytes) -> str:
     rows = children(payload)
     require(rows[0][1] == b"IM4P" and len(rows[1][1]) == 4, "Invalid IM4P type.")

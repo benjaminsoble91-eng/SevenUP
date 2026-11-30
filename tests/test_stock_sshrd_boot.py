@@ -217,3 +217,19 @@ class StockWithSepTests(unittest.TestCase):
         ported = a9_boot_sequence(Path('C'), Path('B'), '0x8000', sep=True)
         self.assertEqual([x for x in stock if x[0] == 'command'], [x for x in ported if x[0] == 'command'])
         self.assertEqual(stock_boot_sequence(Path('B'), Path('C'), '0x8000'), a9_boot_sequence(Path('C'), Path('B'), '0x8000', sep=False))
+
+
+class RetagTests(unittest.TestCase):
+    def test_retag_changes_only_the_type(self):
+        from iphone7_port.img4 import im4p_type, retag
+        sepi = im4p(b'sepi', b'firmware', kbag=False)
+        rsep = retag(sepi, 'rsep')
+        self.assertEqual(im4p_type(rsep), 'rsep')
+        self.assertEqual(len(rsep), len(sepi))
+        self.assertEqual(rsep.replace(b'rsep', b'sepi', 1), sepi)
+        self.assertEqual(retag(rsep, 'sepi'), sepi)
+
+    def test_retag_rejects_bad_type(self):
+        from iphone7_port.img4 import retag
+        with self.assertRaises(PortError):
+            retag(im4p(b'sepi', b'x'), 'toolong')

@@ -7,7 +7,12 @@ ROOT=${0:A:h:h:h}
 PORT=${PORT:-2222}
 STAMP=${STAMP:-$(date +%Y%m%d-%H%M)}
 OUT=$ROOT/docs/diagnostics
-LOG=$OUT/h1-sep-load-stock-nors-$STAMP.log
+NAME=${NAME:-h1-sep-load-stock-nors}
+LOG=$OUT/$NAME-$STAMP.log
+# SEPMODE: seputil firmware command (--load, --restore, ...). PUSH: local image copied to /mnt9/sep.img4 and used
+# instead of the Preboot one (e.g. the H3 rsep.img4).
+SEPMODE=${SEPMODE:---load}
+PUSH=${PUSH:-}
 STREAM=$OUT/.h1-stream-$STAMP.raw
 DMESG=${DMESG:-$(ls $ROOT/work/targets/n66ap-20B82/build/*/sevenup-dmesg 2>/dev/null | head -1)}
 H=$(python3 -I -c "import json;print(json.load(open('$ROOT/work/targets/n66ap-20B82/state.json'))['stages']['capture']['preboot_hash'])")
@@ -19,11 +24,14 @@ say() { print -r -- "[$(date +%H:%M:%S)] $*" | tee -a $LOG; }
 pgrep -qf "iproxy $PORT 22" || { iproxy $PORT 22 >/dev/null 2>&1 & sleep 2; }
 : > $LOG
 say "uname: $(rsh 'uname -a')" || exit 1
-say "rsepfirmware on nub (must be empty): $(rsh "ioreg -p IODeviceTree -n iop-sep-nub -l -w0 | grep -c rsepfirmware")"
+say "rsepfirmware on nub: $(rsh "ioreg -p IODeviceTree -n iop-sep-nub -l -w0 | grep rsepfirmware" | sed $'s/\x1b\\[[0-9;]*m//g')"
 say "sep-booted before: $(rsh "ioreg -r -l -w0 -c AppleSEPManager | grep sep-booted" | sed $'s/\x1b\\[[0-9;]*m//g')"
 
 rsh 'mount | grep -q " /mnt9 " || mount_tmpfs /mnt9' 2>&1 | tee -a $LOG
 rsh 'cat > /mnt9/sevenup-dmesg && chmod 755 /mnt9/sevenup-dmesg' < $DMESG
+say "kernel log since boot (SEP lines):"; rsh '/mnt9/sevenup-dmesg' 2>&1 | grep -i -E 'sep|tz0' | tee -a $LOG
+IMG=/mnt6/$H/usr/standalone/firmware/sep-firmware.img4
+if [[ -n $PUSH ]]; then rsh 'cat > /mnt9/sep.img4' < $PUSH; IMG=/mnt9/sep.img4; say "pushed $PUSH ($(rsh 'ls -la /mnt9/sep.img4'))"; fi
 rsh 'mkdir -p /mnt6 /mnt7; for s in 3 6; do echo "disk0s1s$s: $(/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk0s1s$s)"; done' 2>&1 | tee -a $LOG
 rsh 'mount_apfs -o ro /dev/disk0s1s6 /mnt6; mount_apfs -o ro /dev/disk0s1s3 /mnt7; mount | grep -E "/mnt[67]"' 2>&1 | tee -a $LOG
 rsh "ls -la /mnt6/$H/usr/standalone/firmware/sep-firmware.img4" 2>&1 | tee -a $LOG
@@ -32,8 +40,8 @@ rsh "ls -la /mnt6/$H/usr/standalone/firmware/sep-firmware.img4" 2>&1 | tee -a $L
 (rsh 'while true; do /mnt9/sevenup-dmesg | tail -80; echo "-----"; sleep 0.25; done' > $STREAM 2>&1 &)
 sleep 3
 say "gigalocker-init:"; rsh '/usr/libexec/seputil --gigalocker-init 2>&1 | head -4' 2>&1 | tee -a $LOG
-say "seputil --load (start)"
-rsh "/usr/libexec/seputil --load /mnt6/$H/usr/standalone/firmware/sep-firmware.img4 2>&1 | head -8; echo LOAD_RETURNED" 2>&1 | tee -a $LOG
+say "seputil $SEPMODE $IMG (start)"
+rsh "/usr/libexec/seputil $SEPMODE $IMG 2>&1 | head -8; echo LOAD_RETURNED" 2>&1 | tee -a $LOG
 
 # Watch for 120 s: is SSH still answering, is the SEP up?
 for i in {1..24}; do
