@@ -91,8 +91,11 @@ class BuildIOS16A9Tests(unittest.TestCase):
             Path(args[4]).write_bytes(wrap(im4p(args[args.index('-T') + 1].encode(), Path(args[2]).read_bytes(), kbag=False), ticket))
         elif args[0] == 'img4' and '-o' in args:
             source = Path(args[args.index('-i') + 1])
-            # decoded payloads: the phone devicetree for the DT patch, else the kernel
-            Path(args[args.index('-o') + 1]).write_bytes(sample_tree() if source.name == 'devicetree.img4' else RAW)
+            if source.name == 'iBEC.img4':          # decoded iBEC payload: the raw data inside the fake IM4P
+                from iphone7_port.img4 import children
+                Path(args[args.index('-o') + 1]).write_bytes(children(split_image(source.read_bytes())[0])[3][1])
+            else:                                    # the phone devicetree for the DT patch, else the kernel
+                Path(args[args.index('-o') + 1]).write_bytes(sample_tree() if source.name == 'devicetree.img4' else RAW)
         return SimpleNamespace(stdout='')
 
     def fake_ramdisk(self, project, role, work, output, ticket):
@@ -193,6 +196,40 @@ class BuildIOS16A9Tests(unittest.TestCase):
         self.assertTrue(any('rsepfirmware' in line for line in steps))
         self.assertFalse(any(line.endswith('-c go') for line in steps))
         self.assertNotIn('boot-ios16-sshrd', self.p.read_state()['stages'])
+
+    def test_full_system_bundle_reuses_the_sshrd_images_and_repatches_only_ibec(self):
+        from iphone7_port.sshrd import build_system, check_images
+        build_ios16(self.p)
+        build_system(self.p)
+        sshrd, system = self.p.output / 'ios16-sshrd', self.p.output / 'ios16'
+        record = check_images(system)
+        self.assertEqual(record['stage'], 'ios16')
+        self.assertEqual(record['boot_args'], self.p.profile['system_boot_args'])
+        self.assertNotIn('ramdisk.img4', record['images'])
+        for name in ('iBSS.img4', 'devicetree.img4', 'trustcache.img4', 'sep.img4', 'kernelcache.img4'):
+            self.assertEqual((system / name).read_bytes(), (sshrd / name).read_bytes(), name)
+        ibec = (system / 'iBEC.img4').read_bytes()
+        self.assertIn(self.p.profile['system_boot_args'].encode() + b'\0', ibec)
+        self.assertEqual(split_image(ibec)[1], self.ticket)
+
+    def test_full_system_refuses_a_plaintext_that_does_not_reproduce_the_sshrd_ibec(self):
+        from iphone7_port.sshrd import build_system, retained_stock_ibec
+        build_ios16(self.p)
+        decoded = retained_stock_ibec(self.p)
+        decoded.write_bytes(b'different plaintext')
+        with self.assertRaises(PortError):            # no longer matches the recorded plaintext hash
+            build_system(self.p)
+        self.assertFalse((self.p.output / 'ios16').exists())
+
+    def test_full_system_sequence_has_no_ramdisk_and_uses_the_ios16_order(self):
+        from iphone7_port.sshrd import a9_boot_sequence
+        f = Path('b')
+        sent = [(k, v) for k, v in a9_boot_sequence(f, f, '0x8000', sep=True, ramdisk=False) if k in ('send', 'command')]
+        self.assertEqual(sent, [('send', f / 'iBSS.img4'), ('send', f / 'iBEC.img4'),
+                                ('send', f / 'devicetree.img4'), ('command', 'devicetree'),
+                                ('send', f / 'trustcache.img4'), ('command', 'firmware'),
+                                ('send', f / 'sep.img4'), ('command', 'rsepfirmware'),
+                                ('send', f / 'kernelcache.img4'), ('command', 'bootx')])
 
 if __name__ == '__main__':
     unittest.main()

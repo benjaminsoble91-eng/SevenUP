@@ -171,9 +171,11 @@ def main(argv=None):
         elif args.command == "build":
             if args.stage == 'ios16-sshrd':
                 build_ios16(project, replace=args.replace)
+            elif args.stage == 'ios16':
+                build_system(project, replace=args.replace)
             else:
-                require(not args.replace, '--replace is only implemented for the A9 ios16-sshrd builder.')
-                {'bootstrap': build_bootstrap, 'ios16': build_system}[args.stage](project)
+                require(not args.replace, '--replace is only implemented for the A9 research builders.')
+                build_bootstrap(project)
         elif args.command == "boot":
             boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait)
         elif args.command == "capture":

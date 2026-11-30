@@ -324,8 +324,73 @@ def check_images(folder: Path) -> dict:
     return record
 
 
-def build_system(project: Project):
+def retained_stock_ibec(project: Project) -> Path:
+    """The decrypted 15.8.8 iBEC kept by build_stock_chain, found by the plaintext hash its receipt records."""
+    record = load_json(project.output / 'stock-sshrd-chain' / 'receipt.json')
+    expected = record['plaintext']['iBEC']
+    for candidate in sorted((project.work / 'build').glob('stock-sshrd-chain-*/iBEC.dec')):
+        if digest_file(candidate, ('sha256',))['sha256'] == expected:
+            return candidate
+    raise PortError('The decrypted stock iBEC is not retained. Move stock-sshrd-chain aside and run boot-stock-sshrd '
+                    'once to decrypt it again.')
+
+
+def build_system_a9(project: Project, *, replace=False):
+    """n66 full-system bundle: the verified 16.1 SSHRD bundle without the ramdisk, iBEC re-patched for disk1s8."""
+    require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This builder is for the A9 research targets.')
+    source = Path(project.stage('build-ios16-sshrd')['folder'])
+    source_record = check_images(source)
+    identity = project.stage('device')['identity']
+    require(source_record['stage'] == 'ios16-sshrd' and source_record['ecid'] == identity['ECID'],
+            'Build the 16.1 SSHRD for this phone first.')
+    capture = project.stage('capture')
+    _, ticket = split_image((source / 'sep.img4').read_bytes())
+    require(capture['ecid'] == identity['ECID'] and ticket == Path(capture['ticket']).read_bytes(),
+            'The full-system bundle must use this phone\'s captured ticket.')
+    arguments = project.profile['system_boot_args']
+    require(arguments.split().count('rd=disk1s8') == 1 and
+            not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
+            'Full-system boot arguments must select disk1s8 only.')
+    decoded = retained_stock_ibec(project)
+    destination = project.output / 'ios16'
+    if destination.exists():
+        require(replace, f'Output already exists: {destination}. Use --replace to keep it aside and rebuild.')
+        number = 1
+        while (project.output / f'ios16.prev-{number}').exists():
+            number += 1
+        destination.rename(project.output / f'ios16.prev-{number}')
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='ios16-a9-system-', dir=parent))
+    images = work / 'images'
+    images.mkdir()
+    # Prove the retained plaintext reproduces the SSHRD iBEC exactly before trusting it for a new patch.
+    original, reproduced = work / 'sshrd-ibec.raw', work / 'sshrd-ibec.reproduced'
+    project.run([project.tool('img4'), '-i', source / 'iBEC.img4', '-o', original])
+    project.run([project.tool('iBoot64Patcher'), decoded, reproduced, '-b', project.profile['ramdisk_boot_args'], '-n'])
+    require(original.read_bytes() == reproduced.read_bytes(), 'Retained iBEC.dec does not reproduce the verified SSHRD iBEC.')
+    patched = work / 'iBEC.disk1s8'
+    project.run([project.tool('iBoot64Patcher'), decoded, patched, '-b', arguments, '-n'])
+    require(arguments.encode() + b'\0' in patched.read_bytes(), 'The patched iBEC does not contain the requested boot arguments.')
+    for name in ('iBSS.img4', 'devicetree.img4', 'trustcache.img4', 'sep.img4', 'kernelcache.img4'):
+        shutil.copyfile(source / name, images / name)
+    make_image(project, patched, images / 'iBEC.img4', ticket, 'ibec', raw=True)
+    record = receipt(project, images, 'ios16', ticket, identity,
+                     {'version': project.profile['target']['version'], 'boot_args': arguments, 'root_volume': '/dev/disk1s8',
+                      'device_preboot_hash': capture['preboot_hash'], 'kernel_raw_sha256': source_record['kernel_raw_sha256'],
+                      'devicetree_patches': source_record.get('devicetree_patches', []), 'research_unverified': True})
+    check_images(images)
+    publish_directory(images, destination)
+    project.record('build-ios16', {'folder': str(destination), 'receipt': record})
+    say('n66 full iOS 16.1 boot bundle built: disk1s8, same NT6 kernel/SEP/DT as the SSHRD, no ramdisk. RESEARCH.', 'success')
+    return record
+
+
+def build_system(project: Project, *, replace=False):
     """Reuse the verified 16.1 bundle, rebuilding only the D10 iBEC arguments."""
+    if project.research and project.profile['device']['cpid'] in A9_CPIDS:
+        return build_system_a9(project, replace=replace)
+    require(not replace, '--replace is only implemented for the A9 research builders.')
     require_confirmed(project)
     source = Path(project.stage('build-ios16-sshrd')['folder'])
     source_record = check_images(source)
@@ -379,6 +444,8 @@ def build_system(project: Project):
 def boot(project: Project, stage: str, *, port=2222, plan=False, wait_ssh=True):
     if stage == 'ios16-sshrd' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
         return boot_ios16_sshrd_a9(project, port=port, plan=plan, wait_ssh=wait_ssh)
+    if stage == 'ios16' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
+        return boot_ios16_a9(project, plan=plan)
     require(not plan, '--plan is only implemented for the A9 research boots.')
     require_confirmed(project)
     state_name = 'build-' + stage
@@ -593,7 +660,7 @@ def check_stock_chain(project: Project, ticket: bytes) -> Path | None:
     return folder
 
 
-def a9_boot_sequence(bootchain: Path, images: Path, cpid: str, *, sep: bool) -> list[tuple]:
+def a9_boot_sequence(bootchain: Path, images: Path, cpid: str, *, sep: bool, ramdisk: bool = True) -> list[tuple]:
     """Device steps after 'gaster pwn' + 'gaster reset' for an A9-style chain, as data (tested without a phone)."""
     # After iBSS there is NO Recovery mode to wait for: on checkm8 the pwned bootrom jumps to iBSS,
     # which re-presents a DFU/upload interface and takes iBEC via 'irecovery -f' (SSHRD_Script d99ec4a
@@ -603,14 +670,21 @@ def a9_boot_sequence(bootchain: Path, images: Path, cpid: str, *, sep: bool) -> 
              ('send', bootchain / 'iBEC.img4')]
     if cpid in GO_AFTER_IBEC_CPIDS:
         steps.append(('command', 'go'))
-    steps += [('sleep', 2), ('wait', 'Recovery'),
-              ('send', images / 'ramdisk.img4'), ('command', 'ramdisk'),
-              ('send', images / 'devicetree.img4'), ('command', 'devicetree')]
-    if sep:
-        # Same place as the iPhone 7 16.1 SSHRD boot: after the devicetree, before trustcache and kernel.
-        steps += [('send', images / 'sep.img4'), ('command', 'rsepfirmware')]
-    steps += [('send', images / 'trustcache.img4'), ('command', 'firmware'),
-              ('send', images / 'kernelcache.img4'), ('command', 'bootx')]
+    steps += [('sleep', 2), ('wait', 'Recovery')]
+    if ramdisk:
+        steps += [('send', images / 'ramdisk.img4'), ('command', 'ramdisk'),
+                  ('send', images / 'devicetree.img4'), ('command', 'devicetree')]
+        if sep:
+            # Same place as the iPhone 7 16.1 SSHRD boot: after the devicetree, before trustcache and kernel.
+            steps += [('send', images / 'sep.img4'), ('command', 'rsepfirmware')]
+        steps += [('send', images / 'trustcache.img4'), ('command', 'firmware')]
+    else:
+        # Full system (iPhone 7 ios16 order): devicetree, trustcache, SEP, kernel; no ramdisk.
+        steps += [('send', images / 'devicetree.img4'), ('command', 'devicetree'),
+                  ('send', images / 'trustcache.img4'), ('command', 'firmware')]
+        if sep:
+            steps += [('send', images / 'sep.img4'), ('command', 'rsepfirmware')]
+    steps += [('send', images / 'kernelcache.img4'), ('command', 'bootx')]
     return steps
 
 
@@ -713,6 +787,41 @@ def run_boot_steps(project: Project, ecid: str, steps: list[tuple]):
             time.sleep(value)
         else:
             wait_for_mode(project, ecid, value)
+
+
+def boot_ios16_a9(project: Project, *, plan=False):
+    """Boot the installed n66 iOS 16.1 system (disk1s8) from the full-system bundle. Does not write storage itself;
+    first-boot migration happens in iOS."""
+    require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This boot is for the A9 research targets.')
+    folder = Path(project.stage('build-ios16')['folder'])
+    record = check_images(folder)
+    require(record['stage'] == 'ios16' and record['cpid'] == project.profile['device']['cpid'], 'Boot bundle stage or chip mismatch.')
+    if not plan:
+        installed = project.stage('install-rootfs')
+        require(project.stage('install-finalize')['installation_id'] == installed['installation_id'],
+                'Run install finalize for this installation before the first full-iOS boot.')
+    cpid = project.profile['device']['cpid']
+    sequence = a9_boot_sequence(folder, folder, cpid, sep=True, ramdisk=False)
+    steps = [f"irecovery -q: require ECID {record['ecid']} in DFU mode", 'gaster pwn', 'gaster reset']
+    steps += [{'send': lambda v: f'irecovery -f {v}', 'command': lambda v: f'irecovery -c {v}',
+               'sleep': lambda v: f'wait {v} s', 'wait': lambda v: f'wait until the phone shows up in {v} mode'}[k](v)
+              for k, v in sequence]
+    say('n66 full iOS 16.1 boot plan (disk1s8, NT6 kernel, captured SEP; RESEARCH):', 'title')
+    for number, line in enumerate(steps, 1):
+        say(f'  {number:2}. {line}', 'info')
+    if plan:
+        say('Plan only: the bundle is verified. Nothing was sent to the phone.', 'success')
+        return steps
+    confirm_action('Boot the installed iOS 16.1 system on the connected iPhone in DFU mode. First boot migrates the '
+                   'shared Data volume; never boot stock iOS 15 afterwards.', 'BOOT IOS16')
+    identity = query_device(project, require_dfu=True)
+    require(identity['ECID'] == record['ecid'], 'Boot artifacts were created for another phone.')
+    project.run([project.tool('gaster'), 'pwn'], private=True, timeout=90)
+    project.run([project.tool('gaster'), 'reset'], private=True)
+    run_boot_steps(project, identity['ECID'], sequence)
+    project.record('boot-ios16', {'ecid': identity['ECID'], 'commands_sent': True})
+    say('Full-iOS boot commands sent. Allow first-boot migration to finish; a panic stays on screen.', 'success')
+    return steps
 
 
 def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=True):

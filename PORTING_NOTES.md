@@ -1328,3 +1328,21 @@ retained chain is valid and reusable).
   with a stock-SSHRD software reboot. Recovery: Side+Home force restart (user away; waiting). Restore not started.
   Until fixed, leave ported ramdisks with a force restart, not `reboot`; the install flow's `offer_reboot` must not
   be relied on for n66.
+
+- 2026-11-30 (session 4): **A9 full-system boot path written (phone-free); install audit finished.**
+  - Install audit beyond rootfs: `verify_ramdisk` (shared gate) checks sw_vers 16.1/20B82 (the 16.1 SSHRD), a
+    ramdisk root, the ECID from IODeviceTree `chosen`, and hw.machine iPhone8,2, all fine for n66; it keeps the
+    24 h install attestation (right for steps that write storage). Cryptex extract is to /mnt8; Preboot step uses
+    disk1s6 and the ticket-matched firmware dir (40-hex SHA-1 name now accepted); `finalize` mounts the stock System
+    (disk1s1) rw and renames the stock iOS 15 kernelcache in System and Preboot to .bak, deliberately so stock iOS 15
+    can't boot against migrated Data (System is sealed; breaking it is intended). No further D10 assumption found.
+  - `build ios16` on A9 → `build_system_a9`: the verified 16.1 SSHRD bundle without the ramdisk; iBEC re-patched with
+    `system_boot_args` (rd=disk1s8). The decrypted 15.8.8 iBEC is located by the plaintext hash in the
+    stock-sshrd-chain receipt (`retained_stock_ibec`), and must first reproduce the SSHRD iBEC byte-for-byte with the
+    ramdisk args. `--replace` keeps an old bundle as `ios16.prev-N`. Built `output/.../ios16`: identical to the
+    charging-fix SSHRD bundle except iBEC (iBSS, devicetree, trustcache, SEP, kernelcache byte-identical).
+  - `boot ios16` on A9 → `boot_ios16_a9`: proven A9 sequence without the ramdisk, iPhone 7 ios16 order (devicetree,
+    trustcache firmware, SEP rsepfirmware, kernel bootx), typed `BOOT IOS16`, requires install-finalize for the
+    current installation, ECID check. `--plan` on the real bundle lists 16 steps, sends nothing. Tests +3; 180 pass.
+  - These bundles use today's captured ticket; after the planned erase-restore they must be rebuilt after a new
+    `capture` (new ApTicket and Preboot hash).
