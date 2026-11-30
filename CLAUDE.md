@@ -60,8 +60,12 @@ bypass; n66 keeps the CHRG lookup). **NT7 (CS35L19 speaker amp + Taptic) is buil
 NT7 (untested), `ios16-sshrd.prev-3` = charging-fix NT6 (known good). A full-system boot path (`build ios16`, `boot ios16`)
 exists for A9. Software reboot from the stock SSHRD **works** (the earlier "off USB" was USB Restricted Mode: after a
 reboot, press Home and unlock before the Mac sees the phone); not yet re-checked from a ported ramdisk. Install needs about 9.4 GiB free on the 16 GB phone (5.46 measured);
-the user approved an erase-restore. Next with the phone (ask first): force restart, stock-SSHRD reboot baseline, NT7 boot
-test, erase-restore + re-capture, install. 187 tests pass.
+the user approved an erase-restore. **NT7 boots** (2026-11-30): AppleCS35L19Amp attaches to audio-speaker@40 and
+audio-actuator@41. **iOS 16.7.16 (`n66ap-20H392`, kernel-only research target): the whole chain NB1–NB6 + NT1–NT7 builds**
+and packages (IM4P); profiles carried by `tools/rechain_bindings.py` / `derive_base_sites_chained.py`; kernels and the
+erase ramdisk fetched by range request (`tools/research/ipsw_partial.py`). Never booted; needs this phone's capture/device
+state and a ramdisk build (admin dialog). Next with the phone (ask first): confirm the NT7-ramdisk reboot, erase-restore +
+re-capture, install 16.1, then a 16.7.16 SSHRD. 193 tests pass.
 Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; NT7 (yigitzra1n's
 `relink_cs35l19.py` is the reference). With the phone (ask first): every boot, capture, restore.
 

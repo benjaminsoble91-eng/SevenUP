@@ -1573,3 +1573,10 @@ Not built yet; nothing about NT7 has run on the phone.
   0 empty, kalloc size 640 / 80 words — identical to the 16.1 result.
   Still missing for a 16.7.16 boot: the full IPSW (iBSS/iBEC/DT/ramdisk/trustcache/rootfs: ~5.3 GB, Mac has 12 GB
   free), packaging, an SSHRD bundle, SEP compatibility check, and the rootfs recipe for 20H392.
+- 2026-11-30 (session 4): **16.7.16 packaging and ramdisk inputs.** `kernel-build --through NT7 --package` for
+  20H392: LZSS + KPP trailer kept, IM4P 9787fb4b...; no IMG4 yet (this target has no captured IM4M; it is the same
+  phone and ticket as 20B82). Fetched by range request: the j71sap Customer Erase RestoreRamDisk `087-86719-047.dmg`
+  (106954779 bytes) and `Firmware/087-86719-047.dmg.trustcache`; wired into `extracted/ipad_target`. The phone's 15.8.8
+  bootchain (iBSS, iBEC, DeviceTree, ramdisk, trustcache, kernel) is hard-linked from the 20B82 extraction. Next for a
+  16.7.16 SSHRD: carry this phone's `device`/`capture` stages to 20H392 (after the planned re-capture), run
+  `build ios16-sshrd` (admin dialog for the ramdisk), then boot when the phone is available.
