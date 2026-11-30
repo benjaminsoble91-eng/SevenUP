@@ -1493,3 +1493,7 @@ Not built yet; nothing about NT7 has run on the phone.
   boots the same stock SSHRD with an iBEC re-patched from the retained 15.8.8 plaintext with `wdt=-1` removed (boot
   args otherwise identical; iBSS byte-identical). Kept in `output/.../stock-sshrd-chain-watchdog/`, the normal chain is
   untouched. Test: boot it, then the same scheduled `/sbin/reboot`, and watch USB for normal iOS.
+- 2026-11-30 (session 4): **Reboot experiment result: the watchdog is not the cause.** Fresh DFU, `boot-stock-sshrd
+  --keep-watchdog` (no `wdt=-1`; SSH up, xnu-8020), scheduled `/sbin/reboot` at 20:42:41: no Apple USB device in any
+  mode after 5+ min, same as with `wdt=-1`. Remaining common factors: checkm8 boot itself, `panic-wait-forever=1`
+  (a panic during shutdown would sit on screen forever), and what the screen shows after the reboot (asked the user).
