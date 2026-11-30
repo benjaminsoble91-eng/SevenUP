@@ -28,6 +28,14 @@ Single source of truth for *where the project is now* and *what's left*. Chronol
 - **Software reboot works** from a ramdisk (the earlier "off USB" was USB Restricted Mode — press Home + unlock).
 - **iOS 16.1 is INSTALLED** on disk1s8 (rootfs + Cryptexes + patches + Preboot + full-system SSH, finalized).
 
+## UPDATE 2026-11-30 (session 6, later): iOS 16.1 BOOTS TO THE "HELLO" SCREEN
+
+Fixes in order: SEP needs xART writable (diagnosed via panic-reboot boot args + screen video + RE); the full boot
+needs a role-1 System volume for the boot container (`install system-role-placeholder`, empty `SevenUPSystem` at
+disk1s1); backboardd needed `install backboardd-proximity-patch` (touch-integrated prox sensor without `Placement`).
+Boot with `./run.sh --target n66ap-20B82 boot ios16 --panic-hold`. Full-system SSH on device port 22; live logs via
+`idevicesyslog`. Next: touch/Home button, setup flow (no passcode!), activation, hardware checks.
+
 ## UPDATE 2026-11-30 (session 6): SEP cause FOUND
 
 The SEP "hang" is a kernel panic caused by the xART volume not being writable. With xART mounted read-write, the SEP

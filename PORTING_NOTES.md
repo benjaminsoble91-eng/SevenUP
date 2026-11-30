@@ -2107,3 +2107,11 @@ Not built yet; nothing about NT7 has run on the phone.
   `install backboardd-proximity-restore` puts the original back. 239 tests pass.
 - 2026-11-30 (session 6): backboardd-proximity patch **installed** on the phone (16.1 SSHRD): installed hash = patched
   3d52c230… (re-sign is deterministic), original kept as /usr/libexec/backboardd.sevenup-orig. Next: full boot, filmed.
+- 2026-11-30 (session 6): **🎉 iOS 16.1 REACHES THE "HELLO" SETUP SCREEN ON THE iPHONE 6s PLUS.** Full boot
+  (`boot ios16 --panic-hold`, 15:51:23) with the backboardd-proximity patch: the user sees the iOS "Hello" screen.
+  Live log (`docs/diagnostics/fullboot-16.1-first-run/syslog-boot3-hello-screen.txt`): a single backboardd PID (62)
+  for the whole capture (no crash loop), SpringBoard CoverSheet showing `SBDashBoardSetupViewController`, Setup
+  (purplebuddy) running, wifid serving Setup. Chain that got here: System-role placeholder (boot container) → xART rw
+  → SEP + keybag → Data → SpringBoard; backboardd patched to accept the touch-integrated prox sensor without
+  `Placement`. Not yet tested: touch input, Home button, setup flow (Safety rule: never set a passcode on a ported
+  system), activation, sound, Touch ID.
