@@ -1482,3 +1482,10 @@ Not built yet; nothing about NT7 has run on the phone.
   (tools/…)" use the first word) and a mismatch rebuilds. First run rebuilt NT1/NT5/NT6/NT7; all four outputs
   byte-identical (NT1 274dd472…, NT5 3541c4c6…, NT6 73ae36b6…, NT7 59cc575b…). Note: rebuilt-aside checkpoints
   accumulate as `<stage>.stale-N` folders (~60 MB each); safe to delete when space matters.
+- 2026-11-30 (session 4): **Reboot baseline: a software reboot from the *stock* 15.8.8 SSHRD also leaves the phone
+  off USB.** Fresh DFU, `boot-stock-sshrd` (xnu-8020, SSH up), then the same scheduled `/sbin/reboot`: no Apple USB
+  device in any mode for 8+ minutes. So the failure is **not** the ported kernel and not NB1's no-PMU watchdog edit
+  (the `keep_pmu_lookup` experiment is no longer the lead). Common factor: both ramdisks boot with `wdt=-1` (watchdog
+  disabled), and a software restart on Apple SoCs is usually carried out by the watchdog; also both are checkm8 boots
+  with `panic-wait-forever=1`. Next test (one variable): stock SSHRD with `wdt=-1` removed from the boot args, then
+  reboot. Until then: leave every ramdisk with a force restart.
