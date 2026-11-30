@@ -2023,3 +2023,9 @@ Not built yet; nothing about NT7 has run on the phone.
   explains Xystem's role 4), v=0x8, b=0x10 Preboot, i=0x20, d=0x40 Data, a=0x80 Baseband, p=0xc0 Update, x=0x100 xART,
   h=0x140 Hardware, k=0x180, S=0x1c0, n=0x200, e=0x240, y=0x300, L=0x2c0, D/0 special. Fixed to `role=s`
   (SYSTEM_ROLE_LETTER, pinned by a test).
+- 2026-11-30 (session 6): **System-role placeholder CREATED** (user approved): `/dev/disk1s1` `SevenUPSystem`, role 1,
+  UUID 61706673-7575-6964-0001-766F6C756D00 (APFS's fixed System-role UUID pattern, like the deleted stock System's
+  …-766F6C756E00). APFS put it in the free stock System slot (fs index 0), so the container is back to the normal iOS
+  shape: disk1s1 System(placeholder, empty), disk1s2 Data, s3 xART, s4 Baseband, s5 Hardware, s6 Preboot, s7 Update,
+  s8 Xystem (16.1 root). All existing volumes verified unchanged by the step. Next: full boot (`boot ios16
+  --panic-hold`), filmed.
