@@ -1968,3 +1968,13 @@ Not built yet; nothing about NT7 has run on the phone.
   full-system bundle (iBSS, DT, trustcache, SEP, kernel byte-identical) and re-patches only the iBEC with
   `rd=disk1s8 cs_enforcement_disable=1 -v keepsyms=1 panic=0` → `output/.../ios16-panic-reboot/`. 221 tests pass;
   plan verified. Purpose: see what the full 16.1 boot actually dies on (filmed; USB isn't up that early).
+- 2026-11-30 (session 6): **`boot ios16 --panic-reboot` run: the watchdog reset the phone at the root mount (my
+  confound, not a new blocker).** User filmed it (29 s video; frames pulled with `tools/research/video/frames.swift`
+  (AVFoundation, no ffmpeg) + `montage.swift`; evidence in `docs/diagnostics/h7-fullboot-video/`). Timeline: verbose
+  text 18–21.9 s only (~3–4 s), black at 22.0, Recovery screen at 28 s. Last lines (21.9 s): apfs `best xid 1152 @ 15`
+  → `default root snapshot xid: No such file or directory (2)` → **`boot post enabling long period watchdog (cleared
+  SoC watchdog if enabled prior)`** → `disk1s8 failed to retrieve default root snapshot xid … (2)` → reset, no panic
+  text. Removing `wdt=-1` armed the watchdog, which NB1's AppleARMWatchdogTimer edit (written for wdt=-1) doesn't
+  service on the ported kernel. New `boot ios16 --panic-hold`: only `debug=` removed (`rd=disk1s8
+  cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1`); on the stock kernel those args made a
+  panic reboot. Other images byte-identical to `ios16`. 221 tests pass.
