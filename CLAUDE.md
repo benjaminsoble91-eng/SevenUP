@@ -55,8 +55,13 @@ The bootstrap-donor / NT1 path clash is fixed.
 **2026-11-29 (session 4): the ported iOS 16.1 SSHRD (NT6 kernel, iPad 5 ramdisk, captured SEP) BOOTS on the phone
 with SSH (xnu-8792.42.7 S8000, sw_vers 16.1), stable for at least 6 min, all NT1-NT6 drivers attach.** n66 `capture`
 works (A9 Preboot = SHA-1 of apticket.der). **Charging works on the port too** (root cause: NB4's iPhone 7 absent-CHRG
-bypass; n66 keeps the CHRG lookup, see PORTING_NOTES). Install media is prepared; install needs about 9.4 GiB free on
-the 16 GB phone (5.46 measured), and the user approved an erase-restore. Next: restore, re-capture, install.
+bypass; n66 keeps the CHRG lookup). **NT7 (CS35L19 speaker amp + Taptic) is built and verified phone-free, not boot-tested**
+(engine `kernel_amp.py`, profile from `tools/derive_cs35l19_profile.py`; see PORTING_NOTES "NT7"). Bundles: `ios16-sshrd` =
+NT7 (untested), `ios16-sshrd.prev-3` = charging-fix NT6 (known good). A full-system boot path (`build ios16`, `boot ios16`)
+exists for A9. **Do not software-reboot a ported ramdisk**: it left the phone off USB (suspect NB1's no-PMU watchdog edit;
+an off-by-default `keep_pmu_lookup` option is ready). Install needs about 9.4 GiB free on the 16 GB phone (5.46 measured);
+the user approved an erase-restore. Next with the phone (ask first): force restart, stock-SSHRD reboot baseline, NT7 boot
+test, erase-restore + re-capture, install. 187 tests pass.
 Next, without the phone: SEP extraction for the ported 16.1 boot; n66map pass; NT7 (yigitzra1n's
 `relink_cs35l19.py` is the reference). With the phone (ask first): every boot, capture, restore.
 
