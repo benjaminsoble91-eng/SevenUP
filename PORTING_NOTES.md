@@ -2178,3 +2178,20 @@ Not built yet; nothing about NT7 has run on the phone.
   Install from the 16.1 SSHRD: `install virtualaudio-haptics-patch` (`-restore` undoes; original kept beside it).
   system_patches: entitlements optional; CLI generic `<name>-patch/-restore`. App: Install step "Haptics fix",
   Research → Installed system fixes row, dialogs. 242 tests pass.
+- 2026-11-30 (session 6): **Haptics, part 2: plug-in patch installed and works, but still no vibration.**
+  `install virtualaudio-haptics-patch` applied from the 16.1 SSHRD (phone file sha 47fa6dfd… verified, original kept as
+  VirtualAudio.sevenup-orig). After a full boot + mediaserverd restart: no more "Invalid Product Type"; the Actuator HAL
+  device is added and MediaExperience lists port 'Actuator' (tcap). Ring-switch flips still log `Could not start vibe
+  … error -16490` / `vibrator is not initialized`. Traced: AudioToolbox SystemSoundServerPlayActionID →
+  PerformExtraPlayActions → MediaExperience FigVibratorPlayVibrationWithDictionary returns -16490 because the
+  FigVibrator global is NULL. cmsmInitializeCMSessionManager creates it only if FigVibratorIsVibratorAvailable: either
+  libVibeSynthEngine `VibeSynthEngineHasHardwareSupport` (true only if a HAL device with UID
+  **`VirtualAudioDevice_Actuator`** exists; result cached once) or an IOKit service named "vibrator" (none in the N66
+  device tree; the 6s Plus Taptic is audio-driven). The VirtualAudio plug-in creates VirtualAudioDevice_Default but
+  never VirtualAudioDevice_Actuator; right after the Default VAD it logs `StandardUtilities.h:324 … Precondition
+  failure. (:73)`, and the routing database lacks the phone categories ('crng' ringtone, 'cspr', 'cvcl'). Likely cause:
+  this is the iPad build of VirtualAudio, whose routing/VAD configuration has no actuator (haptic) device. Next idea:
+  compare with the iPhone 16.1 (iPhone_4.7_P3, iPhone 8) VirtualAudio plug-in, which should carry the phone routing
+  database and the actuator VAD; apply the same entry-104 redirect to it if its table matches.
+  Passcode: the phone reported "passcode protected" over USB, so the user set a passcode in setup (deliberately); the
+  SEP unlocked Data after a full reboot.
