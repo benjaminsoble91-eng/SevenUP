@@ -115,12 +115,20 @@ class Edits:
         self.put(address, old + b'\0', new + bytes(len(old) + 1 - len(new)), 'Preserve printf arguments while labeling the console')
 
 
-def watchdog_usb(edits):
+def watchdog_usb(edits, options=None):
+    options = options or {}
+    require(set(options) <= {'keep_pmu_lookup'}, f'Unknown stage D options: {sorted(options)}')
     for address, old, new, owner in [
         (A(0xfffffff006c378a8), '200300b5', '19000014', 'com.apple.driver.AppleARMWatchdogTimer'),
         (A(0xfffffff006c39268), '40050034', '36000014', 'com.apple.driver.AppleARMWatchdogTimer'),
         (A(0xfffffff005f3c1c0), '200100b4', '1f2003d5', 'com.apple.driver.AppleEmbeddedUSB'),
     ]:
+        if options.get('keep_pmu_lookup') and old == '200300b5':
+            # Experiment (session 4, not enabled by default): keep the watchdog's "no-pmu ? skip : attach IOPMU"
+            # branch so the watchdog links to the bound PMU (n66: NT1 AppleD2255PMU). Suspect for the 16.1 SSHRD
+            # software reboot that leaves the phone off USB.
+            require(edits.k.read(address, 4) == bytes.fromhex(old), 'Watchdog no-pmu branch changed.')
+            continue
         edits.put(address, bytes.fromhex(old), bytes.fromhex(new), 'Retain the historical no-PMU watchdog/USB path', owner)
 
 
@@ -290,7 +298,7 @@ def apply(stage, source, project, work, options=None):
 
 def _apply(stage, source, project, work, options=None):
     # Validate options before touching the kernel.
-    require(not options or stage == 'G', f'Stage {stage} takes no options.')
+    require(not options or stage in ('D', 'G'), f'Stage {stage} takes no options.')
     edits = Edits(source)
     if stage == 'I':
         firmware_update(edits, project, work)

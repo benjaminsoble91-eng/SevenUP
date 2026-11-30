@@ -1346,3 +1346,19 @@ retained chain is valid and reusable).
     current installation, ECID check. `--plan` on the real bundle lists 16 steps, sends nothing. Tests +3; 180 pass.
   - These bundles use today's captured ticket; after the planned erase-restore they must be rebuilt after a new
     `capture` (new ApTicket and Preboot hash).
+
+- 2026-11-30 (session 4): **n66map CHRG check + reboot-failure analysis (phone-free).**
+  - n66map: decoded DeviceTree.n66map from the 15.8.8 IPSW: usb-device `function-usb_500_100` =
+    <0x95 /device-tree/dock, 'CHRG'>, identical to n66ap (only `phy-interface` differs). Mirroring NB4
+    `keep_chrg_lookup` to n66map is correct; that open item is closed.
+  - Reboot suspect: NB1 (upstream D) edit at 0xfffffff006c5a8a8 in AppleARMWatchdogTimer. The original code is
+    `getProperty("no-pmu") ? skip : waitForMatching("IOPMU") → store at +0x130, read "info-has_phra" → +0x138`; NB1
+    forces the skip (the iPhone 7 port had no bound PMU then). On n66 a PMU is bound (NT1 AppleD2255PMU, `pmu,d2255`),
+    so the watchdog never learns about it. Plausible cause for "software reboot leaves the phone off USB" (restart
+    or reset may depend on the PMU link), **not proven**. NB1's second watchdog edit forces the `wdt=-1` path, which
+    our boot args request anyway. The DT restart core (/arm-io/wdt functions, /defaults panic-reset-type) is the same
+    on phone and iPad.
+  - Prepared, **not enabled**: stage D option `keep_pmu_lookup` (skips only that edit, keeps a context check). Next
+    with the phone: (1) baseline: software `reboot` from the *stock* 15.8.8 SSHRD; (2) if that returns to iOS, build
+    a one-variable kernel with NB1 `keep_pmu_lookup` and test boot + reboot. Risk: waitForMatching("IOPMU") could
+    stall boot if the transplanted D2255 doesn't match as IOPMU; RAM-only, so recoverable. 181 tests pass.

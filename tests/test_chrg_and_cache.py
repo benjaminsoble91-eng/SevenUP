@@ -22,8 +22,17 @@ class ChrgOptionTests(unittest.TestCase):
     def test_options_are_validated(self):
         with self.assertRaisesRegex(PortError, 'Unknown stage G options'):
             kernel_base.dock_and_color(type('E', (), {'k': None})(), {'bogus': True})
+        with self.assertRaisesRegex(PortError, 'Unknown stage D options'):
+            kernel_base.watchdog_usb(type('E', (), {'k': None})(), {'keep_chrg_lookup': True})
         with self.assertRaisesRegex(PortError, 'takes no options'):
             kernel_base._apply('E', b'', None, None, {'keep_chrg_lookup': True})
+
+    def test_watchdog_pmu_experiment_is_not_enabled_by_default(self):
+        for target in ('n66ap-20B82', 'n66map-20B82'):
+            stages = json.loads((ROOT / f'profiles/targets/{target}/kernel-stages.json').read_text())['stages']
+            nb1 = next(s for s in stages if s['id'] == 'NB1')
+            self.assertEqual(nb1['base'], 'D')
+            self.assertNotIn('options', nb1, target)
 
 
 class RecipeKeyTests(unittest.TestCase):
