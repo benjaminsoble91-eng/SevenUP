@@ -2128,3 +2128,15 @@ Not built yet; nothing about NT7 has run on the phone.
   firmware for this platform`; bluetoothd restarts. The iPad 16.1 rootfs lacks chmod/rm/mkdir (only cat df ls ps sh
   sleep in /bin); an ldid-signed helper copied to /private/var/tmp via tar was killed (SIGKILL, signature), while the
   codesign-signed backboardd runs, so helpers for the full system should be signed like system_patches does.
+- 2026-11-30 (session 6): **Wi-Fi firmware not loading: ROOT CAUSE = DriverKit image verification; skippable by a
+  boot-arg.** CoreCapture saved "BCMWLAN Core DK FW Loading Failed~pinotnoir" captures on Data
+  (/private/var/logs/CrashReporter/CoreCapture/WiFi, copied to docs/diagnostics/fullboot-16.1-first-run/corecapture-wifi/).
+  Driver log: chip/module identified correctly (s=C5, M=BLMA m=5.3 V=u; PCIe 14e4:43a3 rev 8 enumerated on
+  pci-bridge1, link up), requested files exist, then `canSkipVerification: internal:1, sip:0, embedded:0,
+  wlan.factory[0x0], allow:0, skipVerification:0` → `driverKitProcessPlatformConfig: Image verification, rv:-536870165
+  (0xE00002EB kIOReturnAborted)` → "PlatformConfig.plist validation failed"; the firmware image map fails the same way
+  (`prepareImageMap … rv:-536870165`). So our re-sealed/added files (WL3 dext: pinotnoir PlatformConfig copied from
+  figaroa, C5 allowlist edits) don't pass image verification. Dext RE (`AppleBCMWLANCore::canSkipVerification`,
+  0x1000cb238): if `AppleBCMWLAN_isDevFusedOrCSRInternal()` (true here: "internal:1"), skip = boot-arg
+  `ioimageloader.debug.csr-access` (1 byte) OR (`wlan.factory` & 1). Proposed fix (needs OK): add
+  `ioimageloader.debug.csr-access=1` to `system_boot_args` (full system; the panic-hold variant derives from it).
