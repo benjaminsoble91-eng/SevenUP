@@ -2095,3 +2095,13 @@ Not built yet; nothing about NT7 has run on the phone.
   (0x100043680): `Placement` nil → cbz at 0x1000436c4, or intValue ≠ 1 → b.ne at 0x1000436d4 → log "ignoring …" → `b
   0x1000438b8` → return nil; else NeedsHostState → Discrete/HostState proximity wrapper → initWithIOHIDService:.
   Live log saved: `docs/diagnostics/fullboot-16.1-first-run/syslog-boot2-nt4placement.txt`.
+- 2026-11-30 (session 6): **`install backboardd-proximity-patch` built (user approved; not yet on the phone).**
+  `src/iphone7_port/system_patches.py`: original `usr/libexec/backboardd` from the install image (root.dmg, read-only;
+  sha256 636a605a… = the phone's copy), NOP at 0x436c4 (cbz x0, "Placement" missing) and 0x436d4 (b.ne, Placement ≠ 1),
+  both original words checked; re-signed on the Mac with `codesign -f -s - -i com.apple.backboardd --entitlements <original>
+  --generate-entitlement-der --pagesize 4096` → same signature shape as Apple's (CodeDirectory v20400, size 9165, adhoc,
+  276+7 hashes), entitlements identical (72 keys), `codesign --verify` OK. Patched sha256 3d52c230…; besides the 8 bytes
+  only the __LINKEDIT/LC_CODE_SIGNATURE size fields differ (signature blob ~18 KB smaller). Install (from the 16.1 SSHRD,
+  verify_target): file must be the original or already this patch; original kept as `backboardd.sevenup-orig`; staged
+  upload + chmod 755/chown 0:0 + mv; installed hash verified; typed `PATCH BACKBOARDD-PROXIMITY`.
+  `install backboardd-proximity-restore` puts the original back. 239 tests pass.

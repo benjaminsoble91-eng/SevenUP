@@ -100,7 +100,7 @@ def parser():
     commands.add_parser('prepare-install', help='Prepare root.dmg, both Cryptex archives and rootfs fixes from firmware and captured stock files; no phone action')
     commands.add_parser('prepare-rootfs-patches', aliases=['import-rootfs-patches'], help='Reconstruct rootfs fixes from bundled recipes, IPSWs and captured stock files; no phone action')
     install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
-    install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system', 'system-role-placeholder'], default='all')
+    install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system', 'system-role-placeholder', 'backboardd-proximity-patch', 'backboardd-proximity-restore'], default='all')
     install.add_argument('--port', type=int, default=2222)
     install.add_argument('--existing-forward', action='store_true')
     install.add_argument('--without-ssh', action='store_true', help='Do not install the optional full-system SSH server')
@@ -241,6 +241,12 @@ def main(argv=None):
                 ssh = InstallSSH(project, args.port)
                 with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
                     reclaim_stock_system(project, ssh, verify_media(project))
+                return 0
+            if args.step in ('backboardd-proximity-patch', 'backboardd-proximity-restore'):
+                from .system_patches import install as install_system_patch
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    install_system_patch(project, ssh, 'backboardd-proximity', restore=args.step.endswith('restore'))
                 return 0
             if args.step == 'system-role-placeholder':
                 ssh = InstallSSH(project, args.port)
