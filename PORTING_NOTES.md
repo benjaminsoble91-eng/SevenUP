@@ -2149,3 +2149,8 @@ Not built yet; nothing about NT7 has run on the phone.
   7.64.133.15 (r936348) FWID 01-b2abcc1"`; no new "FW Loading Failed" CoreCapture.
 - 2026-11-30 (session 6): **Wi-Fi WORKS on 16.1:** the user sees Wi-Fi networks listed in setup ("Choose a Wi-Fi
   Network") after the image-verification skip boot-arg. Next: join a network / activation, then Bluetooth firmware.
+- 2026-11-30 (session 6): **🎉🎉 iOS 16.1 HOME SCREEN ON THE iPHONE 6s PLUS.** The user completed setup (Wi-Fi joined,
+  Apple ID skipped) and reached the home screen. Working: boot (tethered, `boot ios16 --panic-hold`), SEP + keybag +
+  Data protection, display/backboardd (proximity patch), touch, Wi-Fi (image-verification skip boot-arg), charging.
+  Open: Bluetooth (firmware missing for this platform), then audio, Touch ID, cellular, camera, sensors. Passcode
+  status: ask the user (project rule says never set one; user was weighing testing it).

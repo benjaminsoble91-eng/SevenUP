@@ -28,7 +28,11 @@ Single source of truth for *where the project is now* and *what's left*. Chronol
 - **Software reboot works** from a ramdisk (the earlier "off USB" was USB Restricted Mode — press Home + unlock).
 - **iOS 16.1 is INSTALLED** on disk1s8 (rootfs + Cryptexes + patches + Preboot + full-system SSH, finalized).
 
-## UPDATE 2026-11-30 (session 6, later): iOS 16.1 BOOTS TO THE "HELLO" SCREEN
+## UPDATE 2026-11-30 (session 6, end): iOS 16.1 REACHES THE HOME SCREEN (setup completed, Wi-Fi works)
+
+Wi-Fi: `ioimageloader.debug.csr-access=1` in system_boot_args lets the Wi-Fi dext skip image verification (FirmwareLoaded = Yes).
+
+## Earlier the same day: iOS 16.1 BOOTS TO THE "HELLO" SCREEN
 
 Fixes in order: SEP needs xART writable (diagnosed via panic-reboot boot args + screen video + RE); the full boot
 needs a role-1 System volume for the boot container (`install system-role-placeholder`, empty `SevenUPSystem` at
