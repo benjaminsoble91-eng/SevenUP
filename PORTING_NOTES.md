@@ -2115,3 +2115,16 @@ Not built yet; nothing about NT7 has run on the phone.
   → SEP + keybag → Data → SpringBoard; backboardd patched to accept the touch-integrated prox sensor without
   `Placement`. Not yet tested: touch input, Home button, setup flow (Safety rule: never set a passcode on a ported
   system), activation, sound, Touch ID.
+- 2026-11-30 (session 6): **Setup flow: touch works; Wi-Fi list empty; Bluetooth firmware missing.** The user tapped
+  through Hello → language/region → "Choose a Wi-Fi Network" (status bar: time, charging battery, cellular
+  "Searching"). So touch input (NT4 personality + MultitouchHID) works on 16.1. Wi-Fi: the DriverKit driver
+  (com.apple.bcmwlan, AppleBCMWLANCore) is running and identifies the chip, but **`FirmwareLoaded = No`**;
+  RequestedFiles = C-4350__s-C5/{pinotnoir.trx, pinotnoir.txcb, pinotnoir.clmb, P-pinotnoir_M-BLMA_V-u__m-5.3.txt},
+  and **all four exist** in /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4350__s-C5/
+  (our WL3 dext). wifid: "getifaddrs nInterfaces[20], count[0]" (no 802.11 interface usable). Cause not yet known
+  (allowlist hash, file access from the dext sandbox, or PCIe/chip bring-up); the dext logs via CoreCapture, not
+  syslog (`ioreg-bcmwlan.txt`, `syslog-wifi-bt-setup.txt` in docs/diagnostics/fullboot-16.1-first-run/). Bluetooth:
+  `bluetoothd: marconi-bt: Unable to match bluetooth service in device tree`, `BlueTool: chip = (null) … Error - no
+  firmware for this platform`; bluetoothd restarts. The iPad 16.1 rootfs lacks chmod/rm/mkdir (only cat df ls ps sh
+  sleep in /bin); an ldid-signed helper copied to /private/var/tmp via tar was killed (SIGKILL, signature), while the
+  codesign-signed backboardd runs, so helpers for the full system should be signed like system_patches does.
