@@ -325,6 +325,7 @@ def reclaim_stock_system(project, ssh, media):
 
 
 SYSTEM_PLACEHOLDER = 'SevenUPSystem'
+SYSTEM_ROLE_LETTER = 's'    # newfs_apfs role letter for APFS role 0x1 (System)
 # APFS may place a System-role volume in the free stock System slot (fs index 0 = disk1s1) or append it (disk1s9).
 SYSTEM_PLACEHOLDER_SLOTS = (1, 9)
 
@@ -376,14 +377,16 @@ def system_role_placeholder(project, ssh):
     else:
         tool = delete_tool(ssh)
         ssh.script('[ -x /sbin/newfs_apfs ]\n')
-        say(f'CREATE: empty APFS volume {SYSTEM_PLACEHOLDER} with role S (System) in container {info["uuid"]}; '
+        say(f'CREATE: empty APFS volume {SYSTEM_PLACEHOLDER} with role 1 (System) in container {info["uuid"]}; '
             'expected at disk1s1 (the free stock System slot) or disk1s9. Nothing else changes.', 'warning')
         confirm_action('Create an empty volume with the System role so iOS can find its boot container. '
                        'disk1s2-disk1s8 (including Data, xART, Preboot and the installed 16.1 system) are not touched; '
                        'deleting this one empty volume undoes it.', 'CREATE SYSTEM PLACEHOLDER')
         require(inspect(ssh) == info, 'APFS layout changed during confirmation. Run the command again.')
         unmount_container(ssh)
-        ssh.run(f'/sbin/newfs_apfs -A -o role=S -v {SYSTEM_PLACEHOLDER} /dev/disk0s1', timeout=180)
+        # Role letters are lowercase in this newfs_apfs (decoded 2026-11-30): s=0x1 System, r=0x4 Recovery (Xystem),
+        # d=0x40 Data, b=0x10 Preboot, x=0x100 xART. Uppercase S is 0x1c0 (refused: "not supported in container").
+        ssh.run(f'/sbin/newfs_apfs -A -o role={SYSTEM_ROLE_LETTER} -v {SYSTEM_PLACEHOLDER} /dev/disk0s1', timeout=180)
         created = inspect(ssh)
         new = set(created['volumes']) - set(info['volumes'])
         require(created['uuid'] == info['uuid'] and len(new) == 1 and set(info['volumes']) <= set(created['volumes']),

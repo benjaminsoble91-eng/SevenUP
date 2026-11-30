@@ -486,6 +486,13 @@ class SystemPlaceholderTests(unittest.TestCase):
         with self.assertRaises(PortError):
             placeholder_plan(self.project(volume_uuid='SOMETHING-ELSE'), self.info())
 
+    def test_uses_the_lowercase_system_role_letter(self):
+        from iphone7_port import install
+        self.assertEqual(install.SYSTEM_ROLE_LETTER, 's')
+        source = (Path(__file__).resolve().parents[1] / 'src/iphone7_port/install.py').read_text()
+        self.assertIn("-o role={SYSTEM_ROLE_LETTER}", source)
+        self.assertNotIn("role=S ", source)
+
     def test_cli_offers_the_step(self):
         source = (Path(__file__).resolve().parents[1] / 'src/iphone7_port/cli.py').read_text()
         self.assertIn("'system-role-placeholder'", source)

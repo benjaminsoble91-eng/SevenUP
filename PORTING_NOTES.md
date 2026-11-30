@@ -2016,3 +2016,10 @@ Not built yet; nothing about NT7 has run on the phone.
   out with the wrong name/role or slot, the step deletes that new empty volume again and stops. Idempotent ('present').
   A later rootfs reinstall deletes volumes >= disk1s8 (so a disk1s9 placeholder too); run the step again afterwards.
   228 tests pass. Not yet run on the phone.
+- 2026-11-30 (session 6): First `install system-role-placeholder` run: **newfs_apfs refused, nothing changed** (layout
+  re-read, identical). Kernel: "apfs_is_volume_role_allowed: Volume role 0x1c0 is not supported in container",
+  "apfs_newfs failed with error 45". `role=S` is not System in this newfs_apfs. Decoded its role-letter parser
+  (16.1 /sbin/newfs_apfs, jump table at 0x10004d560): lowercase letters: **s=0x1 System**, u=0x2, r=0x4 (Recovery;
+  explains Xystem's role 4), v=0x8, b=0x10 Preboot, i=0x20, d=0x40 Data, a=0x80 Baseband, p=0xc0 Update, x=0x100 xART,
+  h=0x140 Hardware, k=0x180, S=0x1c0, n=0x200, e=0x240, y=0x300, L=0x2c0, D/0 special. Fixed to `role=s`
+  (SYSTEM_ROLE_LETTER, pinned by a test).
