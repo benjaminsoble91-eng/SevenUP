@@ -18,7 +18,8 @@ struct DFUGuideView: View {
     /// Locked in when Start is pressed: the phone drops off USB while the buttons are held, so the live state
     /// can't be trusted mid-countdown.
     @State private var locked: DFUTiming?
-    var timing: DFUTiming { locked ?? DFUTiming.for(model.device) }
+    @State private var override: DFUTiming?          // the user's one-click correction, if the guess was wrong
+    var timing: DFUTiming { locked ?? override ?? model.dfuTiming }
 
     var phases: [Phase] {
         [
@@ -53,13 +54,27 @@ struct DFUGuideView: View {
                             }
                         } else {
                             Text("Ready when you are").font(.title.weight(.bold))
-                            Text("Takes about \(timing.total) seconds\(model.device == .recovery ? " (longer from Recovery mode)" : ""). The screen stays black in DFU mode, and the guide stops by itself once the Mac sees it.")
+                            Text("Takes about \(timing.total) seconds. The screen stays black in DFU mode, and the guide stops by itself once the Mac sees it.")
                                 .foregroundStyle(.secondary)
+                            if phaseIndex == nil {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "timer").foregroundStyle(.secondary)
+                                    Text(timing.isRecovery ? "Timing for a phone in Recovery or frozen" : "Timing for a phone in normal iOS")
+                                        .foregroundStyle(.secondary)
+                                    Button(timing.isRecovery ? "It's in normal iOS" : "It's in Recovery or frozen") {
+                                        override = timing.isRecovery ? .fromNormal : .fromRecovery
+                                    }
+                                    .buttonStyle(.link)
+                                }
+                                .font(.callout)
+                            }
                         }
-                        HStack {
-                            Button(phaseIndex == nil ? "Start" : "Restart", action: start)
-                                .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.large)
-                            if phaseIndex != nil { Button("Cancel", action: stop).controlSize(.large) }
+                        if !model.device.isReady {          // nothing to start once DFU is detected
+                            HStack {
+                                Button(phaseIndex == nil ? "Start" : "Restart", action: start)
+                                    .buttonStyle(.borderedProminent).tint(Theme.accent).controlSize(.large)
+                                if phaseIndex != nil { Button("Cancel", action: stop).controlSize(.large) }
+                            }
                         }
                     }
                     Spacer(minLength: 0)
@@ -96,7 +111,7 @@ struct DFUGuideView: View {
 
     func start() {
         stop()
-        locked = DFUTiming.for(model.device)
+        locked = override ?? model.dfuTiming
         enter(0)
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             Task { @MainActor in tick() }

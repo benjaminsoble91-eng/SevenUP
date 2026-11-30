@@ -79,7 +79,7 @@ struct WaitingForDFUCard: View {
                 }
             }
         }
-        .onAppear { timing = DFUTiming.for(model.device) }
+        .onAppear { timing = model.dfuTiming }
     }
 
     func step(_ n: Int, _ text: LocalizedStringKey) -> some View {

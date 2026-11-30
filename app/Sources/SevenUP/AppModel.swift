@@ -15,7 +15,38 @@ final class AppModel: ObservableObject {
     @Published var prompt: EnginePrompt?
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
-    @Published var problems: [String] = []    // startup check; empty = all good (nothing shown)          // Boot pressed before DFU: boots by itself once DFU shows up
+    @Published var problems: [String] = []
+    /// The last state the phone was seen in (not .none). When it vanishes (frozen after a boot, or mid-DFU), this
+    /// still tells which DFU timing fits.
+    @Published var lastSeen: DeviceState = AppModel.storedLastSeen() {
+        didSet { UserDefaults.standard.set(AppModel.key(lastSeen), forKey: "lastSeenDevice") }
+    }
+
+    /// Kept across launches: open the app while the phone is frozen and it still knows where it was.
+    private static func key(_ state: DeviceState) -> String {
+        switch state {
+        case .recovery: return "recovery"
+        case .dfu, .booting: return "dfu"
+        case .normal: return "normal"
+        case .none: return "none"
+        }
+    }
+
+    private static func storedLastSeen() -> DeviceState {
+        switch UserDefaults.standard.string(forKey: "lastSeenDevice") {
+        case "recovery": return .recovery
+        case "dfu": return .dfu
+        case "normal": return .normal(name: "iPhone", version: "")
+        default: return .none
+        }
+    }
+    /// The DFU timing for the phone as it is now: live state if visible, else the last state seen.
+    var dfuTiming: DFUTiming {
+        switch device == .none ? lastSeen : device {
+        case .recovery, .dfu, .booting: return .fromRecovery   // frozen after our boot or in Recovery
+        default: return .fromNormal
+        }
+    }    // startup check; empty = all good (nothing shown)          // Boot pressed before DFU: boots by itself once DFU shows up
     private var attestationsAccepted = false
     private var promptReply: CheckedContinuation<String?, Never>?
 
@@ -89,6 +120,7 @@ final class AppModel: ObservableObject {
         guard !busy else { return }
         let state = await backend.deviceState()
         if state != device { device = state }
+        if state != .none && AppModel.key(state) != AppModel.key(lastSeen) { lastSeen = state }
         if bootArmed && state == .dfu {          // one press: the boot starts by itself when DFU appears
             bootArmed = false
             append("DFU detected. Booting \(target.name).", .success)

@@ -180,10 +180,7 @@ struct DFUTiming {
     static let fromNormal = DFUTiming(holdBoth: 8, holdHome: 8)
     static let fromRecovery = DFUTiming(holdBoth: 10, holdHome: 15)
 
-    static func `for`(_ device: DeviceState) -> DFUTiming {
-        if case .recovery = device { return fromRecovery }
-        return fromNormal
-    }
+    var isRecovery: Bool { holdHome == DFUTiming.fromRecovery.holdHome }
 
     var summary: String { "hold Side + Home \(holdBoth) s, then only Home \(holdHome) s" }
     var total: Int { DFUTiming.getReady + holdBoth + holdHome }
