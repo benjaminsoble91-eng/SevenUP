@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "scope": "N66 15.8.8 AppleCS35L19Amp -> A9 iPad 5 16.1; derived by tools/derive_cs35l19_profile.py",
+ "scope": "N66 15.8.8 AppleCS35L19Amp -> A9 iPad 5 16.1; derived by tools/derive_cs35l19_profile.py 20H392: target side carried by tools/rechain_bindings.py (see rechain).",
  "donor": "com.apple.driver.AppleCS35L19Amp",
  "slot": "com.apple.driver.AppleCS42L81Audio",
  "class": "AppleCS35L19Amp",
@@ -12,7 +12,7 @@
   "donor": "0xfffffff006ed59a8",
   "donor_slots": 360,
   "parent15": "0xfffffff006e5a568",
-  "parent16": "0xfffffff006dd8870",
+  "parent16": "0xfffffff006dcffb0",
   "parent16_slots": 360
  },
  "kalloc": {
@@ -3170,192 +3170,192 @@
   }
  ],
  "bindings": {
-  "0xfffffff005b2e608": "0xfffffff005a52224",
-  "0xfffffff005def5c8": "0xfffffff005ced5c8",
-  "0xfffffff005def7b4": "0xfffffff005ced7b4",
-  "0xfffffff005def7bc": "0xfffffff005ced7bc",
-  "0xfffffff005e035b8": "0xfffffff005d015b8",
-  "0xfffffff00609a258": "0xfffffff005e1e608",
-  "0xfffffff00609f558": "0xfffffff005e235b4",
-  "0xfffffff00609f65c": "0xfffffff005e236b8",
-  "0xfffffff00609f6a0": "0xfffffff005e236fc",
-  "0xfffffff00609f6f8": "0xfffffff005e23754",
-  "0xfffffff00609fb6c": "0xfffffff005e23bc8",
-  "0xfffffff00609fd3c": "0xfffffff005e23d98",
-  "0xfffffff00609ff34": "0xfffffff005e23f90",
-  "0xfffffff00609ffb8": "0xfffffff005e24014",
-  "0xfffffff00609ffe8": "0xfffffff005e24044",
-  "0xfffffff0060a00e0": "0xfffffff005e2413c",
-  "0xfffffff0060a00ec": "0xfffffff005e24148",
-  "0xfffffff0060a04ec": "0xfffffff005e24548",
-  "0xfffffff0060a0648": "0xfffffff005e246a4",
-  "0xfffffff0060a07cc": "0xfffffff005e24828",
-  "0xfffffff0060a0950": "0xfffffff005e249ac",
-  "0xfffffff0060a09bc": "0xfffffff005e24a18",
-  "0xfffffff0060a0a44": "0xfffffff005e24aa0",
-  "0xfffffff0060a0ad8": "0xfffffff005e24b34",
-  "0xfffffff0060a0b6c": "0xfffffff005e24bc8",
-  "0xfffffff0060a0b80": "0xfffffff005e24bdc",
-  "0xfffffff0060a0ba8": "0xfffffff005e24c04",
-  "0xfffffff0060a0d5c": "0xfffffff005e24db8",
-  "0xfffffff0060a3ab0": "0xfffffff005e27b1c",
-  "0xfffffff0060a40a8": "0xfffffff005e28114",
-  "0xfffffff0060a4fb4": "0xfffffff005e29038",
-  "0xfffffff0060a5180": "0xfffffff005e29204",
-  "0xfffffff0060a5300": "0xfffffff005e29380",
-  "0xfffffff0060a5308": "0xfffffff005e29388",
-  "0xfffffff0060a5318": "0xfffffff005e29398",
-  "0xfffffff0060a5320": "0xfffffff005e293a0",
-  "0xfffffff0060a5510": "0xfffffff005e29590",
-  "0xfffffff0060a5580": "0xfffffff005e29600",
-  "0xfffffff0060a5588": "0xfffffff005e29608",
-  "0xfffffff0060a5590": "0xfffffff005e29610",
-  "0xfffffff0060a563c": "0xfffffff005e296bc",
-  "0xfffffff0060a5668": "0xfffffff005e296e8",
-  "0xfffffff0060a5804": "0xfffffff005e29884",
-  "0xfffffff0060a5858": "0xfffffff005e298d8",
-  "0xfffffff0060a594c": "0xfffffff005e299cc",
-  "0xfffffff0060a5a68": "0xfffffff005e29ae8",
-  "0xfffffff0060a5b74": "0xfffffff005e29bf4",
-  "0xfffffff0060a5fdc": "0xfffffff005e2a05c",
-  "0xfffffff0060a670c": "0xfffffff005e2a78c",
-  "0xfffffff0060a6880": "0xfffffff005e2a900",
-  "0xfffffff0060a6964": "0xfffffff005e2a9e4",
-  "0xfffffff0060a69b4": "0xfffffff005e2aa34",
-  "0xfffffff0060a6a7c": "0xfffffff005e2aafc",
-  "0xfffffff0060a6aa8": "0xfffffff005e2ab28",
-  "0xfffffff0060a6ad4": "0xfffffff005e2ab54",
-  "0xfffffff0060a6c34": "0xfffffff005e2acb4",
-  "0xfffffff0060a6cd0": "0xfffffff005e2ad50",
-  "0xfffffff0060a6e80": "0xfffffff005e2af00",
-  "0xfffffff0060a6f8c": "0xfffffff005e2b00c",
-  "0xfffffff0060a6fdc": "0xfffffff005e2b05c",
-  "0xfffffff0060a7024": "0xfffffff005e2b0a4",
-  "0xfffffff0060a70c8": "0xfffffff005e2b148",
-  "0xfffffff0060a713c": "0xfffffff005e2b1bc",
-  "0xfffffff0060a7158": "0xfffffff005e2b1d8",
-  "0xfffffff0060a71fc": "0xfffffff005e2b27c",
-  "0xfffffff0060a7214": "0xfffffff005e2b294",
-  "0xfffffff0060a7298": "0xfffffff005e2b318",
-  "0xfffffff0060a72a4": "0xfffffff005e2b324",
-  "0xfffffff0060a72b4": "0xfffffff005e2b334",
-  "0xfffffff0060a7524": "0xfffffff005e2b59c",
-  "0xfffffff0060a752c": "0xfffffff005e2b5a4",
-  "0xfffffff0060a7534": "0xfffffff005e2b5ac",
-  "0xfffffff0060a75fc": "0xfffffff005e2b674",
-  "0xfffffff0060a76c8": "0xfffffff005e2b740",
-  "0xfffffff0060a76d8": "0xfffffff005e2b750",
-  "0xfffffff0060a78a4": "0xfffffff005e2b91c",
-  "0xfffffff0060a83e4": "0xfffffff005e2c494",
-  "0xfffffff0060a83ec": "0xfffffff005e2c49c",
-  "0xfffffff0060a83fc": "0xfffffff005e2c4ac",
-  "0xfffffff0060a8404": "0xfffffff005e2c4b4",
-  "0xfffffff0060a840c": "0xfffffff005e2c4bc",
-  "0xfffffff0060a856c": "0xfffffff005e2c624",
-  "0xfffffff0060a85d4": "0xfffffff005e2c68c",
-  "0xfffffff0060a8a44": "0xfffffff005e2cafc",
-  "0xfffffff0060a8c94": "0xfffffff005e2cd50",
-  "0xfffffff0060a8c9c": "0xfffffff005e2cd58",
-  "0xfffffff0060a8d08": "0xfffffff005e2cdc4",
-  "0xfffffff0060a8de0": "0xfffffff005e2ce9c",
-  "0xfffffff0060a8de8": "0xfffffff005e2cea4",
-  "0xfffffff0060a8df0": "0xfffffff005e2ceac",
-  "0xfffffff0060a8e1c": "0xfffffff005e2ced8",
-  "0xfffffff0060a8e58": "0xfffffff005e2cf14",
-  "0xfffffff0060a8efc": "0xfffffff005e2cfb8",
-  "0xfffffff0060a8f0c": "0xfffffff005e2cfc8",
-  "0xfffffff0060a8f1c": "0xfffffff005e2cfd8",
-  "0xfffffff0060a8f5c": "0xfffffff005e2d018",
-  "0xfffffff0060a8fa4": "0xfffffff005e2d060",
-  "0xfffffff0060a8fec": "0xfffffff005e2d0a8",
-  "0xfffffff0060a906c": "0xfffffff005e2d128",
-  "0xfffffff0060a9094": "0xfffffff005e2d150",
-  "0xfffffff0060a91d8": "0xfffffff005e2d294",
-  "0xfffffff0060a93ac": "0xfffffff005e2d468",
-  "0xfffffff0060a9474": "0xfffffff005e2d530",
-  "0xfffffff0060a951c": "0xfffffff005e2d5d8",
-  "0xfffffff0060a9788": "0xfffffff005e2d844",
-  "0xfffffff0060a987c": "0xfffffff005e2d958",
-  "0xfffffff0060a98d8": "0xfffffff005e2d9b4",
-  "0xfffffff0060a9934": "0xfffffff005e2da10",
-  "0xfffffff0060a9938": "0xfffffff005e2da14",
-  "0xfffffff0060a99a4": "0xfffffff005e2da80",
-  "0xfffffff0060a99ac": "0xfffffff005e2da88",
-  "0xfffffff0060a9a18": "0xfffffff005e2daf4",
-  "0xfffffff0060a9a84": "0xfffffff005e2db60",
-  "0xfffffff0060a9a8c": "0xfffffff005e2db68",
-  "0xfffffff0060a9adc": "0xfffffff005e2dbb8",
-  "0xfffffff0060a9b3c": "0xfffffff005e2dc18",
-  "0xfffffff0060a9b40": "0xfffffff005e2dc1c",
-  "0xfffffff0060a9ba0": "0xfffffff005e2dc7c",
-  "0xfffffff0060a9ba4": "0xfffffff005e2dc80",
-  "0xfffffff0060a9bf4": "0xfffffff005e2dcd0",
-  "0xfffffff0060a9bfc": "0xfffffff005e2dcd8",
-  "0xfffffff0060a9c4c": "0xfffffff005e2dd28",
-  "0xfffffff0060a9c5c": "0xfffffff005e2dd38",
-  "0xfffffff0060a9c64": "0xfffffff005e2dd40",
-  "0xfffffff0060a9cc4": "0xfffffff005e2dda0",
-  "0xfffffff0060a9d3c": "0xfffffff005e2de18",
-  "0xfffffff0060a9d4c": "0xfffffff005e2de28",
-  "0xfffffff0060a9d54": "0xfffffff005e2de30",
-  "0xfffffff0060a9d5c": "0xfffffff005e2de38",
-  "0xfffffff0060a9d68": "0xfffffff005e2de44",
-  "0xfffffff0060a9e64": "0xfffffff005e2df40",
-  "0xfffffff0060aa03c": "0xfffffff005e2e118",
-  "0xfffffff0060aa0e8": "0xfffffff005e2e1c4",
-  "0xfffffff0060aa394": "0xfffffff005e2e520",
-  "0xfffffff0060aa4c0": "0xfffffff005e2e64c",
-  "0xfffffff0060aa598": "0xfffffff005e2e724",
-  "0xfffffff0060aa604": "0xfffffff005e2e790",
-  "0xfffffff0060aa6a0": "0xfffffff005e2e82c",
-  "0xfffffff0060aa73c": "0xfffffff005e2e8c8",
-  "0xfffffff0060aa744": "0xfffffff005e2e8d0",
-  "0xfffffff0060aa74c": "0xfffffff005e2e8d8",
-  "0xfffffff0060aa764": "0xfffffff005e2e8f0",
-  "0xfffffff0060aa868": "0xfffffff005e2e9f4",
-  "0xfffffff0060aab14": "0xfffffff005e2eca0",
-  "0xfffffff0060aab9c": "0xfffffff005e2ed28",
-  "0xfffffff0060aabac": "0xfffffff005e2ed38",
-  "0xfffffff0060aac34": "0xfffffff005e2edc0",
-  "0xfffffff0060aacb0": "0xfffffff005e2ee3c",
-  "0xfffffff0060aad18": "0xfffffff005e2eea4",
-  "0xfffffff0060aad20": "0xfffffff005e2eeac",
-  "0xfffffff0060aaeb0": "0xfffffff005e2f034",
-  "0xfffffff0060ab034": "0xfffffff005e2f1b8",
-  "0xfffffff0060ab160": "0xfffffff005e2f2e4",
-  "0xfffffff0060ab168": "0xfffffff005e2f2ec",
-  "0xfffffff0060ab464": "0xfffffff005e2f5e0",
-  "0xfffffff0060ab6d4": "0xfffffff005e2f850",
-  "0xfffffff0060ab914": "0xfffffff005e2fa90",
-  "0xfffffff0060abaa4": "0xfffffff005e2fc20",
-  "0xfffffff0060abac4": "0xfffffff005e2fc40",
-  "0xfffffff0060abb30": "0xfffffff005e2fcac",
-  "0xfffffff0060abc14": "0xfffffff005e2fd90",
-  "0xfffffff0060abc2c": "0xfffffff005e2fda8",
-  "0xfffffff0060abc84": "0xfffffff005e2fe00",
-  "0xfffffff0060abcf8": "0xfffffff005e2fe74",
-  "0xfffffff0060abd44": "0xfffffff005e2fec0",
-  "0xfffffff0060abdb8": "0xfffffff005e2ff34",
-  "0xfffffff0060abe00": "0xfffffff005e2ff7c",
-  "0xfffffff0060abe04": "0xfffffff005e2ff80",
-  "0xfffffff0060abe08": "0xfffffff005e2ff84",
-  "0xfffffff0060abe0c": "0xfffffff005e2ff88",
-  "0xfffffff0060abe14": "0xfffffff005e2ff90",
-  "0xfffffff0060abf10": "0xfffffff005e3008c",
-  "0xfffffff0060abf8c": "0xfffffff005e30108",
-  "0xfffffff0060abf98": "0xfffffff005e30114",
-  "0xfffffff0060abffc": "0xfffffff005e30178",
-  "0xfffffff0060ac078": "0xfffffff005e301f4",
-  "0xfffffff0060ac168": "0xfffffff005e302e4",
-  "0xfffffff0060adeb4": "0xfffffff005e32440",
-  "0xfffffff0060aded4": "0xfffffff00779b254",
-  "0xfffffff0060adf4c": "0xfffffff005e324d8",
-  "0xfffffff0060b7b20": "0xfffffff005e3c0e0",
-  "0xfffffff0060b7c60": "0xfffffff005e3c220",
-  "0xfffffff0060b7c68": "0xfffffff005e3c228",
-  "0xfffffff0060b7cbc": "0xfffffff005e3c27c",
-  "0xfffffff006e5a568": "0xfffffff006dd8870",
-  "0xfffffff0079fc9d0": "0xfffffff007aaaad0"
+  "0xfffffff005b2e608": "0xfffffff0059b7238",
+  "0xfffffff005def5c8": "0xfffffff005c655c8",
+  "0xfffffff005def7b4": "0xfffffff005c657b4",
+  "0xfffffff005def7bc": "0xfffffff005c657bc",
+  "0xfffffff005e035b8": "0xfffffff005c795b8",
+  "0xfffffff00609a258": "0xfffffff005d995d4",
+  "0xfffffff00609f558": "0xfffffff005d9e5b0",
+  "0xfffffff00609f65c": "0xfffffff005d9e6b4",
+  "0xfffffff00609f6a0": "0xfffffff005d9e6f8",
+  "0xfffffff00609f6f8": "0xfffffff005d9e750",
+  "0xfffffff00609fb6c": "0xfffffff005d9ebc4",
+  "0xfffffff00609fd3c": "0xfffffff005d9ed94",
+  "0xfffffff00609ff34": "0xfffffff005d9ef8c",
+  "0xfffffff00609ffb8": "0xfffffff005d9f010",
+  "0xfffffff00609ffe8": "0xfffffff005d9f040",
+  "0xfffffff0060a00e0": "0xfffffff005d9f138",
+  "0xfffffff0060a00ec": "0xfffffff005d9f144",
+  "0xfffffff0060a04ec": "0xfffffff005d9f544",
+  "0xfffffff0060a0648": "0xfffffff005d9f6a0",
+  "0xfffffff0060a07cc": "0xfffffff005d9f824",
+  "0xfffffff0060a0950": "0xfffffff005d9f9a8",
+  "0xfffffff0060a09bc": "0xfffffff005d9fa14",
+  "0xfffffff0060a0a44": "0xfffffff005d9fa9c",
+  "0xfffffff0060a0ad8": "0xfffffff005d9fb30",
+  "0xfffffff0060a0b6c": "0xfffffff005d9fbc4",
+  "0xfffffff0060a0b80": "0xfffffff005d9fbd8",
+  "0xfffffff0060a0ba8": "0xfffffff005d9fc00",
+  "0xfffffff0060a0d5c": "0xfffffff005d9fdb4",
+  "0xfffffff0060a3ab0": "0xfffffff005da2b00",
+  "0xfffffff0060a40a8": "0xfffffff005da30f8",
+  "0xfffffff0060a4fb4": "0xfffffff005da401c",
+  "0xfffffff0060a5180": "0xfffffff005da41e8",
+  "0xfffffff0060a5300": "0xfffffff005da4364",
+  "0xfffffff0060a5308": "0xfffffff005da436c",
+  "0xfffffff0060a5318": "0xfffffff005da437c",
+  "0xfffffff0060a5320": "0xfffffff005da4384",
+  "0xfffffff0060a5510": "0xfffffff005da4574",
+  "0xfffffff0060a5580": "0xfffffff005da45e4",
+  "0xfffffff0060a5588": "0xfffffff005da45ec",
+  "0xfffffff0060a5590": "0xfffffff005da45f4",
+  "0xfffffff0060a563c": "0xfffffff005da46a0",
+  "0xfffffff0060a5668": "0xfffffff005da46cc",
+  "0xfffffff0060a5804": "0xfffffff005da4868",
+  "0xfffffff0060a5858": "0xfffffff005da48bc",
+  "0xfffffff0060a594c": "0xfffffff005da49b0",
+  "0xfffffff0060a5a68": "0xfffffff005da4acc",
+  "0xfffffff0060a5b74": "0xfffffff005da4bd8",
+  "0xfffffff0060a5fdc": "0xfffffff005da5040",
+  "0xfffffff0060a670c": "0xfffffff005da5770",
+  "0xfffffff0060a6880": "0xfffffff005da58e4",
+  "0xfffffff0060a6964": "0xfffffff005da59c8",
+  "0xfffffff0060a69b4": "0xfffffff005da5a18",
+  "0xfffffff0060a6a7c": "0xfffffff005da5ae0",
+  "0xfffffff0060a6aa8": "0xfffffff005da5b0c",
+  "0xfffffff0060a6ad4": "0xfffffff005da5b38",
+  "0xfffffff0060a6c34": "0xfffffff005da5c94",
+  "0xfffffff0060a6cd0": "0xfffffff005da5d30",
+  "0xfffffff0060a6e80": "0xfffffff005da5ee0",
+  "0xfffffff0060a6f8c": "0xfffffff005da5fec",
+  "0xfffffff0060a6fdc": "0xfffffff005da603c",
+  "0xfffffff0060a7024": "0xfffffff005da6084",
+  "0xfffffff0060a70c8": "0xfffffff005da6128",
+  "0xfffffff0060a713c": "0xfffffff005da619c",
+  "0xfffffff0060a7158": "0xfffffff005da61b8",
+  "0xfffffff0060a71fc": "0xfffffff005da625c",
+  "0xfffffff0060a7214": "0xfffffff005da6274",
+  "0xfffffff0060a7298": "0xfffffff005da62f8",
+  "0xfffffff0060a72a4": "0xfffffff005da6304",
+  "0xfffffff0060a72b4": "0xfffffff005da6314",
+  "0xfffffff0060a7524": "0xfffffff005da657c",
+  "0xfffffff0060a752c": "0xfffffff005da6584",
+  "0xfffffff0060a7534": "0xfffffff005da658c",
+  "0xfffffff0060a75fc": "0xfffffff005da6654",
+  "0xfffffff0060a76c8": "0xfffffff005da6720",
+  "0xfffffff0060a76d8": "0xfffffff005da6730",
+  "0xfffffff0060a78a4": "0xfffffff005da68fc",
+  "0xfffffff0060a83e4": "0xfffffff005da7474",
+  "0xfffffff0060a83ec": "0xfffffff005da747c",
+  "0xfffffff0060a83fc": "0xfffffff005da748c",
+  "0xfffffff0060a8404": "0xfffffff005da7494",
+  "0xfffffff0060a840c": "0xfffffff005da749c",
+  "0xfffffff0060a856c": "0xfffffff005da7604",
+  "0xfffffff0060a85d4": "0xfffffff005da766c",
+  "0xfffffff0060a8a44": "0xfffffff005da7adc",
+  "0xfffffff0060a8c94": "0xfffffff005da7d30",
+  "0xfffffff0060a8c9c": "0xfffffff005da7d38",
+  "0xfffffff0060a8d08": "0xfffffff005da7da4",
+  "0xfffffff0060a8de0": "0xfffffff005da7e7c",
+  "0xfffffff0060a8de8": "0xfffffff005da7e84",
+  "0xfffffff0060a8df0": "0xfffffff005da7e8c",
+  "0xfffffff0060a8e1c": "0xfffffff005da7eb8",
+  "0xfffffff0060a8e58": "0xfffffff005da7ef4",
+  "0xfffffff0060a8efc": "0xfffffff005da7f98",
+  "0xfffffff0060a8f0c": "0xfffffff005da7fa8",
+  "0xfffffff0060a8f1c": "0xfffffff005da7fb8",
+  "0xfffffff0060a8f5c": "0xfffffff005da7ff8",
+  "0xfffffff0060a8fa4": "0xfffffff005da8040",
+  "0xfffffff0060a8fec": "0xfffffff005da8088",
+  "0xfffffff0060a906c": "0xfffffff005da8108",
+  "0xfffffff0060a9094": "0xfffffff005da8130",
+  "0xfffffff0060a91d8": "0xfffffff005da8274",
+  "0xfffffff0060a93ac": "0xfffffff005da8448",
+  "0xfffffff0060a9474": "0xfffffff005da8510",
+  "0xfffffff0060a951c": "0xfffffff005da85b8",
+  "0xfffffff0060a9788": "0xfffffff005da8824",
+  "0xfffffff0060a987c": "0xfffffff005da8938",
+  "0xfffffff0060a98d8": "0xfffffff005da8994",
+  "0xfffffff0060a9934": "0xfffffff005da89f0",
+  "0xfffffff0060a9938": "0xfffffff005da89f4",
+  "0xfffffff0060a99a4": "0xfffffff005da8a60",
+  "0xfffffff0060a99ac": "0xfffffff005da8a68",
+  "0xfffffff0060a9a18": "0xfffffff005da8ad4",
+  "0xfffffff0060a9a84": "0xfffffff005da8b40",
+  "0xfffffff0060a9a8c": "0xfffffff005da8b48",
+  "0xfffffff0060a9adc": "0xfffffff005da8b98",
+  "0xfffffff0060a9b3c": "0xfffffff005da8bf8",
+  "0xfffffff0060a9b40": "0xfffffff005da8bfc",
+  "0xfffffff0060a9ba0": "0xfffffff005da8c5c",
+  "0xfffffff0060a9ba4": "0xfffffff005da8c60",
+  "0xfffffff0060a9bf4": "0xfffffff005da8cb0",
+  "0xfffffff0060a9bfc": "0xfffffff005da8cb8",
+  "0xfffffff0060a9c4c": "0xfffffff005da8d08",
+  "0xfffffff0060a9c5c": "0xfffffff005da8d18",
+  "0xfffffff0060a9c64": "0xfffffff005da8d20",
+  "0xfffffff0060a9cc4": "0xfffffff005da8d80",
+  "0xfffffff0060a9d3c": "0xfffffff005da8df8",
+  "0xfffffff0060a9d4c": "0xfffffff005da8e08",
+  "0xfffffff0060a9d54": "0xfffffff005da8e10",
+  "0xfffffff0060a9d5c": "0xfffffff005da8e18",
+  "0xfffffff0060a9d68": "0xfffffff005da8e24",
+  "0xfffffff0060a9e64": "0xfffffff005da8f20",
+  "0xfffffff0060aa03c": "0xfffffff005da90f8",
+  "0xfffffff0060aa0e8": "0xfffffff005da91a4",
+  "0xfffffff0060aa394": "0xfffffff005da9500",
+  "0xfffffff0060aa4c0": "0xfffffff005da962c",
+  "0xfffffff0060aa598": "0xfffffff005da9704",
+  "0xfffffff0060aa604": "0xfffffff005da9770",
+  "0xfffffff0060aa6a0": "0xfffffff005da980c",
+  "0xfffffff0060aa73c": "0xfffffff005da98a8",
+  "0xfffffff0060aa744": "0xfffffff005da98b0",
+  "0xfffffff0060aa74c": "0xfffffff005da98b8",
+  "0xfffffff0060aa764": "0xfffffff005da98d0",
+  "0xfffffff0060aa868": "0xfffffff005da99d4",
+  "0xfffffff0060aab14": "0xfffffff005da9c80",
+  "0xfffffff0060aab9c": "0xfffffff005da9d08",
+  "0xfffffff0060aabac": "0xfffffff005da9d18",
+  "0xfffffff0060aac34": "0xfffffff005da9da0",
+  "0xfffffff0060aacb0": "0xfffffff005da9e1c",
+  "0xfffffff0060aad18": "0xfffffff005da9e84",
+  "0xfffffff0060aad20": "0xfffffff005da9e8c",
+  "0xfffffff0060aaeb0": "0xfffffff005daa014",
+  "0xfffffff0060ab034": "0xfffffff005daa198",
+  "0xfffffff0060ab160": "0xfffffff005daa2c4",
+  "0xfffffff0060ab168": "0xfffffff005daa2cc",
+  "0xfffffff0060ab464": "0xfffffff005daa5c0",
+  "0xfffffff0060ab6d4": "0xfffffff005daa824",
+  "0xfffffff0060ab914": "0xfffffff005daaa64",
+  "0xfffffff0060abaa4": "0xfffffff005daabf4",
+  "0xfffffff0060abac4": "0xfffffff005daac10",
+  "0xfffffff0060abb30": "0xfffffff005daac78",
+  "0xfffffff0060abc14": "0xfffffff005daad5c",
+  "0xfffffff0060abc2c": "0xfffffff005daad74",
+  "0xfffffff0060abc84": "0xfffffff005daadcc",
+  "0xfffffff0060abcf8": "0xfffffff005daae40",
+  "0xfffffff0060abd44": "0xfffffff005daae8c",
+  "0xfffffff0060abdb8": "0xfffffff005daaf00",
+  "0xfffffff0060abe00": "0xfffffff005daaf48",
+  "0xfffffff0060abe04": "0xfffffff005daaf4c",
+  "0xfffffff0060abe08": "0xfffffff005daaf50",
+  "0xfffffff0060abe0c": "0xfffffff005daaf54",
+  "0xfffffff0060abe14": "0xfffffff005daaf5c",
+  "0xfffffff0060abf10": "0xfffffff005dab058",
+  "0xfffffff0060abf8c": "0xfffffff005dab0d4",
+  "0xfffffff0060abf98": "0xfffffff005dab0e0",
+  "0xfffffff0060abffc": "0xfffffff005dab144",
+  "0xfffffff0060ac078": "0xfffffff005dab1c0",
+  "0xfffffff0060ac168": "0xfffffff005dab2b0",
+  "0xfffffff0060adeb4": "0xfffffff005dad40c",
+  "0xfffffff0060aded4": "0xfffffff00774a8ec",
+  "0xfffffff0060adf4c": "0xfffffff005dad4a4",
+  "0xfffffff0060b7b20": "0xfffffff005db7098",
+  "0xfffffff0060b7c60": "0xfffffff005db71d8",
+  "0xfffffff0060b7c68": "0xfffffff005db71e0",
+  "0xfffffff0060b7cbc": "0xfffffff005db7234",
+  "0xfffffff006e5a568": "0xfffffff006dcffb0",
+  "0xfffffff0079fc9d0": "0xfffffff007a5bd10"
  },
  "binding_rules": {
   "0xfffffff005b2e608": "chain:unique",
@@ -3551,7 +3551,7 @@
    "size": 1592,
    "decoder_private": [
     "0xfffffff005e04468",
-    "0xfffffff005d02468"
+    "0xfffffff005c7a468"
    ],
    "why": "CS codec config decoder; 16.1 dropped cases (cloned exactly like NT6/MC1)"
   },
@@ -3574,5 +3574,760 @@
   "private_targets": 188,
   "bindings": 186,
   "clones": 2
- }
+ },
+ "rechain": {
+  "0xfffffff005a52224": {
+   "new": "0xfffffff0059b7238",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005ced5c8": {
+   "new": "0xfffffff005c655c8",
+   "how": "code: only candidate whose 3 mapped references agree"
+  },
+  "0xfffffff005ced7b4": {
+   "new": "0xfffffff005c657b4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005ced7bc": {
+   "new": "0xfffffff005c657bc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005d015b8": {
+   "new": "0xfffffff005c795b8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005d02468": {
+   "new": "0xfffffff005c7a468",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e1e608": {
+   "new": "0xfffffff005d995d4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e235b4": {
+   "new": "0xfffffff005d9e5b0",
+   "how": "by reference: re-found references in com.apple.driver.AppleEmbeddedAudio agree (1 in the old build)"
+  },
+  "0xfffffff005e236b8": {
+   "new": "0xfffffff005d9e6b4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e236fc": {
+   "new": "0xfffffff005d9e6f8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e23754": {
+   "new": "0xfffffff005d9e750",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e23bc8": {
+   "new": "0xfffffff005d9ebc4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e23d98": {
+   "new": "0xfffffff005d9ed94",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e23f90": {
+   "new": "0xfffffff005d9ef8c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24014": {
+   "new": "0xfffffff005d9f010",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24044": {
+   "new": "0xfffffff005d9f040",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2413c": {
+   "new": "0xfffffff005d9f138",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24148": {
+   "new": "0xfffffff005d9f144",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24548": {
+   "new": "0xfffffff005d9f544",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e246a4": {
+   "new": "0xfffffff005d9f6a0",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24828": {
+   "new": "0xfffffff005d9f824",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e249ac": {
+   "new": "0xfffffff005d9f9a8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24a18": {
+   "new": "0xfffffff005d9fa14",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24aa0": {
+   "new": "0xfffffff005d9fa9c",
+   "how": "code: 2 masked candidates; neighbour shift -0x85004 on both sides picks one"
+  },
+  "0xfffffff005e24b34": {
+   "new": "0xfffffff005d9fb30",
+   "how": "code: 2 masked candidates; neighbour shift -0x85004 on both sides picks one"
+  },
+  "0xfffffff005e24bc8": {
+   "new": "0xfffffff005d9fbc4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24bdc": {
+   "new": "0xfffffff005d9fbd8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24c04": {
+   "new": "0xfffffff005d9fc00",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e24db8": {
+   "new": "0xfffffff005d9fdb4",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff005e27b1c": {
+   "new": "0xfffffff005da2b00",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e28114": {
+   "new": "0xfffffff005da30f8",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff005e29038": {
+   "new": "0xfffffff005da401c",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29204": {
+   "new": "0xfffffff005da41e8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29380": {
+   "new": "0xfffffff005da4364",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29388": {
+   "new": "0xfffffff005da436c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29398": {
+   "new": "0xfffffff005da437c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e293a0": {
+   "new": "0xfffffff005da4384",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29590": {
+   "new": "0xfffffff005da4574",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29600": {
+   "new": "0xfffffff005da45e4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29608": {
+   "new": "0xfffffff005da45ec",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29610": {
+   "new": "0xfffffff005da45f4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e296bc": {
+   "new": "0xfffffff005da46a0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e296e8": {
+   "new": "0xfffffff005da46cc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29884": {
+   "new": "0xfffffff005da4868",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e298d8": {
+   "new": "0xfffffff005da48bc",
+   "how": "recompiled: the method in the same structure-verified pointer slot"
+  },
+  "0xfffffff005e299cc": {
+   "new": "0xfffffff005da49b0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29ae8": {
+   "new": "0xfffffff005da4acc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e29bf4": {
+   "new": "0xfffffff005da4bd8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2a05c": {
+   "new": "0xfffffff005da5040",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2a78c": {
+   "new": "0xfffffff005da5770",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2a900": {
+   "new": "0xfffffff005da58e4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2a9e4": {
+   "new": "0xfffffff005da59c8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2aa34": {
+   "new": "0xfffffff005da5a18",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2aafc": {
+   "new": "0xfffffff005da5ae0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ab28": {
+   "new": "0xfffffff005da5b0c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ab54": {
+   "new": "0xfffffff005da5b38",
+   "how": "code: unique masked match, 9 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2acb4": {
+   "new": "0xfffffff005da5c94",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ad50": {
+   "new": "0xfffffff005da5d30",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2af00": {
+   "new": "0xfffffff005da5ee0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b00c": {
+   "new": "0xfffffff005da5fec",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b05c": {
+   "new": "0xfffffff005da603c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b0a4": {
+   "new": "0xfffffff005da6084",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b148": {
+   "new": "0xfffffff005da6128",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b1bc": {
+   "new": "0xfffffff005da619c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b1d8": {
+   "new": "0xfffffff005da61b8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b27c": {
+   "new": "0xfffffff005da625c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b294": {
+   "new": "0xfffffff005da6274",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b318": {
+   "new": "0xfffffff005da62f8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b324": {
+   "new": "0xfffffff005da6304",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b334": {
+   "new": "0xfffffff005da6314",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b59c": {
+   "new": "0xfffffff005da657c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b5a4": {
+   "new": "0xfffffff005da6584",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b5ac": {
+   "new": "0xfffffff005da658c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b674": {
+   "new": "0xfffffff005da6654",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b740": {
+   "new": "0xfffffff005da6720",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b750": {
+   "new": "0xfffffff005da6730",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2b91c": {
+   "new": "0xfffffff005da68fc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2c494": {
+   "new": "0xfffffff005da7474",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2c49c": {
+   "new": "0xfffffff005da747c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2c4ac": {
+   "new": "0xfffffff005da748c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2c4b4": {
+   "new": "0xfffffff005da7494",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2c4bc": {
+   "new": "0xfffffff005da749c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2c624": {
+   "new": "0xfffffff005da7604",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2c68c": {
+   "new": "0xfffffff005da766c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cafc": {
+   "new": "0xfffffff005da7adc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cd50": {
+   "new": "0xfffffff005da7d30",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cd58": {
+   "new": "0xfffffff005da7d38",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cdc4": {
+   "new": "0xfffffff005da7da4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ce9c": {
+   "new": "0xfffffff005da7e7c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cea4": {
+   "new": "0xfffffff005da7e84",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ceac": {
+   "new": "0xfffffff005da7e8c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ced8": {
+   "new": "0xfffffff005da7eb8",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cf14": {
+   "new": "0xfffffff005da7ef4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cfb8": {
+   "new": "0xfffffff005da7f98",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cfc8": {
+   "new": "0xfffffff005da7fa8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2cfd8": {
+   "new": "0xfffffff005da7fb8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d018": {
+   "new": "0xfffffff005da7ff8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d060": {
+   "new": "0xfffffff005da8040",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d0a8": {
+   "new": "0xfffffff005da8088",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d128": {
+   "new": "0xfffffff005da8108",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d150": {
+   "new": "0xfffffff005da8130",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d294": {
+   "new": "0xfffffff005da8274",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d468": {
+   "new": "0xfffffff005da8448",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d530": {
+   "new": "0xfffffff005da8510",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d5d8": {
+   "new": "0xfffffff005da85b8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d844": {
+   "new": "0xfffffff005da8824",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d958": {
+   "new": "0xfffffff005da8938",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2d9b4": {
+   "new": "0xfffffff005da8994",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2da10": {
+   "new": "0xfffffff005da89f0",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2da14": {
+   "new": "0xfffffff005da89f4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2da80": {
+   "new": "0xfffffff005da8a60",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2da88": {
+   "new": "0xfffffff005da8a68",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2daf4": {
+   "new": "0xfffffff005da8ad4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2db60": {
+   "new": "0xfffffff005da8b40",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2db68": {
+   "new": "0xfffffff005da8b48",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dbb8": {
+   "new": "0xfffffff005da8b98",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dc18": {
+   "new": "0xfffffff005da8bf8",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dc1c": {
+   "new": "0xfffffff005da8bfc",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dc7c": {
+   "new": "0xfffffff005da8c5c",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dc80": {
+   "new": "0xfffffff005da8c60",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dcd0": {
+   "new": "0xfffffff005da8cb0",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dcd8": {
+   "new": "0xfffffff005da8cb8",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dd28": {
+   "new": "0xfffffff005da8d08",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dd38": {
+   "new": "0xfffffff005da8d18",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dd40": {
+   "new": "0xfffffff005da8d20",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2dda0": {
+   "new": "0xfffffff005da8d80",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2de18": {
+   "new": "0xfffffff005da8df8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2de28": {
+   "new": "0xfffffff005da8e08",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2de30": {
+   "new": "0xfffffff005da8e10",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2de38": {
+   "new": "0xfffffff005da8e18",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2de44": {
+   "new": "0xfffffff005da8e24",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2df40": {
+   "new": "0xfffffff005da8f20",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e118": {
+   "new": "0xfffffff005da90f8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e1c4": {
+   "new": "0xfffffff005da91a4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e520": {
+   "new": "0xfffffff005da9500",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e64c": {
+   "new": "0xfffffff005da962c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e724": {
+   "new": "0xfffffff005da9704",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e790": {
+   "new": "0xfffffff005da9770",
+   "how": "code: 2 masked candidates; neighbour shift -0x85020 on both sides picks one"
+  },
+  "0xfffffff005e2e82c": {
+   "new": "0xfffffff005da980c",
+   "how": "code: 2 masked candidates; neighbour shift -0x85020 on both sides picks one"
+  },
+  "0xfffffff005e2e8c8": {
+   "new": "0xfffffff005da98a8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e8d0": {
+   "new": "0xfffffff005da98b0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e8d8": {
+   "new": "0xfffffff005da98b8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e8f0": {
+   "new": "0xfffffff005da98d0",
+   "how": "code: unique masked match, 9 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2e9f4": {
+   "new": "0xfffffff005da99d4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2eca0": {
+   "new": "0xfffffff005da9c80",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ed28": {
+   "new": "0xfffffff005da9d08",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ed38": {
+   "new": "0xfffffff005da9d18",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2edc0": {
+   "new": "0xfffffff005da9da0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ee3c": {
+   "new": "0xfffffff005da9e1c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2eea4": {
+   "new": "0xfffffff005da9e84",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2eeac": {
+   "new": "0xfffffff005da9e8c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2f034": {
+   "new": "0xfffffff005daa014",
+   "how": "code: unique masked match, 9 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2f1b8": {
+   "new": "0xfffffff005daa198",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2f2e4": {
+   "new": "0xfffffff005daa2c4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2f2ec": {
+   "new": "0xfffffff005daa2cc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2f5e0": {
+   "new": "0xfffffff005daa5c0",
+   "how": "code: unique masked match, 9 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2f850": {
+   "new": "0xfffffff005daa824",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2fa90": {
+   "new": "0xfffffff005daaa64",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2fc20": {
+   "new": "0xfffffff005daabf4",
+   "how": "recompiled: the method in the same structure-verified pointer slot"
+  },
+  "0xfffffff005e2fc40": {
+   "new": "0xfffffff005daac10",
+   "how": "recompiled: the method in the same structure-verified pointer slot"
+  },
+  "0xfffffff005e2fcac": {
+   "new": "0xfffffff005daac78",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2fd90": {
+   "new": "0xfffffff005daad5c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2fda8": {
+   "new": "0xfffffff005daad74",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2fe00": {
+   "new": "0xfffffff005daadcc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2fe74": {
+   "new": "0xfffffff005daae40",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2fec0": {
+   "new": "0xfffffff005daae8c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ff34": {
+   "new": "0xfffffff005daaf00",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ff7c": {
+   "new": "0xfffffff005daaf48",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ff80": {
+   "new": "0xfffffff005daaf4c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ff84": {
+   "new": "0xfffffff005daaf50",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ff88": {
+   "new": "0xfffffff005daaf54",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e2ff90": {
+   "new": "0xfffffff005daaf5c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e3008c": {
+   "new": "0xfffffff005dab058",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e30108": {
+   "new": "0xfffffff005dab0d4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e30114": {
+   "new": "0xfffffff005dab0e0",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e30178": {
+   "new": "0xfffffff005dab144",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e301f4": {
+   "new": "0xfffffff005dab1c0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e302e4": {
+   "new": "0xfffffff005dab2b0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e32440": {
+   "new": "0xfffffff005dad40c",
+   "how": "code: 8 masked candidates; neighbour shift -0x85034 on both sides picks one"
+  },
+  "0xfffffff005e324d8": {
+   "new": "0xfffffff005dad4a4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e3c0e0": {
+   "new": "0xfffffff005db7098",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005e3c220": {
+   "new": "0xfffffff005db71d8",
+   "how": "code: run of 2 adjacent targets matched as one 2-instruction block between mapped neighbours"
+  },
+  "0xfffffff005e3c228": {
+   "new": "0xfffffff005db71e0",
+   "how": "code: run of 2 adjacent targets matched as one 2-instruction block between mapped neighbours"
+  },
+  "0xfffffff005e3c27c": {
+   "new": "0xfffffff005db7234",
+   "how": "code: unique masked match, 9 instructions (same instruction bytes)"
+  },
+  "0xfffffff006dd8870": {
+   "new": "0xfffffff006dcffb0",
+   "how": "data: same offset in com.apple.driver.AppleEmbeddedAudio __DATA_CONST (equal size)"
+  },
+  "0xfffffff00779b254": {
+   "new": "0xfffffff00774a8ec",
+   "how": "symbol: __ZN9IOServiceD2Ev"
+  },
+  "0xfffffff007aaaad0": {
+   "new": "0xfffffff007a5bd10",
+   "how": "data: same offset in com.apple.driver.AppleEmbeddedAudio __DATA (equal size)"
+  }
+ },
+ "rechain_review": [
+  "0xfffffff005e298d8",
+  "0xfffffff005e2fc20",
+  "0xfffffff005e2fc40"
+ ]
 }

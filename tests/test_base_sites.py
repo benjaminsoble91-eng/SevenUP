@@ -55,3 +55,25 @@ class Chained20H392Tests(unittest.TestCase):
     def test_20b82_records_no_original_bytes(self):
         sites, offsets, original = kernel_base.load_sites(Project(ROOT, 'n66ap-20B82'))
         self.assertEqual(original, {})
+
+
+class Rechained20H392ProfileTests(unittest.TestCase):
+    def test_every_rechained_profile_is_complete(self):
+        import json
+        for name in ('d2255-bindings.json', 'sn2400-bindings.json', 'cs42l71-abi.json', 'cs35l19-abi.json'):
+            new = json.loads((ROOT / 'profiles/targets/n66ap-20H392' / name).read_text())
+            old = json.loads((ROOT / 'profiles/targets/n66ap-20B82' / name).read_text())
+            self.assertEqual(new.get('rechain_unmapped', []), [], name)
+            self.assertEqual(set(new['bindings']), set(old['bindings']), name)          # donor side unchanged
+            self.assertNotIn(None, new['bindings'].values(), name)
+            for a, b in old['bindings'].items():                                       # every target re-found
+                self.assertEqual(new['bindings'][a], new['rechain'][b]['new'], name)
+
+    def test_donor_side_config_unchanged(self):
+        import json
+        old = json.loads((ROOT / 'profiles/targets/n66ap-20B82/cs42l71-abi.json').read_text())['config']
+        new = json.loads((ROOT / 'profiles/targets/n66ap-20H392/cs42l71-abi.json').read_text())['config']
+        for key in ('audio_vtable', 'decoder', 'materializations', 'trace_start', 'trace_handle_start'):
+            self.assertEqual(old[key], new[key], key)
+        self.assertEqual(old['extra_private'][0], new['extra_private'][0])
+        self.assertEqual(old['decoder_private'][0], new['decoder_private'][0])

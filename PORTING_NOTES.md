@@ -1547,3 +1547,29 @@ Not built yet; nothing about NT7 has run on the phone.
   command) and records the proof per key. Self-check: 16.1 → 16.1 reproduces the verified map exactly with no
   recorded bytes. 16.7.16 NB1–NB6 built UNVERIFIED (NB6 cc2e5970...), same edit counts per stage as 16.1.
   AppleFirmwareUpdate site at file offset 0x11f99b4. 191 tests pass. Next: NT1–NT7 bindings for 20H392.
+- 2026-11-30 (session 4): **16.7.16: the whole kernel chain builds — NB1–NB6 and NT1–NT7 (NT7 a3c9874d...).**
+  UNVERIFIED, never booted. Driver layout: all 27 AppleEmbeddedAudio classes keep their instance sizes and all
+  50 EA vtables keep their slot counts 16.1 → 16.7.16, so the 15.8.8 → 16.1 ABI translation (NT6/NT7 field and
+  slot patches) applies unchanged; only target addresses moved. AppleARMPlatform changed (SPICommand 168 → 192,
+  MemCacheController 712 → 904, new QuadSPI classes); neither CS driver imports anything SPI.
+  `tools/rechain_bindings.py` carries a profile's target side to a new build, strongest rule first: exact symbol;
+  unique masked match (17/33/9 instructions); data at the same offset only in an equal-size segment; agreement of
+  all re-found code references; structure anchor + identical word kinds (vtable slots, data members); pointer
+  slots; references-agree candidate; runs of identical helpers by order; first function of a kext; a run of
+  adjacent stubs as one block between mapped neighbours; function order between mapped neighbours. Self-run
+  16.1 → 16.1 is the exact identity; every mapped code target keeps its 4-instruction masked prologue.
+  Results: NT1 d2255 100/100, NT5 sn2400 20/20, NT6 cs42l71 759/759, NT7 cs35l19 187/187. **Review list
+  (`rechain_review` in each profile): 9 (NT6) + 3 (NT7) methods Apple recompiled; they are bound to the method in
+  the same structure-verified vtable slot (what a native caller dispatches to).**
+  NT1 config is now per target (`config` in d2255-bindings.json, whitelisted keys; 20B82 config unchanged):
+  callback target 0x…5f905a0 → 0x…5f14538 (the engine still requires the 7-instruction callback to be
+  byte-identical to the donor's: it is); D2365 fixups 944, slide offsets 351741, kexts 220, from the formula that
+  reproduces the 16.1 values (943 / 348841 / 221). NT1–NT7 all pass their engines' own checks.
+  **My mistake, caught by the engine:** NT6's `config.audio_vtable` is a *donor* address (prepare() applies it to
+  classes15); I first rechained it as target-side, which produced a bogus vtable-slot failure. Classified every
+  config value by owning kext: target-side = extra_private[1], decoder_private[1], the Libm literal (unique byte
+  match 0x…5c76bf8); donor-side unchanged. Tests guard this now. 193 tests pass.
+  NT7 independent check on 16.7.16: 315/315 patches, vtable 312/360 equal to the native parent, 49 into the driver,
+  0 empty, kalloc size 640 / 80 words — identical to the 16.1 result.
+  Still missing for a 16.7.16 boot: the full IPSW (iBSS/iBEC/DT/ramdisk/trustcache/rootfs: ~5.3 GB, Mac has 12 GB
+  free), packaging, an SSHRD bundle, SEP compatibility check, and the rootfs recipe for 20H392.

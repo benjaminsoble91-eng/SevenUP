@@ -31,5 +31,25 @@ CONFIG = {
 }
 
 
+# Values a newer target build may restate in its bindings profile ("config"), each re-derived and recorded by
+# tools/rechain_bindings.py / PORTING_NOTES (20H392): the target-side callback address and the target's own counts.
+TARGET_CONFIG = {'callback_target', 'removed_relocations', 'slide_offsets', 'kext_count'}
+
+
+def config_for(profile):
+    import json
+    from .core import require
+    data = json.loads(profile.read_text())
+    extra = data.get('config', {})
+    require(set(extra) <= TARGET_CONFIG, f'Unexpected NT1 config keys: {sorted(set(extra) - TARGET_CONFIG)}')
+    cfg = dict(CONFIG)
+    if 'callback_target' in extra:
+        cfg['callback'] = (CONFIG['callback'][0], int(extra['callback_target'], 16))
+    for key in TARGET_CONFIG - {'callback_target'}:
+        if key in extra:
+            cfg[key] = extra[key]
+    return cfg
+
+
 def apply(source, donor, profile, work):
-    return kernel_pmu.apply(source, donor, profile, work, CONFIG)
+    return kernel_pmu.apply(source, donor, profile, work, config_for(profile))
