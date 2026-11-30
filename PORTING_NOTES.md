@@ -1810,3 +1810,15 @@ Not built yet; nothing about NT7 has run on the phone.
   so a CoreAnalyticsHub ↔ SEP link is a hypothesis only (e.g. the SEP boot-time analytics report). Next: fresh boot,
   list every other IOResources entry first, CoreAnalyticsHub last (confirm 2/2 and clear the others).
   Log: `docs/diagnostics/ioreg-probe-ioresources-20261130.log`; list `tools/research/ioresources-entries.txt`.
+- 2026-11-30 (session 6): **CoreAnalyticsHub confirmed 2/2; AppleKeyStore blocks but does not freeze. ioreg opens a
+  user client on every entry it lists.** Fresh plain `boot-stock-sshrd`, every IOResources entry listed one at a time
+  (names only), CoreAnalyticsHub last. All listed cleanly, including AppleCredentialManager, AppleSSE,
+  AppleMesaResources, except: **AppleKeyStore**: the ioreg asking about it never returned (8+ min), yet the phone stayed
+  alive (new SSH sessions fine, on USB); **CoreAnalyticsHub**: froze the phone instantly (13:18:43), as before.
+  The kernel log explains the mechanism (`docs/diagnostics/msgbuf-keystore-block-stock-20261130.txt`): this ioreg
+  calls `IOServiceOpen` on each listed entry ("System Policy: ioreg deny iokit-open-user-client IOReportUserClient /
+  AUCUserClient / IOUSBMassStorageResourceUserClient", AppleSSEUserClient entitlement assert, "IOUserEthernet: ioreg is
+  not entitled"). So "listing" = asking the driver for a user client: CoreAnalyticsHub's open path freezes the SoC;
+  AppleKeyStore's waits (plausibly on the SEP, which never started on this ramdisk). Still open: whether SEP start
+  freezes through the same CoreAnalyticsHub path (16.1 lists CoreAnalyticsHub fine yet still hangs on SEP start).
+  Logs: `ioreg-probe-ioresources-confirm*-20261130.log`. `ioreg_probe.sh` now times out per entry (BLOCKED vs STALL).

@@ -175,3 +175,6 @@ Also found in the H2 run:
 - **The ioreg trigger is `CoreAnalyticsHub`** (stock kernel): a one-line, names-only listing of that single entry froze the
   phone; the entries before it were fine (1 direct + 2 consistent full dumps). The 16.1 kernel lists it fine, yet still
   hangs on SEP start, so whether the SEP hang goes through CoreAnalyticsHub is unproven.
+- Confirmed 2/2 on a fresh boot. Mechanism: this ioreg opens a user client on each entry it lists, so the trigger is
+  **CoreAnalyticsHub's user-client open path**, which freezes the SoC. AppleKeyStore's open just waits (no SEP running);
+  every other IOResources entry is fine.
