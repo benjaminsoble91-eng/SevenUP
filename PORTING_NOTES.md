@@ -1685,3 +1685,12 @@ Not built yet; nothing about NT7 has run on the phone.
   starting, not the ART manifest. Log: diagnostics/sep-load-hang-xart-20261130.log. Next (one variable): the stock
   15.8.8 kernel SSHRD with the captured SEP sent via rsepfirmware, then the same load. Hang there too = tethered
   SEP setup (iBEC/TZ0), not the 16.1 port; survives = 16.1-kernel-specific, diff the logs.
+- 2026-11-30 (session 4): **DECISIVE: the stock 15.8.8 kernel hangs the same way.** `boot-stock-sshrd --with-sep`
+  (new: stock SSHRD plus the captured SEP via rsepfirmware, same step order as the 16.1 SSHRD; xnu-8020, SSH up,
+  `sep-booted = No`). Then (stock names disk0s1s6 / disk0s1s3, both read-only) `seputil --gigalocker-init`
+  ("exists … completed") and `--load` from Preboot: seputil printed sepi/rsep digests and nonce, then within
+  20 s the phone was off USB and hung. **So the SEP hang is not the 16.1 port**: starting the SEP inside our checkm8
+  tethered boot (gaster pwn + patched iBSS/iBEC + rsepfirmware) hangs the AP on this A9 with Apple's matching
+  kernel too. This is likely what the yigitzra1n README calls "15.8.8 SEP incompatible", and why A9 tethered setups
+  use turdus_m3rula's SEP handling or go SEP-less. Options for the user: research turdus_m3rula's tethered SEP
+  bring-up (closed-source third-party tool), or SEP-less. The full-boot hang = iOS loading the SEP from Preboot.
