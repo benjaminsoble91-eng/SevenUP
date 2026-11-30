@@ -1386,3 +1386,31 @@ offsets ≤ 168 unchanged; **176 never seen (an 8-byte field removed in 16.1)**;
 Net −8 + 16 = +8 (440 → 448). **This corrects the earlier note above** ("no field-offset change in the root ...
 the 8 bytes come after them"): the root's tail did move, down by 8, and 16 new bytes sit between 344 and 352.
 So the family field map is: `<176 same; 176 removed; 184..344 −8; ≥352 +8` (subclass fields included).
+
+### NT7 (CS35L19) first full pass: 303 ABI rewrites + 181/188 bindings, cross-validated (2026-11-30, session 4)
+
+**Accesses** (`tools/research/nt7_access.py` on com.apple.driver.AppleCS35L19Amp, 15.8.8 N66 donor): one class
+vtable (360 slots) + its metaclass vtable (14); 52 methods from the vtable, plus 6 reviewed extra `this` entry
+points (`NT7_EXTRA_THIS_SEEDS`: C++ constructors 0x…e8038/e8078/e81c8/e822c and two unreferenced methods
+0x…e90b0/e9514). Constructors are recognised by `str <own vtable+16>, [xN]` (Apple ARM64 ctors return `this`).
+332 accesses: 177 field + 5 field-pair (ctor `stp`) + 150 virtual (8 GOT super-calls).
+- Every AppleEmbeddedAudio-family vtable in the parent kext grows by exactly +1 slot 15.8.8 → 16.1, others are
+  unchanged, so the root slot map applies to the I2C parents too.
+- Applying `fields: <176 same, 176 removed, 184..344 −8, ≥352 +8` and `slots: <180 same, 180..330 +3, 331–332
+  removed, ≥333 +1`: fields 170 +8 / 2 same; virtuals 89 +1 / 37 +3 / 15 same; super-calls 2 +1 / 5 +3 / 1 same
+  (pre-ctor-seed count: **303 rewrites**), **0 hits on the removed field or slots**. Plus the class size constant
+  `mov w3, #0x278` (632) in both metaclass ctors (0x…e8000, 0x…e8110) → 640.
+- Bounding misses: field-looking accesses ≥ 352 not recorded went 190 → 17 (address arithmetic excluded) → 6, all
+  explained: 4 are `[xN, #0x240]` loads of a CS35L19 __DATA global (not fields), 1 is slot 169 on another object
+  (unchanged band), and **1 needs a type check**: `ldr x8, [x8, #0x5e8]` (slot 189) at 0x…e964c on the object
+  returned by AppleEmbeddedAudio 0x…60a8e1c = `OSDynamicCast(AppleSecondaryAudioFunction, this->[0xe8]->getObject(sym))`.
+  AppleSecondaryAudioFunction is outside the EA family; every non-family vtable in that kext has the same slot
+  count in 16.1, so slot 189 is presumably unchanged. **Verify by hand.**
+**Bindings** (188 distinct private targets, 180 in AppleEmbeddedAudio code): resolved **181**: 139 where the
+vtable-slot route (15.8.8 EA vtable entry at slot s → 16.1 entry at slot_map(s)) and `tools/chain_map.py` agree
+(**0 disagreements**), 23 by the vtable route only (most of the old "28 with no counterpart"), 19 by chain_map only.
+Independent check: **130 resolved targets also appear in the codec's reviewed bindings, all 130 identical.**
+**7 unresolved:** 0x…60b6f10 (= the codec profile's `decoder`; reviewed 16.1 binding 0x…5e3b498, special
+handling in kernel_microphone), 0x…6e5a568 (EA __DATA_CONST), and 5 code targets with no counterpart:
+0x…60aded4, 0x…60b7cbc, 0x…60adeb4, 0x…60a8424 (AppleEmbeddedAudio), 0x…5def5c8 (AppleIISController).
+Working files: `work/targets/n66ap-20B82/research-nt7/`.

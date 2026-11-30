@@ -51,6 +51,7 @@ class Analyzer:
             self.code[ins.address] = ins
 
     vtables = {}
+    own_vtables = set()
 
     def discover_vtables(self, kext, known):
         """Tables in the kext's __DATA_CONST shaped like vtables: two zero words, then >= 3 code pointers.
@@ -95,7 +96,7 @@ class Analyzer:
         while work and steps < limit:
             pc, cls, this, vtab = work.pop()
             this, vtab = set(this), set(vtab)
-            pages, got_vtab = {}, {}
+            pages, got_vtab, addrs = {}, {}, {}
             while pc in self.code:
                 key = (pc, cls, frozenset(this), frozenset(vtab))
                 if key in seen:
@@ -110,6 +111,14 @@ class Analyzer:
                 if m == 'adrp' and ops and ops[0].type == ARM64_OP_REG:
                     pages[x(ins.reg_name(ops[0].reg))] = imm(ops[1])
                 new_got = {}
+                new_addr = {}
+                if m == 'add' and len(ops) == 3 and ops[2].type == ARM64_OP_IMM and ops[1].type == ARM64_OP_REG \
+                        and x(ins.reg_name(ops[1].reg)) in pages:
+                    new_addr[x(ins.reg_name(ops[0].reg))] = pages[x(ins.reg_name(ops[1].reg))] + ops[2].imm
+                # constructor signature: storing this kext's own class vtable (+16) into [xN] makes xN `this`
+                if m == 'str' and len(ops) == 2 and ops[1].type == ARM64_OP_MEM and ops[1].mem.disp == 0 \
+                        and x(ins.reg_name(ops[0].reg)) in addrs and addrs[x(ins.reg_name(ops[0].reg))] in self.own_vtables:
+                    set_this.add(x(ins.reg_name(ops[1].mem.base)))
                 if m == 'ldr' and len(ops) == 2 and ops[1].type == ARM64_OP_MEM and x(ins.reg_name(ops[1].mem.base)) in got_vtab \
                         and not ops[1].mem.index:
                     owner = got_vtab[x(ins.reg_name(ops[1].mem.base))]
@@ -190,10 +199,12 @@ class Analyzer:
                         if not (m == 'adrp'):
                             pages.pop(name, None)
                         got_vtab.pop(name, None)
+                        addrs.pop(name, None)
                 except Exception:
                     pass
                 this |= set_this; vtab |= set_vtab
                 got_vtab.update(new_got)
+                addrs.update(new_addr)
                 pc = nxt
         for row in out.values():
             row['classes'] = sorted(row['classes'])
@@ -210,6 +221,13 @@ def main():
         if info.get('vtable'):
             a.vtables[int(info['vtable'], 16)] = name
             a.vtables[int(info['vtable'], 16) + 16] = name
+    # parent kexts named on the command line: their vtable-shaped tables are super-call targets too
+    for parent in sys.argv[4:]:
+        pa = Analyzer(a.k, parent)
+        named = {int(v['vtable'], 16): n for n, v in every.items() if v.get('vtable')}
+        for base, t in pa.discover_vtables(parent, named).items():
+            label = t['name'] if not t['name'].startswith('vtable@') else parent.split('.')[-1] + ':' + t['name']
+            a.vtables.setdefault(base, label); a.vtables.setdefault(base + 16, label)
     known = {int(v['vtable'], 16): n for n, v in classes.items() if v.get('vtable')}
     tables = a.discover_vtables(kext, known)
     # every discovered table seeds the walk; profile classes keep their names
@@ -217,7 +235,13 @@ def main():
     for base, t in tables.items():
         if t['name'] not in seed_classes:
             seed_classes[t['name']] = {'vtable': hex(base), 'virtual_slots': t['slots']}
+    a.own_vtables = {base + 16 for base in tables}
     seeds = a.seeds(seed_classes)
+    # reviewed extra entry points with `this` in x0 (constructors and unreferenced methods), via env var
+    import os
+    main_class = next((n for n, v in classes.items()), None) or next(iter(t['name'] for t in tables.values() if t['slots'] > 14), 'main')
+    for value in filter(None, os.environ.get('NT7_EXTRA_THIS_SEEDS', '').split(',')):
+        seeds.append((int(value, 16), main_class))
     out, steps = a.walk(seeds)
     json.dump({'seeds': len(seeds), 'steps': steps, 'classes': sorted(classes),
                'tables': {hex(b): t for b, t in sorted(tables.items())}, 'visited': sorted(hex(v) for v in a.visited),
