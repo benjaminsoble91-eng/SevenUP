@@ -1505,3 +1505,11 @@ Not built yet; nothing about NT7 has run on the phone.
   likely all successful reboots into a locked, asleep phone, and NB1's watchdog edit and `wdt=-1` are **cleared**.
   Still unproven for the ported kernel specifically (that run wasn't checked with an unlock). Lesson: after a
   reboot, press Home and unlock before deciding the phone is gone. `--keep-watchdog` stays as a diagnostic.
+- 2026-11-30 (session 4): **NT7 BOOTS: speaker amp and Taptic driver attach on the ported 16.1 kernel.** Fresh DFU,
+  `boot ios16-sshrd` (NT7 kernel raw 59cc575b..., otherwise identical to the charging-fix bundle): SSH up,
+  xnu-8792.42.7 S8000 iPhone8,2. ioreg: **2 AppleCS35L19Amp instances**, `registered, matched, active`, one on
+  i2c1 `audio-speaker@40`, one on `audio-actuator@41`; both `CurrentPowerState = 1` (= MaxPowerState), so start()
+  and power-on completed. AppleCS42L71Audio (NT6 codec) still attached with its MikeyBus/Mikey children. Stable
+  across 4 polls 20:56–20:58, both amps still present. (No dmesg: the reused ramdisk predates the helper.) Actual
+  sound/haptics need the full system (no audio stack in the ramdisk). Then a software reboot was sent from the
+  ported ramdisk (result next entry).
