@@ -104,7 +104,7 @@ extension InstallStep {
         InstallStep(id: "build ios16 --replace", title: "Build boot bundle", detail: "Full-system boot files for disk1s8", needsPhone: false, stage: "build-ios16"),
         InstallStep(id: "confirm", title: "Confirm prerequisites", detail: "You type each confirmation (valid 24 h)", needsPhone: false, stage: "confirmation"),
         InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16.1 SSH ramdisk (RAM only)", needsPhone: true, stage: "boot-ios16-sshrd", repeatable: true),
-        InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume", needsPhone: true, stage: "install-preboot"),
+        InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume and stages the 16.1 Apple apps", needsPhone: true, stage: "install-preboot"),
         InstallStep(id: "install finalize", title: "Finalize", detail: "Disable the stock kernelcache (kept as .bak)", needsPhone: true, stage: "install-finalize"),
         InstallStep(id: "install system-role-placeholder", title: "System placeholder volume",
                     detail: "Empty System-role volume so iOS finds its boot container (only if the stock System was removed)",

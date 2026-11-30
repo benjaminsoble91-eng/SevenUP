@@ -2240,3 +2240,13 @@ Not built yet; nothing about NT7 has run on the phone.
   Next options: (a) replace bundles in place from the 16.1 SSHRD (no sandbox; bundle files are likely class D so
   writable before unlock), keeping container UUIDs, then reboot; (b) arm the migration and find a way for it to run
   after the first unlock.
+- 2026-11-30 (session 6): **Apple apps: fixed in the installer for everyone + one-time ramdisk repair.**
+  `install all` now runs `stage_system_apps` after the Cryptexes: mounts Data (disk1s2 → /mnt2) in the SSHRD and copies
+  the 16.1 rootfs's private/var/staged_system_apps/*.app into Data's staged_system_apps (owner 501:20). The first 16.1
+  boot's update migration (Data still says LastSystemVersion 19H422, and the installer requires no passcode) then
+  installs them, as a real update does, so a standard user has no extra step. Also runnable alone:
+  `install staged-apps`. Repair for phones already past their first boot (this one, passcode set):
+  `install replace-apple-apps` from the 16.1 SSHRD replaces each installed bundle in place (same container, app data
+  kept; owner 33:33), original moved to /mnt2/root/sevenup-app-backups, restored automatically if the copy fails.
+  `system-apps` stays as the no-passcode alternative. App: Research row "Repair Apple's apps" (ramdisk) / "Via update";
+  Install step text. Tests 253.

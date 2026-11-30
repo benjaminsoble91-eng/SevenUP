@@ -89,9 +89,10 @@ struct MaintenanceCard: View {
                     "Partial fix: the audio plug-in accepts the Taptic Engine again. Vibration itself is still being worked on.",
                     primary: ("Re-apply", "install virtualaudio-haptics-patch"),
                     secondary: ("Restore original", "install virtualaudio-haptics-restore"))
-                row("Update Apple's apps",
-                    "Tips, Stocks, Calendar, Weather, Notes, Mail… are still the iOS 15 builds and crash. Copies the 16.1 builds over; they install at the next reboot. Needs iOS 16.1 booted and unlocked (not the ramdisk).",
-                    primary: ("Update", "system-apps"), secondary: nil)
+                row("Repair Apple's apps",
+                    "Only for phones installed before this was fixed: Tips, Stocks, Calendar, Notes… still the iOS 15 builds and crash. From the ramdisk: swaps in the 16.1 builds (originals kept, app data untouched). Alternative without a passcode: \"Via update\" with iOS booted.",
+                    primary: ("Repair (ramdisk)", "install replace-apple-apps"),
+                    secondary: ("Via update", "system-apps"))
                 row("System placeholder volume",
                     "Empty System-role volume so iOS finds its boot container. Created once; nothing to undo day to day.",
                     primary: ("Check / create", "install system-role-placeholder"), secondary: nil)

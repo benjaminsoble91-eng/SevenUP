@@ -509,3 +509,43 @@ class FullIOSGuardTests(unittest.TestCase):
             verify_ramdisk(project, ssh)
         self.assertEqual(str(caught.exception), NOT_RAMDISK)
         ssh.script.assert_not_called()
+
+
+class StagedAppsScriptTests(unittest.TestCase):
+    def run_script(self, script):
+        import subprocess
+        script = script.replace('/usr/sbin/chown', ': chown').replace('/bin/', '').replace('sync\n', '')
+        return subprocess.run(['/bin/sh', '-eu'], input=script, text=True, capture_output=True)
+
+    def test_stage_copies_missing_apps_only(self):
+        from iphone7_port.install import stage_apps_script
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            src, dst = root / 'src', root / 'dst'
+            for app in ('Tips.app', 'Stocks.app'):
+                (src / app).mkdir(parents=True)
+                (src / app / 'bin').write_text(app)
+            dst.mkdir()
+            (dst / 'Stocks.app').mkdir()
+            result = self.run_script(stage_apps_script(['Stocks.app', 'Tips.app'], str(src), str(dst)))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((dst / 'Tips.app/bin').read_text(), 'Tips.app')
+            self.assertFalse((dst / 'Stocks.app/bin').exists())      # existing entry left alone
+
+    def test_replace_keeps_backup_and_swaps_bundle(self):
+        from iphone7_port.install import replace_apps_script
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            src, container, backups = root / 'src', root / 'ABCD', root / 'backups'
+            (src / 'Tips.app').mkdir(parents=True)
+            (src / 'Tips.app/Tips').write_text('new')
+            (container / 'Tips.app').mkdir(parents=True)
+            (container / 'Tips.app/Tips').write_text('old')
+            result = self.run_script(replace_apps_script([(str(container), 'Tips.app')], str(src), str(backups)))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('replaced Tips.app', result.stdout)
+            self.assertEqual((container / 'Tips.app/Tips').read_text(), 'new')
+            self.assertEqual((backups / 'ABCD-Tips.app/Tips').read_text(), 'old')
+            again = self.run_script(replace_apps_script([(str(container), 'Tips.app')], str(src), str(backups)))
+            self.assertNotEqual(again.returncode, 0)                  # refuses to overwrite a backup
+            self.assertEqual((container / 'Tips.app/Tips').read_text(), 'new')

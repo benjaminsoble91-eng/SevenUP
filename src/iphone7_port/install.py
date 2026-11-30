@@ -538,6 +538,99 @@ def install_cryptex(project, ssh, media):
     say('Both Cryptex archives extracted; System and usr ownership repaired.', 'success')
 
 
+# Removable Apple apps (PORTING_NOTES 2026-11-30 "Removable Apple apps crash at launch"). A real update leaves the new
+# builds in Data's /private/var/staged_system_apps and the SystemAppMigrator installs them at the first boot of the
+# new OS. The 16.1 rootfs carries them in its own private/var/staged_system_apps; copy them to Data during install so
+# the first 16.1 boot (no passcode yet, attested before install) upgrades the iOS 15 apps itself.
+DATA_DEVICE = '/dev/disk1s2'
+DATA_MOUNT = '/mnt2'
+ROOTFS_STAGED = TARGET + '/private/var/staged_system_apps'
+DATA_STAGED = DATA_MOUNT + '/staged_system_apps'
+DATA_BUNDLES = DATA_MOUNT + '/containers/Bundle/Application'
+APP_BACKUPS = DATA_MOUNT + '/root/sevenup-app-backups'
+
+
+def mount_data(ssh):
+    rows = mounts(ssh.run('/sbin/mount'))
+    require(not any(path == DATA_MOUNT and device != DATA_DEVICE for device, path in rows), f'{DATA_MOUNT} is occupied by another filesystem.')
+    if (DATA_DEVICE, DATA_MOUNT) not in rows:
+        require(not any(device == DATA_DEVICE for device, _ in rows), 'Data (disk1s2) is already mounted elsewhere.')
+        ssh.script(f'[ ! -L {DATA_MOUNT} ]\nmkdir -p {DATA_MOUNT}\n/sbin/mount_apfs {DATA_DEVICE} {DATA_MOUNT}\n')
+    require((DATA_DEVICE, DATA_MOUNT) in mounts(ssh.run('/sbin/mount')), 'Data did not mount on /mnt2.')
+
+
+def rootfs_staged_apps(ssh) -> list[str]:
+    names = [line.strip() for line in ssh.run(f'/bin/ls {ROOTFS_STAGED}').splitlines() if line.strip().endswith('.app')]
+    require(names, 'The installed 16.1 rootfs has no staged system apps.')
+    return sorted(names)
+
+
+def stage_apps_script(apps, source=ROOTFS_STAGED, destination=DATA_STAGED):
+    quoted = ' '.join(shlex.quote(app) for app in apps)
+    return f'''[ -d {destination} ] && [ ! -L {destination} ] || {{ echo 'Data has no staged_system_apps folder.' >&2; exit 30; }}
+for app in {quoted}; do
+    [ -d {source}/"$app" ] && [ ! -L {source}/"$app" ] || {{ echo "missing source $app" >&2; exit 31; }}
+    if [ -e {destination}/"$app" ] || [ -L {destination}/"$app" ]; then continue; fi
+    /bin/cp -a {source}/"$app" {destination}/"$app"
+done
+/usr/sbin/chown -R 501:20 {destination}
+sync
+'''
+
+
+def stage_system_apps(project, ssh):
+    """Copy the 16.1 removable apps into Data's staging folder for the first 16.1 boot to install. Idempotent."""
+    stage = verify_target(project, ssh)
+    mount_data(ssh)
+    apps = rootfs_staged_apps(ssh)
+    say(f'Staging {len(apps)} iOS 16.1 Apple apps on Data for the first boot to install.')
+    ssh.script(stage_apps_script(apps), timeout=1800, label='ssh: copy the 16.1 staged system apps to Data')
+    landed = sorted(line.strip() for line in ssh.run(f'/bin/ls {DATA_STAGED}').splitlines() if line.strip().endswith('.app'))
+    require(set(apps) <= set(landed), f'Only {len(set(apps) & set(landed))} of {len(apps)} apps reached Data.')
+    project.record('install-staged-apps', {'installation_id': stage['installation_id'], 'apps': apps})
+    say(f'{len(apps)} Apple apps staged; the first iOS 16.1 boot installs them (keep the phone without a passcode until then).', 'success')
+
+
+def replace_apps_script(pairs, source=ROOTFS_STAGED, backups=APP_BACKUPS):
+    """pairs: (container folder, app name). Per app: back up the old bundle outside the container, copy the 16.1 one
+    in with installd's owner, and put the old one back if the copy fails."""
+    lines = [f'mkdir -p {backups}']
+    for container, app in pairs:
+        old, new, keep = (shlex.quote(f'{container}/{app}'), shlex.quote(f'{source}/{app}'),
+                          shlex.quote(f'{backups}/{Path(container).name}-{app}'))
+        lines.append(f'''[ -d {old} ] && [ ! -L {old} ] && [ -d {new} ] && [ ! -L {new} ] || {{ echo "skip {app}" >&2; exit 40; }}
+if [ -e {keep} ]; then echo "backup exists for {app}; refusing" >&2; exit 41; fi
+/bin/mv {old} {keep}
+if /bin/cp -a {new} {old} && /usr/sbin/chown -R 33:33 {old}; then echo "replaced {app}"; else
+    /bin/rm -rf {old}; /bin/mv {keep} {old}; echo "copy failed for {app}; original restored" >&2; exit 42
+fi''')
+    lines.append('sync')
+    return '\n'.join(lines) + '\n'
+
+
+def replace_system_apps(project, ssh):
+    """One-time repair from the 16.1 SSHRD for a phone whose first 16.1 boot happened without staged apps: replace each
+    installed iOS 15 bundle in place (same container, so app data stays) with the 16.1 build. Backups in /mnt2/root."""
+    verify_target(project, ssh)
+    mount_data(ssh)
+    apps = set(rootfs_staged_apps(ssh))
+    found = [line.strip() for line in ssh.run(f'/bin/ls -d {DATA_BUNDLES}/*/*.app').splitlines() if line.strip()]
+    pairs = []
+    for path in found:
+        container, app = path.rsplit('/', 1)
+        if app in apps and re.fullmatch(re.escape(DATA_BUNDLES) + r'/[0-9A-Fa-f-]{36}', container):
+            pairs.append((container, app))
+    require(pairs, 'No installed Apple apps with a 16.1 build were found on Data.')
+    say(f'Plan: replace {len(pairs)} Apple apps with their 16.1 builds in place ({", ".join(a[:-4] for _, a in pairs)}). '
+        f'Each original is kept in {APP_BACKUPS}. App data is not touched.', 'warning')
+    confirm_action('Replace the installed iOS 15 Apple apps with the iOS 16.1 builds (originals kept).', 'REPLACE APPLE APPS')
+    output = ssh.script(replace_apps_script(pairs), timeout=1800, label='ssh: replace Apple app bundles with 16.1 builds')
+    done = [line for line in output.splitlines() if line.startswith('replaced ')]
+    require(len(done) == len(pairs), f'Only {len(done)} of {len(pairs)} apps were replaced.')
+    project.record('install-replaced-apps', {'apps': [app for _, app in pairs], 'backups': APP_BACKUPS})
+    say(f'{len(done)} Apple apps replaced. Boot iOS 16.1 and try them.', 'success')
+
+
 def install_preboot(project, ssh):
     stage = verify_target(project, ssh)
     require(project.stage('install-cryptex')['installation_id'] == stage['installation_id'], 'Install both Cryptex archives before preparing Preboot.')
