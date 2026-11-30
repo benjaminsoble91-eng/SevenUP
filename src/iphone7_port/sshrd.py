@@ -775,11 +775,32 @@ def watchdog_boot_args(arguments: str) -> str:
     return ' '.join(w for w in words if w != 'wdt=-1')
 
 
+def panic_reboot_boot_args(arguments: str) -> str:
+    """H7 research: the ramdisk boot arguments without debug=, panic-wait-forever=1 and wdt=-1, so a kernel panic
+    reboots the phone (and can leave its panic string) instead of waiting forever in the debugger."""
+    words = arguments.split()
+    debug = [w for w in words if w.startswith('debug=')]
+    require(len(debug) == 1 and words.count('panic-wait-forever=1') == 1 and words.count('wdt=-1') == 1,
+            'The ramdisk boot arguments do not carry exactly one debug=, panic-wait-forever=1 and wdt=-1.')
+    return ' '.join(w for w in words if w not in (debug[0], 'panic-wait-forever=1', 'wdt=-1'))
+
+
 def build_watchdog_chain(project: Project, chain: Path, ticket: bytes) -> Path:
     """Reboot experiment: the retained stock iBSS plus an iBEC re-patched from the retained plaintext without wdt=-1.
     Kept apart from stock-sshrd-chain; needs no phone."""
-    arguments = watchdog_boot_args(project.profile['ramdisk_boot_args'])
-    destination = project.output / 'stock-sshrd-chain-watchdog'
+    return build_variant_chain(project, chain, ticket, 'watchdog', watchdog_boot_args(project.profile['ramdisk_boot_args']))
+
+
+def build_panic_reboot_chain(project: Project, chain: Path, ticket: bytes) -> Path:
+    """H7 research: like the watchdog chain, but a panic reboots (see panic_reboot_boot_args)."""
+    return build_variant_chain(project, chain, ticket, 'panic-reboot',
+                               panic_reboot_boot_args(project.profile['ramdisk_boot_args']))
+
+
+def build_variant_chain(project: Project, chain: Path, ticket: bytes, variant: str, arguments: str) -> Path:
+    """The retained stock iBSS plus an iBEC re-patched from the retained plaintext with other boot arguments, kept in
+    output/.../stock-sshrd-chain-<variant>; needs no phone."""
+    destination = project.output / f'stock-sshrd-chain-{variant}'
     if (destination / 'receipt.json').is_file():
         record = load_json(destination / 'receipt.json')
         if record.get('boot_args') == arguments and all(
@@ -787,21 +808,21 @@ def build_watchdog_chain(project: Project, chain: Path, ticket: bytes) -> Path:
             return destination
     decoded = retained_stock_ibec(project)
     parent = project.work / 'build'
-    work = Path(tempfile.mkdtemp(prefix='stock-sshrd-watchdog-', dir=parent))
+    work = Path(tempfile.mkdtemp(prefix=f'stock-sshrd-{variant}-', dir=parent))
     patched = work / 'iBEC.patched'
     project.run([project.tool('iBoot64Patcher'), decoded, patched, '-b', arguments, '-n'])
     require(arguments.encode() + b'\0' in patched.read_bytes(), 'The patched iBEC does not contain the boot arguments.')
     images = work / 'images'; images.mkdir()
     shutil.copy2(chain / 'iBSS.img4', images / 'iBSS.img4')
     make_image(project, patched, images / 'iBEC.img4', ticket, 'ibec', raw=True)
-    record = {'stage': 'stock-sshrd-chain-watchdog', 'cpid': project.profile['device']['cpid'], 'boot_args': arguments,
+    record = {'stage': f'stock-sshrd-chain-{variant}', 'cpid': project.profile['device']['cpid'], 'boot_args': arguments,
               'ticket_sha256': hashlib.sha256(ticket).hexdigest(),
               'images': {n: digest_file(images / n) for n in STOCK_CHAIN_IMAGES}}
     save_json(images / 'receipt.json', record)
     if destination.exists():
         destination.rename(destination.with_name(destination.name + f'.prev-{int(time.time())}'))
     publish_directory(images, destination)
-    say(f'Watchdog-on iBEC built (boot args: {arguments}): {destination}', 'success')
+    say(f'{variant} iBEC built (boot args: {arguments}): {destination}', 'success')
     return destination
 
 
@@ -999,14 +1020,19 @@ def restore_sep_image(project: Project) -> Path:
 
 
 def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False, with_sep=False,
-                     with_rsep=False):
+                     with_rsep=False, panic_reboot=False):
     """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
     bundle, record, ticket = check_stock_sshrd(project)
     chain = check_stock_chain(project, ticket)
+    require(not (keep_watchdog and panic_reboot), 'Use --keep-watchdog or --panic-reboot, not both.')
     if keep_watchdog:
         require(chain is not None, 'Boot the plain stock SSHRD once first (it decrypts and keeps the stock iBEC).')
         chain = build_watchdog_chain(project, chain, ticket)
         say('Reboot experiment: the iBEC leaves the watchdog on (no wdt=-1).', 'warning')
+    if panic_reboot:
+        require(chain is not None, 'Boot the plain stock SSHRD once first (it decrypts and keeps the stock iBEC).')
+        chain = build_panic_reboot_chain(project, chain, ticket)
+        say('Research (H7): a kernel panic reboots (no debug=, panic-wait-forever=1 or wdt=-1).', 'warning')
     for name in ('iBSS', 'iBEC'):
         payload = resource(project, 'iphone7_bootstrap', name).read_bytes()
         require(im4p_type(payload) == name.lower(), f'The stock {name} resource has the wrong IM4P type.')
@@ -1044,7 +1070,7 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, 
         chain = build_stock_chain(project, ticket)
     project.run([project.tool('gaster'), 'reset'], private=True)
     run_boot_steps(project, ecid, stock_boot_sequence(bundle, chain, identity['CPID'], sep=sep))
-    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'keep_watchdog': keep_watchdog,
+    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'keep_watchdog': keep_watchdog, 'panic_reboot': panic_reboot,
                                         'bundle_ticket_sha256': record['ticket_sha256']})
     say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')
     if not wait_ssh:

@@ -233,3 +233,15 @@ class RetagTests(unittest.TestCase):
         from iphone7_port.img4 import retag
         with self.assertRaises(PortError):
             retag(im4p(b'sepi', b'x'), 'toolong')
+
+
+class PanicRebootArgsTests(unittest.TestCase):
+    def test_removes_exactly_the_three_args(self):
+        from iphone7_port.sshrd import panic_reboot_boot_args
+        args = 'rd=md0 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1'
+        self.assertEqual(panic_reboot_boot_args(args), 'rd=md0 cs_enforcement_disable=1 -v keepsyms=1 panic=0')
+
+    def test_refuses_when_an_arg_is_missing(self):
+        from iphone7_port.sshrd import panic_reboot_boot_args
+        with self.assertRaises(PortError):
+            panic_reboot_boot_args('rd=md0 debug=0x2014e -v wdt=-1')

@@ -1839,3 +1839,8 @@ Not built yet; nothing about NT7 has run on the phone.
   waiting panic never reboots). Proposed test: an iBEC variant without `debug=`, `panic-wait-forever=1` and
   `wdt=-1`, so a panic reboots; NAND iBoot then lands in Recovery, and the panic string should be readable from
   NVRAM on the next stock SSHRD boot. Trigger 1: CoreAnalyticsHub (known); trigger 2: the SEP load.
+- 2026-11-30 (session 6): **`boot-stock-sshrd --panic-reboot` (H7, user approved).** Same retained stock iBEC
+  plaintext re-patched with `panic_reboot_boot_args()`: `debug=0x2014e`, `panic-wait-forever=1` and `wdt=-1` removed →
+  `rd=md0 cs_enforcement_disable=1 -v keepsyms=1 panic=0`; iBSS byte-identical; kept in
+  `output/.../stock-sshrd-chain-panic-reboot/`. The watchdog variant now shares `build_variant_chain()` (same output
+  folder and receipt as before). Mutually exclusive with `--keep-watchdog`. 206 tests pass; plans verified.
