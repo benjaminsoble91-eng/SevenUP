@@ -178,3 +178,9 @@ Also found in the H2 run:
 - Confirmed 2/2 on a fresh boot. Mechanism: this ioreg opens a user client on each entry it lists, so the trigger is
   **CoreAnalyticsHub's user-client open path**, which freezes the SoC. AppleKeyStore's open just waits (no SEP running);
   every other IOResources entry is fine.
+
+**H7 (new, from static RE): the freezes are hidden kernel panics.** CoreAnalyticsHub's `__newUserClientGated` ignores
+`setupNewUserClient`'s failure and registers a half-built client, which is a classic NULL-dereference panic; there is no hardware access on
+that path. With `debug=0x2014e panic-wait-forever=1 wdt=-1` a panic waits forever and the text does not reach the
+screen, which matches "backlit blank, off USB, no reset". If the SEP hangs are panics too, their panic strings name the
+real culprit. Test: boot args without those three, so a panic reboots and leaves its string in NVRAM.

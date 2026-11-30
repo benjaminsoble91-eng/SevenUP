@@ -1822,3 +1822,20 @@ Not built yet; nothing about NT7 has run on the phone.
   AppleKeyStore's waits (plausibly on the SEP, which never started on this ramdisk). Still open: whether SEP start
   freezes through the same CoreAnalyticsHub path (16.1 lists CoreAnalyticsHub fine yet still hangs on SEP start).
   Logs: `ioreg-probe-ioresources-confirm*-20261130.log`. `ioreg_probe.sh` now times out per entry (BLOCKED vs STALL).
+- 2026-11-30 (session 6): **Static RE: the CoreAnalyticsHub freeze is most likely a kernel panic, not a hardware
+  stall.** Stock 15.8.8 kernelcache (`kernel-inputs/iphone7_bootstrap/kernel.source.raw`), CoreAnalyticsFamily
+  __TEXT_EXEC 0xfffffff005bfe000+0x4a2c, disassembled with Xcode `llvm-objdump -D --section=__text` and located via
+  its `__PRETTY_FUNCTION__` strings. `CoreAnalyticsHub::__newUserClientGated` (0xfffffff005c01d4c): type != 0 →
+  "Invalid type"; already open → "Already open" (kIOReturnExclusiveAccess); else allocates a 0x110-byte
+  CoreAnalyticsUserClient, calls `setupNewUserClient` (0xfffffff005c01eec: vtable +0x550 initWithTask, +0x360
+  attach, +0x2b0 start) and **ignores its return value** (w0 dropped after the bl at 0xfffffff005c01e04), then
+  `setClientGated` registers the client anyway and returns success. For an unentitled caller (ioreg) initWithTask
+  fails in checkEntitlement ("is not entitled"), so the hub keeps a half-initialised client (no _dataQueue, no
+  _lock) that the 0.5 s nag timer and the immediate close then use → a NULL dereference panic is the natural result.
+  No hardware access on this path. The 16.1 kernel lists CoreAnalyticsHub fine (presumably fixed).
+  **Consequence for the SEP work:** our boot args (`debug=0x2014e panic-wait-forever=1 wdt=-1`) make a panic wait
+  in the debugger instead of rebooting, and the panic text evidently does not reach the screen. So every "backlit
+  blank" freeze, including the SEP hangs, may be a hidden panic. This also explains the H4 control (no reset: a
+  waiting panic never reboots). Proposed test: an iBEC variant without `debug=`, `panic-wait-forever=1` and
+  `wdt=-1`, so a panic reboots; NAND iBoot then lands in Recovery, and the panic string should be readable from
+  NVRAM on the next stock SSHRD boot. Trigger 1: CoreAnalyticsHub (known); trigger 2: the SEP load.
