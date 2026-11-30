@@ -1727,3 +1727,14 @@ Not built yet; nothing about NT7 has run on the phone.
   in the script). It does not change the verdict: the decisive run had rsepfirmware + gigalocker and hung, this one
   had neither and hung, and the 16.1 runs hung both with and without gigalocker. (Note: stock `_copyInFirmware`
   reports 0xf00000 where 16.1 `_copyInData` reported 0x670000; different functions, not comparable as TZ0 sizes.)
+- 2026-11-30 (session 6): **H4 (watchdog on): no reset in ~7 min. Inconclusive until the watchdog is shown to work.**
+  `boot-stock-sshrd --keep-watchdog` (`kern.bootargs` confirmed: `rd=md0 debug=0x2014e cs_enforcement_disable=1
+  panic-wait-forever=1 -v keepsyms=1 panic=0`, no `wdt=-1`), no rsepfirmware, then `h1_sep_load.sh` (gigalocker-init
+  ran this time: "exists … completed"). Log (`docs/diagnostics/h1-sep-load-stock-nors-20261130-h4-wdt.log`): `SEP
+  accepted Tz0` → `SEP booting` → `SEP accepted IMG4` → `trace boot timer` → hang (before "alive" this run, like the
+  16.1 xART run). Off USB within 5 s; no Apple USB device in any mode for 08:42:34–08:49:47; the user saw a backlit
+  blank screen at the end (a reset would show Recovery: no stock System, Preboot kernelcache renamed). Caveat: this
+  chain has **never** shown the watchdog resetting a hung phone (`--keep-watchdog` was only used for the reboot
+  experiment), and `debug=0x2014e` may keep the kernel from arming it. So either the watchdog is not armed, or
+  something still services it while display/USB are dead. Next (no code): narrow read of AppleARMWatchDogTimer, then a
+  positive control with the known no-SEP hang (full `ioreg -l` on the stock kernel) under the same chain.
