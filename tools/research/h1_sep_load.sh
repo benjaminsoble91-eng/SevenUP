@@ -33,7 +33,12 @@ say "kernel log since boot (SEP lines):"; rsh '/mnt9/sevenup-dmesg' 2>&1 | grep 
 IMG=/mnt6/$H/usr/standalone/firmware/sep-firmware.img4
 if [[ -n $PUSH ]]; then rsh 'cat > /mnt9/sep.img4' < $PUSH; IMG=/mnt9/sep.img4; say "pushed $PUSH ($(rsh 'ls -la /mnt9/sep.img4'))"; fi
 rsh 'mkdir -p /mnt6 /mnt7; for s in 3 6; do echo "disk0s1s$s: $(/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk0s1s$s)"; done' 2>&1 | tee -a $LOG
-rsh 'mount_apfs -o ro /dev/disk0s1s6 /mnt6; mount_apfs -o ro /dev/disk0s1s3 /mnt7; mount | grep -E "/mnt[67]"' 2>&1 | tee -a $LOG
+# XART=rw mounts the xART volume read-write (writes the SEP's anti-replay file, like a normal iOS boot). Default ro.
+XART=${XART:-ro}
+[[ $XART == rw || $XART == ro ]] || { echo "XART must be ro or rw"; exit 1; }
+if [[ $XART == rw ]]; then XOPT=""; else XOPT="-o ro"; fi
+say "xART mount: $XART"
+rsh "mount_apfs -o ro /dev/disk0s1s6 /mnt6; mount_apfs $XOPT /dev/disk0s1s3 /mnt7; mount | grep -E '/mnt[67]'" 2>&1 | tee -a $LOG
 rsh "ls -la /mnt6/$H/usr/standalone/firmware/sep-firmware.img4" 2>&1 | tee -a $LOG
 
 # Live kernel log stream (separate SSH session).

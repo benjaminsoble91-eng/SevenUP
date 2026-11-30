@@ -28,6 +28,13 @@ Single source of truth for *where the project is now* and *what's left*. Chronol
 - **Software reboot works** from a ramdisk (the earlier "off USB" was USB Restricted Mode — press Home + unlock).
 - **iOS 16.1 is INSTALLED** on disk1s8 (rootfs + Cryptexes + patches + Preboot + full-system SSH, finalized).
 
+## UPDATE 2026-11-30 (session 6): SEP cause FOUND
+
+The SEP "hang" is a kernel panic caused by the xART volume not being writable. With xART mounted read-write, the SEP
+boots and stays up on the stock 15.8.8 kernel (keystore, xART locker, Touch ID drivers all up). See
+`docs/sep-research.md` section 7 and PORTING_NOTES "THE SEP STAYS UP". Next: confirm on the 16.1 kernel, then fix the
+full-boot path. The section below is the earlier (now superseded) diagnosis.
+
 ## THE BLOCKER — full iOS 16.1 hangs on the SEP
 
 `boot ios16` reaches the kernel (verbose text flashes) then goes blank/backlit and never reaches USB.

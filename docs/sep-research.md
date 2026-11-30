@@ -184,3 +184,14 @@ Also found in the H2 run:
 that path. With `debug=0x2014e panic-wait-forever=1 wdt=-1` a panic waits forever and the text does not reach the
 screen, which matches "backlit blank, off USB, no reset". If the SEP hangs are panics too, their panic strings name the
 real culprit. Test: boot args without those three, so a panic reboots and leaves its string in NVRAM.
+
+## 7. RESOLVED (2026-11-30): xART must be writable
+
+**The SEP boots and stays up when the xART volume is mounted read-write** (stock 15.8.8 kernel, captured SEP,
+`seputil --gigalocker-init`, `--load`): sep-booted Yes for minutes, SEP-xART locker fetched, AppleSEPKeyStore up,
+security mode answers, Touch ID drivers active. Every earlier test had xART unmounted or read-only, so the kernel's
+gigalocker could not open its file for writing (gigalocker.cpp:294), the SEP failed its first anti-replay exchange
+(MANIFEST), and AppleSEPManager panicked ("Error return on MANIFEST" or "SEP Panic"; not the 60 s timeout). The debug
+boot args turned that panic into a silent backlit-blank freeze. H1, H2, H3 ruled out; H4/H5 moot; H6 (xART) was the
+right area but the cause was write access, not I/O. Next: confirm on the 16.1 kernel; then make the installed 16.1
+system mount xART read-write and initialise the gigalocker before it loads the SEP.

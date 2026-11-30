@@ -1915,3 +1915,20 @@ Not built yet; nothing about NT7 has run on the phone.
   had xART unmounted (first 16.1 run) or mounted read-only (all others, RAM-only rule), so the SEP's anti-replay storage
   was never usable. Next test (needs the user's OK: writes the xART volume, as every normal iOS boot does): mount xART
   read-write, gigalocker-init, then `seputil --load`, with the screen filmed.
+- 2026-11-30 (session 6): **🎉 THE SEP STAYS UP: xART mounted READ-WRITE was the missing piece.** User approved the
+  xART write. `boot-stock-sshrd --panic-reboot` (stock 15.8.8 kernel, no rsepfirmware), Preboot read-only, **xART
+  (disk0s1s3) read-write**, `seputil --gigalocker-init`, `seputil --load` of the captured Preboot SEP at 14:18:08.
+  Result (`docs/diagnostics/h8-sep-load-xart-rw-20261130.log`, `h8-msgbuf-sep-up-xart-rw-20261130.txt`):
+  `sep-booted = Yes` every 5 s for 100+ s and still Yes at 14:20:37; no panic, no reboot, SSH/USB fine.
+  Kernel: `AppleSEPXART … Fetched SEP-xART Locker with CRC: 0x8bb7` / `Replied to xART app` (the gigalocker works),
+  **`AppleSEPKeyStore`: SEP EP 18 enabled, IPC negotiated v2, PRNG re-seeded**; `AppleSEPTraceBuffer finished boot timer`;
+  `seputil --securitymode`: Production Status 1, Security Mode 1; AppleMesaSEPDriver + AppleBiometricServices active.
+  **Root cause of every SEP "hang" today:** with xART unmounted or read-only, the kernel's gigalocker cannot open its
+  file for writing (gigalocker.cpp:294, `vnode_open(…, FWRITE|O_NOFOLLOW)`), the SEP's anti-replay storage is
+  unusable, the SEP fails the first anti-replay step (MANIFEST), and AppleSEPManager panics; our debug boot args hid
+  the panic as a backlit-blank freeze. Not TZ0 (H2), not the rsepfirmware handoff (H1), not the sepi/rsep image (H3),
+  not the checkm8 environment as such. Fix direction for the full 16.1 boot: make sure xART is mounted read-write and
+  the gigalocker is initialised before the SEP is loaded (find why that doesn't happen on the installed 16.1 system).
+  Next: confirm on the 16.1 kernel (16.1 SSHRD + xART rw), then the full-boot path.
+  Console bug found: it only shows lines present at each (re)connect; sevenup-dmesg's ring order is not strictly
+  chronological, so "new lines after the last ones seen" misses lines. Fix: track seen lines instead.
