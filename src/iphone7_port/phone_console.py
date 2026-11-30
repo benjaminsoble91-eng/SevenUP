@@ -29,7 +29,10 @@ from .console import say
 from .core import Project, require
 
 MARK = '@@SEVENUP-CONSOLE@@'
-HELPER_PATHS = ('/usr/local/bin/sevenup-dmesg', '/mnt9/sevenup-dmesg')
+# The console's own copy has its own name: research scripts copy /mnt9/sevenup-dmesg, and overwriting a binary
+# while the console loop runs it made the console go silent (2026-11-30).
+OWN_COPY = '/mnt9/sevenup-console-dmesg'
+HELPER_PATHS = ('/usr/local/bin/sevenup-dmesg', OWN_COPY)
 SNAPSHOT_LINES = 300
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
 
@@ -147,9 +150,9 @@ class Console:
         if found[-1] != 'NONE':
             return found[-1]
         binary = helper_binary(self.project).read_bytes()
-        push = self.ssh('mount | grep -q " /mnt9 " || mount_tmpfs /mnt9; cat > /mnt9/sevenup-dmesg && '
-                        'chmod 755 /mnt9/sevenup-dmesg && echo PUSHED', stdin=binary, timeout=30)
-        return '/mnt9/sevenup-dmesg' if b'PUSHED' in push.stdout else None
+        push = self.ssh(f'mount | grep -q " /mnt9 " || mount_tmpfs /mnt9; cat > {OWN_COPY}.tmp && '
+                        f'chmod 755 {OWN_COPY}.tmp && mv {OWN_COPY}.tmp {OWN_COPY} && echo PUSHED', stdin=binary, timeout=30)
+        return OWN_COPY if b'PUSHED' in push.stdout else None
 
     def session(self) -> bool:
         """One connected stretch. Returns False if SSH never came up."""
