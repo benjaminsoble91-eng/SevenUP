@@ -2029,3 +2029,18 @@ Not built yet; nothing about NT7 has run on the phone.
   shape: disk1s1 System(placeholder, empty), disk1s2 Data, s3 xART, s4 Baseband, s5 Hardware, s6 Preboot, s7 Update,
   s8 Xystem (16.1 root). All existing volumes verified unchanged by the step. Next: full boot (`boot ios16
   --panic-hold`), filmed.
+- 2026-11-30 (session 6): **🎉 iOS 16.1 BOOTS ON THE iPHONE 6s PLUS WITH THE SEP WORKING.** After the System-role
+  placeholder, `boot ios16 --panic-hold` (15:10:51): the user saw verbose text, then **first-boot migration text**,
+  then a blank screen. The Mac saw a normal-mode iPhone on USB from 15:11:14; lockdown (`ideviceinfo`) reports
+  **iPhone8,2 / N66AP / ProductVersion 16.1 / Build 20B82**; **full-system SSH works** (device port 22). Live state
+  (`docs/diagnostics/fullboot-16.1-first-run/`): root `/dev/disk1s8` ro; Preboot; **xART on /private/xarts read-write**;
+  firmware bindfs; **Data on /private/var (protect)**; Baseband, Update, Hardware; **`sep-booted = Yes`**, securitymode
+  1/1; running: launchd, logd, UserEventAgent, runningboardd, **SpringBoard**, mediaserverd, **keybagd**, locationd,
+  lockdownd, CommCenter, **biometrickitd**, budd, mobileactivationd, DataMigration plugin. So the SEP fix chain holds in
+  the real boot: role-1 placeholder → boot container found → `mount -P 1` mounts xART rw → SEP loads → keybag/Data.
+  **Next blocker: blank screen = backboardd crash loop** (a crash report every ~11 s). EXC_CRASH SIGABRT, uncaught
+  ObjC exception via `___forwarding___` (unrecognized selector) in backboardd 0x5bd00/0x5beb8 called from
+  `BackBoardHIDEventFoundation -[BKIOHIDServiceMatcher _lock_servicesAdded:]_block_invoke`: backboardd chokes on a
+  newly matched HID service, most likely a property type from one of the transplanted iPhone drivers that the iPad
+  backboardd doesn't expect. No `log` tool on the system to read the reason. Next: RE backboardd at those offsets +
+  compare the live HID services' properties (ioreg on the full system).
