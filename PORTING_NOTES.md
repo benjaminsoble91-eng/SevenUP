@@ -1956,3 +1956,11 @@ Not built yet; nothing about NT7 has run on the phone.
   ramdisk tests. Not yet verified. Candidate fixes (both RAM-side, no storage write): patch the DT we upload for the
   full boot so system-vol's `vol.fs_role` = 4 (matches Xystem; no other role-4 volume exists), or similar.
   Verification idea: `/mnt1/sbin/mount -d -v -P 1` (dry run) from the 16.1 SSHRD.
+- 2026-11-30 (session 6): **H9 dry run: inconclusive, and H9 now unlikely.** `/mnt1/sbin/mount -d -v -P 1` (the
+  installed 16.1 mount, dry run) from the 16.1 SSHRD (`docs/diagnostics/h9-mount-P1-dryrun-161sshrd-20261130.txt`):
+  "failed to get boot device" (root is md0, so Preboot/xART entries are skipped: no information about the real boot),
+  then for the `/` entry it did `mount_hfs -o rw -o update /dev/md0 /`, i.e. **the root entry re-mounts whatever is
+  already root, not a role-1 lookup**. In the full boot root is disk1s8 (rd=disk1s8), so the missing role-1 volume
+  probably does not stop phase 1. Nothing was mounted (mounts unchanged). Open: what the full 16.1 boot actually
+  panics on: every full-boot freeze so far had the debug boot args that hide panics. Next: a full boot with
+  panic-reboot boot args, filmed (USB/SSH is not up that early).
