@@ -10,9 +10,8 @@ pkill -f "iproxy $PORT 22"; sleep 1; iproxy $PORT 22 >/dev/null 2>&1 & sleep 2
 : > $LOG
 end=$(( $(date +%s) + MINUTES * 60 ))
 while (( $(date +%s) < end )); do
-  r=$(rsh 'sysctl -n kern.boottime | sed "s/.*sec = \([0-9]*\).*/\1/"; date +%s' 2>&1 | tr '\n' ' ')
-  set -- ${=r}
-  if [[ ${1:-} == <-> && ${2:-} == <-> ]]; then print -r -- "$(date +%H:%M:%S) up $(( $2 - $1 )) s" >> $LOG
+  r=$(rsh 'echo ALIVE; uptime 2>/dev/null || sysctl kern.boottime' 2>&1 | tr '\n' ' ')
+  if [[ $r == ALIVE* ]]; then print -r -- "$(date +%H:%M:%S) ${r#ALIVE }" >> $LOG
   else print -r -- "$(date +%H:%M:%S) NO ANSWER: $r usb=$(ioreg -p IOUSB -w0 | grep -ciE 'apple mobile|iphone')" | tee -a $LOG; break; fi
   sleep 5
 done
