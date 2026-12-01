@@ -2315,3 +2315,8 @@ Not built yet; nothing about NT7 has run on the phone.
   ramdisk session. collect() now checks /sbin/mount first and reuses existing mounts (skips mount_filesystems).
 - 2026-12-01 (session 6): Capture run with the phone in DFU (it had left the stock ramdisk overnight) failed as
   "Command returned 255: ssh: /usr/bin/sw_vers". collect() now says to run "Boot stock ramdisk" first.
+- 2026-12-01 (session 6): App boots the needed ramdisk automatically (user request). Steps declare `ramdisk`
+  ("stock" for Capture; "target" for Install, Finalize, placeholder, display and haptics fixes). Before running one,
+  the app asks `ramdisk-status --expect stock|target` (new flag; stock = any non-target version on a ramdisk root);
+  if it isn't up, it waits for DFU (DFU steps on screen), runs the boot step, waits for SSH, then runs the step.
+  "busy" (the Apple-apps card's poll holding port 2225) is retried, not treated as down.

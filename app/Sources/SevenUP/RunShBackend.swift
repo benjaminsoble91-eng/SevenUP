@@ -129,8 +129,8 @@ final class RunShBackend: SevenUPBackend {
         return out
     }
 
-    func ramdiskReadiness(target: PortTarget) async -> RamdiskReadiness {
-        let args = ["--target", target.engineTarget(board: board), "ramdisk-status"]
+    func ramdiskReadiness(target: PortTarget, expect: String) async -> RamdiskReadiness {
+        let args = ["--target", target.engineTarget(board: board), "ramdisk-status", "--expect", expect]
         guard let output = try? await capture(root.appendingPathComponent("run.sh").path, args, timeout: 60),
               let line = output.split(separator: "\n").last(where: { $0.hasPrefix("{") }),
               let json = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else {

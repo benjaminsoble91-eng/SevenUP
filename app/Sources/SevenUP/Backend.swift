@@ -13,7 +13,7 @@ protocol SevenUPBackend {
     /// Engine stages already recorded for this target (state.json), with when they ran.
     func completedStages(target: PortTarget) async -> [String: Date]
     /// Read-only check that the phone is on a responsive 16.1 ramdisk (ramdisk repairs can run).
-    func ramdiskReadiness(target: PortTarget) async -> RamdiskReadiness
+    func ramdiskReadiness(target: PortTarget, expect: String) async -> RamdiskReadiness
     /// The Apple-apps repair record (empty when it never ran).
     func appRepair(target: PortTarget) async -> AppRepairStatus
     /// Extras the engine has recorded as installed.
@@ -125,7 +125,7 @@ final class MockBackend: SevenUPBackend {
     func installedExtras(target: PortTarget) async -> Set<String> { [] }
     func problems() async -> [String] { [] }
 
-    func ramdiskReadiness(target: PortTarget) async -> RamdiskReadiness {
+    func ramdiskReadiness(target: PortTarget, expect: String) async -> RamdiskReadiness {
         RamdiskReadiness(state: .ready, detail: "Ramdisk is up and responsive.")
     }
 

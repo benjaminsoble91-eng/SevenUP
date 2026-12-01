@@ -24,7 +24,7 @@ final class AppModel: ObservableObject {
     func checkRamdisk() async {
         guard !busy else { return }
         if ramdisk.state == .unknown { ramdisk.state = .checking }
-        let result = await backend.ramdiskReadiness(target: target)
+        let result = await backend.ramdiskReadiness(target: target, expect: "target")
         if !busy { ramdisk = result }
     }
     @Published var problems: [String] = []
@@ -371,7 +371,38 @@ final class AppModel: ObservableObject {
     }
 
     /// Runs one step and records its result on the list.
+    /// Boots the ramdisk a step needs when it isn't running (waiting for DFU, with the DFU steps on screen).
+    private func ensureRamdisk(for step: InstallStep) async throws {
+        guard let kind = step.ramdisk, !isMock else { return }
+        var status = await backend.ramdiskReadiness(target: target, expect: kind)
+        for _ in 0..<5 where status.state == .busy {    // the background check may hold the port for a moment
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+            status = await backend.ramdiskReadiness(target: target, expect: kind)
+        }
+        if status.ready { return }
+        if status.state == .stuck {
+            append("The ramdisk isn't responding properly; booting it again.", .warning)
+        }
+        guard let boot = steps.first(where: { $0.id == InstallStep.bootStepID(for: kind) }) else { return }
+        append("\(step.title) needs the \(kind == "stock" ? "stock" : "iOS 16.1") ramdisk, which isn't running. Booting it first.", .info)
+        if device != .dfu {
+            waitingForDFUStep = boot.title
+            defer { waitingForDFUStep = nil }
+            while device != .dfu {
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+                device = await backend.deviceState()
+            }
+        }
+        try await execute(boot)
+        for _ in 0..<30 {                       // give SSH a moment to come up after the boot
+            if await backend.ramdiskReadiness(target: target, expect: kind).ready { return }
+            try await Task.sleep(nanoseconds: 2_000_000_000)
+        }
+        throw BackendError(message: "The \(kind == "stock" ? "stock" : "iOS 16.1") ramdisk booted but isn't answering yet. Try the step again in a moment.")
+    }
+
     private func execute(_ step: InstallStep) async throws {
+        try await ensureRamdisk(for: step)
         guard let index = steps.firstIndex(where: { $0.id == step.id }) else { return }
         steps[index].state = .running
         do {

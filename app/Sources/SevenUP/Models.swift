@@ -84,7 +84,12 @@ struct InstallStep: Identifiable, Hashable {
     let needsPhone: Bool
     var stage: String = ""          // state.json stage the engine records when this step completes
     var repeatable = false          // boots: never "done", they show when they last ran
+    /// Ramdisk this step runs on ("stock" or "target"); the app boots it first when it isn't running.
+    var ramdisk: String? = nil
     var state: StepState = .pending
+
+    /// The pipeline step that boots a given ramdisk.
+    static func bootStepID(for ramdisk: String) -> String { ramdisk == "stock" ? "boot-stock-sshrd" : "boot ios16-sshrd" }
     var lastRun: Date?
 
     enum StepState: Hashable {
@@ -99,22 +104,22 @@ extension InstallStep {
         InstallStep(id: "prepare", title: "Prepare firmware", detail: "Verify and extract the pinned IPSWs", needsPhone: false, stage: "resources"),
         InstallStep(id: "kernel-build --through NT7 --package", title: "Build kernel", detail: "Rebuild the ported kernel stage by stage", needsPhone: false, stage: "kernel"),
         InstallStep(id: "boot-stock-sshrd", title: "Boot stock ramdisk", detail: "iOS 15.8.8 SSH ramdisk over DFU (RAM only)", needsPhone: true, stage: "boot-stock-sshrd", repeatable: true),
-        InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and N66 hardware resources", needsPhone: true, stage: "capture"),
+        InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and N66 hardware resources", needsPhone: true, stage: "capture", ramdisk: "stock"),
         InstallStep(id: "build ios16-sshrd --replace", title: "Build installer ramdisk", detail: "Asks for your Mac password once", needsPhone: false, stage: "build-ios16-sshrd"),
         InstallStep(id: "build ios16 --replace", title: "Build boot bundle", detail: "Full-system boot files for disk1s8", needsPhone: false, stage: "build-ios16"),
         InstallStep(id: "confirm", title: "Confirm prerequisites", detail: "You type each confirmation (valid 24 h)", needsPhone: false, stage: "confirmation"),
         InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16.1 SSH ramdisk (RAM only)", needsPhone: true, stage: "boot-ios16-sshrd", repeatable: true),
-        InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume and stages the 16.1 Apple apps", needsPhone: true, stage: "install-preboot"),
-        InstallStep(id: "install finalize", title: "Finalize", detail: "Disable the stock kernelcache (kept as .bak)", needsPhone: true, stage: "install-finalize"),
+        InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume and stages the 16.1 Apple apps", needsPhone: true, stage: "install-preboot", ramdisk: "target"),
+        InstallStep(id: "install finalize", title: "Finalize", detail: "Disable the stock kernelcache (kept as .bak)", needsPhone: true, stage: "install-finalize", ramdisk: "target"),
         InstallStep(id: "install system-role-placeholder", title: "System placeholder volume",
                     detail: "Empty System-role volume so iOS finds its boot container (only if the stock System was removed)",
-                    needsPhone: true, stage: "system-role-placeholder"),
+                    needsPhone: true, stage: "system-role-placeholder", ramdisk: "target"),
         InstallStep(id: "install backboardd-proximity-patch", title: "Display fix",
                     detail: "Patches backboardd for the 6s Plus proximity sensor; the original is kept",
-                    needsPhone: true, stage: "system-patch-backboardd-proximity"),
+                    needsPhone: true, stage: "system-patch-backboardd-proximity", ramdisk: "target"),
         InstallStep(id: "install virtualaudio-haptics-patch", title: "Haptics fix",
                     detail: "Partial: the audio plug-in accepts the Taptic Engine again; vibration still needs work. Original kept",
-                    needsPhone: true, stage: "system-patch-virtualaudio-haptics"),
+                    needsPhone: true, stage: "system-patch-virtualaudio-haptics", ramdisk: "target"),
         InstallStep(id: "boot ios16 --panic-hold", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true, stage: "boot-ios16", repeatable: true),
     ]
 }

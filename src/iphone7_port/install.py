@@ -586,7 +586,7 @@ def start_sep(project, ssh):
     raise PortError('The Secure Enclave did not start in the ramdisk, so Data cannot be opened. Nothing was changed.')
 
 
-def ramdisk_status(project, port=2225) -> dict:
+def ramdisk_status(project, port=2225, expect='target') -> dict:
     """Quick, read-only readiness check for ramdisk repairs (the app polls it). Never mounts or writes anything.
     state: ready | no-phone | not-ramdisk | stuck | busy."""
     import socket
@@ -605,7 +605,13 @@ def ramdisk_status(project, port=2225) -> dict:
                 return {'state': 'no-phone', 'detail': 'The phone is not answering on the ramdisk.'}
             if 'NO_SW_VERS' in probe or not ramdisk_root(ssh.run('/sbin/mount', timeout=12)):
                 return {'state': 'not-ramdisk', 'detail': 'The phone is running normal iOS, not the ramdisk.'}
-            if probe != project.profile['target']['version']:
+            wanted = project.profile['target']['version']
+            if expect == 'stock':
+                # The stock (15.x) ramdisk: any non-target version is fine for capture.
+                if probe == wanted:
+                    return {'state': 'not-ramdisk', 'detail': f'This is the iOS {wanted} ramdisk, not the stock one.'}
+                return {'state': 'ready', 'detail': f'Stock ramdisk (iOS {probe}) is up.'}
+            if probe != wanted:
                 return {'state': 'not-ramdisk', 'detail': f'This is the iOS {probe} ramdisk, not the {project.profile["target"]["version"]} one.'}
             # apfs.util -p always exits 255; only a timeout (no answer) means the container is stuck.
             try:
