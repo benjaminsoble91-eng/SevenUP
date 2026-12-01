@@ -2313,3 +2313,5 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-12-01 (session 6): Clean test, capture retry failed: `mount_filesystems` exit 75 ("Resource busy"; SEP
   gigalocker already present) because the first, interrupted capture had already mounted the stock volumes in that
   ramdisk session. collect() now checks /sbin/mount first and reuses existing mounts (skips mount_filesystems).
+- 2026-12-01 (session 6): Capture run with the phone in DFU (it had left the stock ramdisk overnight) failed as
+  "Command returned 255: ssh: /usr/bin/sw_vers". collect() now says to run "Boot stock ramdisk" first.

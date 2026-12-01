@@ -195,7 +195,11 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
         require_confirmed(project)
     project.stage(bootstrap_stage)
     ssh = SSH(project, port)
-    version = ssh.run("/usr/bin/sw_vers -productVersion").strip()
+    try:
+        version = ssh.run("/usr/bin/sw_vers -productVersion").strip()
+    except PortError as error:
+        raise PortError('The phone is not answering on the stock ramdisk (it was restarted, or is in DFU). Run '
+                        '"Boot stock ramdisk" first, then capture again. Nothing was changed.') from error
     if stock_sshrd:
         # The exact restore-ramdisk sw_vers string is not pinned for n66; the authoritative guarantee
         # that we are on the right stock system is the mounted /mnt6 build check below. Here we only
