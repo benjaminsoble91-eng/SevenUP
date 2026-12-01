@@ -2295,3 +2295,6 @@ Not built yet; nothing about NT7 has run on the phone.
   recover with DFU + boot).
 - 2026-11-30 (session 6): **Apple-app repair confirmed:** after the ramdisk repair and a full boot, Stocks and Calendar
   open (user). Dopamine: tapping Jailbreak does nothing visible (no error, no progress); not investigated yet.
+- 2026-11-30 (session 6): Dopamine's Jailbreak button is inactive (user: no reaction at all). Most likely Dopamine treats
+  this device/build as unsupported (iPhone8,2 reporting an iPad 16.1 build, a pairing Apple never shipped). Not pursued;
+  TrollStore itself works. A jailbreak for the port remains the separate "Jailbreak (checkm8)" extra.
