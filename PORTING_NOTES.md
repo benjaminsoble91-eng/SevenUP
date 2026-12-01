@@ -2310,3 +2310,6 @@ Not built yet; nothing about NT7 has run on the phone.
   …/devices/0x28ccd1e6e9c/stock/preboot-apticket.der" (left from the pre-restore capture; a restore gives new tickets).
   Fix (device.collect): if a stock capture folder exists but no `capture` stage is recorded, rename it to
   `stock.previous-<timestamp>` and capture fresh; re-running a recorded capture still reuses as before.
+- 2026-12-01 (session 6): Clean test, capture retry failed: `mount_filesystems` exit 75 ("Resource busy"; SEP
+  gigalocker already present) because the first, interrupted capture had already mounted the stock volumes in that
+  ramdisk session. collect() now checks /sbin/mount first and reuses existing mounts (skips mount_filesystems).

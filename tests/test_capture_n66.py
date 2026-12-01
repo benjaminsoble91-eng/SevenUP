@@ -39,7 +39,8 @@ class CaptureN66Tests(unittest.TestCase):
              patch('iphone7_port.device.select_sep', side_effect=PortError('stop before SEP transfer')) as sel, \
              patch('iphone7_port.device.SSH') as constructor:
             ssh = constructor.return_value
-            ssh.run.side_effect = [sw_vers, '', '/dev/disk0s1s6 on /mnt6 (apfs, local)\n',
+            # sw_vers, mount check (nothing mounted yet), mount_filesystems, mount, ...
+            ssh.run.side_effect = [sw_vers, '', '', '/dev/disk0s1s6 on /mnt6 (apfs, local)\n',
                                    'A' * 96 + '\n',
                                    '/mnt6/' + 'A' * 96 + '/usr/standalone/firmware/sep-firmware.img4\n', *extra_runs]
             with self.assertRaises(PortError):

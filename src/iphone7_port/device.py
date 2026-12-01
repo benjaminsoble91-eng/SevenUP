@@ -204,6 +204,11 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
                 f"sw_vers reports {version!r}, the full-iOS target version. Collect from the stock SSHRD, not full iOS.")
     else:
         require(version == "15.6", f"Expected the 15.6 bootstrap SSHRD, received {version!r}. Do not collect from full iOS.")
+    if not already_mounted and re.search(r" on /mnt6(?: |\()", ssh.run("/sbin/mount")):
+        # A previous (interrupted) capture in this same ramdisk session already ran mount_filesystems; running it
+        # again fails with "Resource busy" (exit 75). Reuse the existing mounts.
+        say('Stock volumes are already mounted from an earlier attempt in this session; reusing them.')
+        already_mounted = True
     if not already_mounted:
         if not stock_sshrd:
             confirm_action("Run SSHRD /usr/bin/mount_filesystems. This mounts stock volumes and may initialize SEP/xART state.", "MOUNT FILESYSTEMS")
