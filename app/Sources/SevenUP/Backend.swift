@@ -12,6 +12,8 @@ protocol SevenUPBackend {
     func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int, held: Int)
     /// Engine stages already recorded for this target (state.json), with when they ran.
     func completedStages(target: PortTarget) async -> [String: Date]
+    /// The Apple-apps repair record (empty when it never ran).
+    func appRepair(target: PortTarget) async -> AppRepairStatus
     /// Extras the engine has recorded as installed.
     func installedExtras(target: PortTarget) async -> Set<String>
     /// Startup check. Empty when the engine, its tools and the boot files are all in place.
@@ -120,6 +122,11 @@ final class MockBackend: SevenUPBackend {
     func completedStages(target: PortTarget) async -> [String: Date] { [:] }
     func installedExtras(target: PortTarget) async -> Set<String> { [] }
     func problems() async -> [String] { [] }
+
+    func appRepair(target: PortTarget) async -> AppRepairStatus {
+        ProcessInfo.processInfo.environment["SEVENUP_DEMO_STATE"] == "repaired"
+            ? AppRepairStatus(replaced: ["Tips.app", "Stocks.app", "MobileCal.app", "Weather.app"], at: Date()) : AppRepairStatus()
+    }
 
     func kernelProgress(target: PortTarget) async -> (ported: Int, total: Int, held: Int) {
         // Real count: "ported": true in profiles/targets/<target>/kernel-stages.json (6 of 14 for n66ap).

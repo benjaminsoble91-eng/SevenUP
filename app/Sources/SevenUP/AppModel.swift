@@ -15,6 +15,7 @@ final class AppModel: ObservableObject {
     @Published var prompt: EnginePrompt?
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
+    @Published var appRepair = AppRepairStatus()
     @Published var problems: [String] = []
     /// Live phone console (kernel log over USB SSH): lines, state, the last loss of contact, and the saved file.
     @Published var console: [ConsoleLine] = []
@@ -162,6 +163,7 @@ final class AppModel: ObservableObject {
 
     /// Marks install steps from what the engine has recorded, so the list reflects real progress.
     func refreshProgress() async {
+        appRepair = await backend.appRepair(target: target)
         let done = await backend.completedStages(target: target)
         for index in steps.indices {
             let ran = done[steps[index].stage]
@@ -334,6 +336,13 @@ final class AppModel: ObservableObject {
     }
 
     /// One-off engine commands that aren't setup steps (maintenance on the installed system).
+    /// Switch to a target and boot it (waits for DFU, then boots by itself).
+    func bootTarget(id: String) {
+        guard let wanted = PortTarget.all.first(where: { $0.id == id }) else { return }
+        select(wanted)
+        boot()
+    }
+
     func runMaintenance(_ command: String, title: String) {
         perform { [self] in
             append("\(title)…", .info)
@@ -341,6 +350,7 @@ final class AppModel: ObservableObject {
                 Task { @MainActor in self.receive(line) }
             }
             append("\(title): done.", .success)
+            await refreshProgress()
         }
     }
 

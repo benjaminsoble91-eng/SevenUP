@@ -129,6 +129,16 @@ final class RunShBackend: SevenUPBackend {
         return out
     }
 
+    func appRepair(target: PortTarget) async -> AppRepairStatus {
+        let stages = state(target)
+        let staged = stages["install-staged-apps"] != nil
+        guard let record = stages["install-replaced-apps"] else { return AppRepairStatus(stagedAtInstall: staged) }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let at = (record["at"] as? String).flatMap { iso.date(from: $0) } ?? Date.distantPast
+        return AppRepairStatus(replaced: record["apps"] as? [String] ?? [], at: at, stagedAtInstall: staged)
+    }
+
     func installedExtras(target: PortTarget) async -> Set<String> {
         let stages = state(target)
         var out = Set<String>()

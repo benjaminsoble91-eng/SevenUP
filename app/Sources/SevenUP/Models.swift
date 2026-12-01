@@ -259,3 +259,25 @@ struct DFUTiming {
     var summary: String { "hold Side + Home \(holdBoth) s, then only Home \(holdHome) s" }
     var total: Int { DFUTiming.getReady + holdBoth + holdHome }
 }
+
+
+/// Repair of Apple's removable apps (Tips, Stocks, Calendar…) on phones installed before the installer staged the 16.1
+/// builds. Read from the engine's state.json record `install-replaced-apps`.
+struct AppRepairStatus: Equatable {
+    var replaced: [String] = []      // bundle names, e.g. "Tips.app"
+    var at: Date? = nil
+    var stagedAtInstall = false      // install staged the 16.1 apps (install-staged-apps), so the first boot handles it
+    var repaired: Bool { at != nil }
+
+    /// Apps the iPad 16.1 image has no build of: they keep their iOS 15 version.
+    static let noBuild = ["Calculator", "Compass", "Watch"]
+
+    /// Friendly names for bundle folders.
+    static func name(_ bundle: String) -> String {
+        let base = bundle.hasSuffix(".app") ? String(bundle.dropLast(4)) : bundle
+        let map = ["MobileCal": "Calendar", "MobileMail": "Mail", "MobileNotes": "Notes", "MobileStore": "iTunes Store",
+                   "MobileTimer": "Clock", "VoiceMemos": "Voice Memos", "SequoiaTranslator": "Translate",
+                   "AppleTV": "TV", "FindMy": "Find My", "Books": "Books"]
+        return map[base] ?? base
+    }
+}

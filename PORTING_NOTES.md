@@ -2252,3 +2252,9 @@ Not built yet; nothing about NT7 has run on the phone.
   Install step text. Tests 253.
 - 2026-11-30 (session 6): App Research stat now separates held stages: "13 of 13 needed" + "+1 optional, held" (NB7,
   `ported: false` with "Held" in its purpose) instead of "13/14", which read as unfinished.
+- 2026-11-30 (session 6): App: Research has its own "Apple apps" card (status pill Needs repair / Handled by install /
+  Repaired from state.json `install-replaced-apps` / `install-staged-apps`; three numbered steps with Boot ramdisk →
+  Repair Apple apps → Boot iOS 16.1 buttons; what success looks like; apps that can't be fixed yet; the no-passcode
+  update method tucked in a disclosure; after a repair, the replaced apps as chips with date). The old row in
+  "Installed system fixes" was removed. Backend gains `appRepair(target:)`; AppModel `bootTarget(id:)` and a refresh
+  after maintenance commands.
