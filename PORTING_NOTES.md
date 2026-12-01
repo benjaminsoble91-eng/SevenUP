@@ -2298,3 +2298,9 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-11-30 (session 6): Dopamine's Jailbreak button is inactive (user: no reaction at all). Most likely Dopamine treats
   this device/build as unsupported (iPhone8,2 reporting an iPad 16.1 build, a pairing Apple never shipped). Not pursued;
   TrollStore itself works. A jailbreak for the port remains the separate "Jailbreak (checkm8)" extra.
+- 2026-11-30 (session 6): **Clean-transition test started.** User erase-restored the 6s Plus to stock iOS 15.8.8
+  (idevicerestore -e from DFU, ~/Developer/idevicerestore-src build, "Restore Finished") to test the app's full
+  15.8.8 → 16.1 path as a new user. Engine state backed up to work/targets/n66ap-20B82/state.before-15.8.8-restore.json;
+  23 phone-specific stages cleared (device, capture, confirmation, reclaim, install-*, system patches, apps, boots,
+  build-ios16*). Kept the Mac-only, device-independent ones (resources, kernel inputs/chain/kernel, install-media,
+  prepare-stock-sshrd, bootstrap-donor).
