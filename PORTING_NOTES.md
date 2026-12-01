@@ -2266,3 +2266,8 @@ Not built yet; nothing about NT7 has run on the phone.
   on /mnt7, `seputil --gigalocker-init`, `seputil --load /mnt6/<capture preboot_hash>/usr/standalone/firmware/
   sep-firmware.img4`, then waits for sep-booted (the recipe from docs/sep-research.md §7). Next: fresh DFU → ramdisk →
   Repair.
+- 2026-11-30 (session 6): "Repair ready" check. New read-only engine command `ramdisk-status` (own forward on port
+  2225, closed afterwards) prints one JSON line: ready | no-phone | not-ramdisk | stuck | busy. "stuck" = a quick
+  `apfs.util -p /dev/disk1s6` fails (what the hung Data mount caused). App: the Apple apps card polls it every 5 s
+  (skipped while a command runs) and shows a banner (green "Repair ready", or what's missing); the Repair button is
+  disabled until ready. Verified: the stuck ramdisk read "stuck", DFU reads "no-phone".

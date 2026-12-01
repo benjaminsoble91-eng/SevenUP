@@ -581,6 +581,38 @@ def start_sep(project, ssh):
     raise PortError('The Secure Enclave did not start in the ramdisk, so Data cannot be opened. Nothing was changed.')
 
 
+def ramdisk_status(project, port=2225) -> dict:
+    """Quick, read-only readiness check for ramdisk repairs (the app polls it). Never mounts or writes anything.
+    state: ready | no-phone | not-ramdisk | stuck | busy."""
+    import socket
+    from .sshrd import forward
+    try:
+        with socket.create_connection(('127.0.0.1', port), timeout=0.3):
+            return {'state': 'busy', 'detail': f'Port {port} is in use by another tool.'}
+    except OSError:
+        pass
+    try:
+        with forward(project, port):
+            ssh = InstallSSH(project, port)
+            try:
+                probe = ssh.run('[ -x /usr/bin/sw_vers ] && /usr/bin/sw_vers -productVersion || echo NO_SW_VERS', timeout=12).strip()
+            except PortError:
+                return {'state': 'no-phone', 'detail': 'The phone is not answering on the ramdisk.'}
+            if 'NO_SW_VERS' in probe or not ramdisk_root(ssh.run('/sbin/mount', timeout=12)):
+                return {'state': 'not-ramdisk', 'detail': 'The phone is running normal iOS, not the ramdisk.'}
+            if probe != project.profile['target']['version']:
+                return {'state': 'not-ramdisk', 'detail': f'This is the iOS {probe} ramdisk, not the {project.profile["target"]["version"]} one.'}
+            try:
+                ssh.run('/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk1s6', timeout=12)
+            except PortError:
+                return {'state': 'stuck', 'detail': 'The ramdisk\'s storage is stuck (an earlier attempt froze it). Boot the ramdisk again from DFU.'}
+            mounted = mounts(ssh.run('/sbin/mount', timeout=12))
+            return {'state': 'ready', 'detail': 'Ramdisk is up and responsive.', 'sep': sep_booted(ssh),
+                    'data': (DATA_DEVICE, DATA_MOUNT) in mounted}
+    except PortError as error:
+        return {'state': 'no-phone', 'detail': str(error)}
+
+
 def mount_data(ssh, project=None):
     if project is not None:
         start_sep(project, ssh)

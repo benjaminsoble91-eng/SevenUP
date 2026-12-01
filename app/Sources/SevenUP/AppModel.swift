@@ -16,6 +16,15 @@ final class AppModel: ObservableObject {
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
     @Published var appRepair = AppRepairStatus()
+    @Published var ramdisk = RamdiskReadiness()
+
+    /// Ask the engine whether a ramdisk repair can run (skipped while another command is running).
+    func checkRamdisk() async {
+        guard !busy else { return }
+        if ramdisk.state == .unknown { ramdisk.state = .checking }
+        let result = await backend.ramdiskReadiness(target: target)
+        if !busy { ramdisk = result }
+    }
     @Published var problems: [String] = []
     /// Live phone console (kernel log over USB SSH): lines, state, the last loss of contact, and the saved file.
     @Published var console: [ConsoleLine] = []

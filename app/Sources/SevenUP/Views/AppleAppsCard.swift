@@ -53,6 +53,7 @@ struct AppleAppsCard: View {
 
     private var stepsBody: some View {
         VStack(alignment: .leading, spacing: 12) {
+            readiness
             step(1, "Boot the iOS 16.1 SSH ramdisk",
                  "Put the phone in DFU. The app boots the ramdisk as soon as it sees DFU.") {
                 Button("Boot ramdisk") { model.bootTarget(id: "20B82-sshrd") }.disabled(model.busy)
@@ -61,7 +62,8 @@ struct AppleAppsCard: View {
                  "Replaces each app in its own slot. Every original is backed up on the phone, and put back by itself if a copy fails.") {
                 Button("Repair Apple apps") { model.runMaintenance("install replace-apple-apps", title: "Repair Apple's apps") }
                     .buttonStyle(.borderedProminent).tint(Theme.accent)
-                    .disabled(model.busy)
+                    .disabled(model.busy || !model.ramdisk.ready)
+                    .help(model.ramdisk.ready ? "The ramdisk is ready." : "Waits for \"Repair ready\" above.")
             }
             step(3, "Boot iOS 16.1 and try the apps",
                  "DFU again, then open Tips, Stocks and Calendar. It worked if they stay open.") {
@@ -72,6 +74,38 @@ struct AppleAppsCard: View {
                 Text("Success in the Log: a green line \"… Apple apps replaced\". A red line means nothing was changed (the originals are back).")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// "Repair ready" banner, refreshed every few seconds while the card is on screen.
+    private var readiness: some View {
+        let r = model.ramdisk
+        let (icon, color, title): (String, Color, String) = {
+            switch r.state {
+            case .ready: return ("checkmark.circle.fill", Theme.good, "Repair ready")
+            case .checking, .unknown: return ("hourglass", .secondary, "Checking the phone…")
+            case .stuck: return ("exclamationmark.octagon.fill", Theme.bad, "Ramdisk stuck: boot it again from DFU")
+            case .notRamdisk: return ("iphone", Theme.warn, "Not ready: the phone is on normal iOS")
+            case .noPhone: return ("bolt.horizontal.circle", Theme.warn, "Not ready: boot the ramdisk (step 1)")
+            case .busy: return ("clock", Theme.warn, "Not ready: another tool is using the connection")
+            }
+        }()
+        return HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(color).font(.title3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.callout.weight(.semibold)).foregroundStyle(color)
+                if !r.detail.isEmpty && r.state != .ready { Text(r.detail).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            if model.busy { ProgressView().controlSize(.small) }
+        }
+        .padding(10)
+        .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+        .task(id: model.target.id) {
+            while !Task.isCancelled {
+                await model.checkRamdisk()
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
             }
         }
     }

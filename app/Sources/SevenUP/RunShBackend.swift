@@ -129,6 +129,17 @@ final class RunShBackend: SevenUPBackend {
         return out
     }
 
+    func ramdiskReadiness(target: PortTarget) async -> RamdiskReadiness {
+        let args = ["--target", target.engineTarget(board: board), "ramdisk-status"]
+        guard let output = try? await capture(root.appendingPathComponent("run.sh").path, args, timeout: 60),
+              let line = output.split(separator: "\n").last(where: { $0.hasPrefix("{") }),
+              let json = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else {
+            return RamdiskReadiness(state: .unknown, detail: "Couldn't check the phone.")
+        }
+        return RamdiskReadiness(state: RamdiskReadiness.State(rawValue: json["state"] as? String ?? "") ?? .unknown,
+                                detail: json["detail"] as? String ?? "")
+    }
+
     func appRepair(target: PortTarget) async -> AppRepairStatus {
         let stages = state(target)
         let staged = stages["install-staged-apps"] != nil

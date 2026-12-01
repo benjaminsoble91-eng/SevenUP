@@ -89,6 +89,7 @@ def parser():
     stock_boot.add_argument('--panic-reboot', action='store_true', help='Research (H7): boot with an iBEC whose boot args let a kernel panic reboot (debug=, panic-wait-forever=1 and wdt=-1 removed)')
     stock_boot.add_argument('--panic-hold', action='store_true', help='Research (H7): boot with an iBEC whose boot args keep a kernel panic on screen (only debug= removed)')
     stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
+    commands.add_parser('ramdisk-status', help='Read-only: is the phone on a responsive 16.1 ramdisk (ready for ramdisk repairs)? Prints one JSON line')
     commands.add_parser('system-apps', help='Full iOS 16.1 booted: stage the 16.1 builds of the removable Apple apps (Tips, Stocks, Calendar, …) and re-run the update migration at the next boot')
     live = commands.add_parser('console', help='Live phone console: stream the kernel log (the verbose text on the screen) over USB SSH, save it, and report when the phone stops answering')
     live.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222; an existing forward is reused)')
@@ -222,6 +223,10 @@ def main(argv=None):
         elif args.command in ('prepare-rootfs-patches', 'import-rootfs-patches'):
             with installation_lock(project):
                 prepare_patches(project)
+        elif args.command == 'ramdisk-status':
+            import json as _json
+            from .install import ramdisk_status
+            print(_json.dumps(ramdisk_status(project)), flush=True)
         elif args.command == 'system-apps':
             from .system_apps import stage_system_apps
             stage_system_apps(project)

@@ -281,3 +281,12 @@ struct AppRepairStatus: Equatable {
         return map[base] ?? base
     }
 }
+
+
+/// `run.sh ramdisk-status`: can a ramdisk repair run right now?
+struct RamdiskReadiness: Equatable {
+    enum State: String { case checking, ready, noPhone = "no-phone", notRamdisk = "not-ramdisk", stuck, busy, unknown }
+    var state: State = .unknown
+    var detail: String = ""
+    var ready: Bool { state == .ready }
+}
