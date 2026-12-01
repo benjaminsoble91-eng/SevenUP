@@ -549,6 +549,10 @@ ROOTFS_STAGED = TARGET + '/private/var/staged_system_apps'
 DATA_STAGED = DATA_MOUNT + '/staged_system_apps'
 DATA_BUNDLES = DATA_MOUNT + '/containers/Bundle/Application'
 APP_BACKUPS = DATA_MOUNT + '/root/sevenup-app-backups'
+# New files created in the app containers before the first unlock get a passcode-locked protection class (EPERM from
+# the ramdisk). Files created under /mnt2/root don't, and a rename on the same volume keeps a file's class: so copy
+# there first, then move into the container.
+APP_STAGING = DATA_MOUNT + '/root/sevenup-app-staging'
 
 
 def sep_booted(ssh) -> bool:
@@ -660,18 +664,24 @@ def stage_system_apps(project, ssh):
     say(f'{len(apps)} Apple apps staged; the first iOS 16.1 boot installs them (keep the phone without a passcode until then).', 'success')
 
 
-def replace_apps_script(pairs, source=ROOTFS_STAGED, backups=APP_BACKUPS):
-    """pairs: (container folder, app name). Per app: back up the old bundle outside the container, copy the 16.1 one
-    in with installd's owner, and put the old one back if the copy fails."""
-    lines = [f'mkdir -p {backups}']
+def replace_apps_script(pairs, source=ROOTFS_STAGED, backups=APP_BACKUPS, staging=APP_STAGING):
+    """pairs: (container folder, app name). Per app: copy the 16.1 bundle to the staging folder (outside the
+    containers), give it installd's owner, move the old bundle to the backups, then move the new one in. If anything
+    fails, the old bundle goes back."""
+    lines = [f'mkdir -p {backups} {staging}']
     for container, app in pairs:
-        old, new, keep = (shlex.quote(f'{container}/{app}'), shlex.quote(f'{source}/{app}'),
-                          shlex.quote(f'{backups}/{Path(container).name}-{app}'))
+        old, new, keep, ready = (shlex.quote(f'{container}/{app}'), shlex.quote(f'{source}/{app}'),
+                                 shlex.quote(f'{backups}/{Path(container).name}-{app}'),
+                                 shlex.quote(f'{staging}/{Path(container).name}-{app}'))
         lines.append(f'''[ -d {old} ] && [ ! -L {old} ] && [ -d {new} ] && [ ! -L {new} ] || {{ echo "skip {app}" >&2; exit 40; }}
 if [ -e {keep} ]; then echo "backup exists for {app}; refusing" >&2; exit 41; fi
+/bin/rm -rf {ready}
+if ! /bin/cp -a {new} {ready} || ! /usr/sbin/chown -R 33:33 {ready}; then
+    /bin/rm -rf {ready}; echo "copy failed for {app}; nothing changed" >&2; exit 42
+fi
 /bin/mv {old} {keep}
-if /bin/cp -a {new} {old} && /usr/sbin/chown -R 33:33 {old}; then echo "replaced {app}"; else
-    /bin/rm -rf {old}; /bin/mv {keep} {old}; echo "copy failed for {app}; original restored" >&2; exit 42
+if /bin/mv {ready} {old}; then echo "replaced {app}"; else
+    /bin/mv {keep} {old}; echo "move failed for {app}; original restored" >&2; exit 43
 fi''')
     lines.append('sync')
     return '\n'.join(lines) + '\n'

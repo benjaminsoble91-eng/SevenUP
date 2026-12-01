@@ -2275,3 +2275,10 @@ Not built yet; nothing about NT7 has run on the phone.
   `ramdisk-status` report "stuck" on a fresh ramdisk, and it is also why the second repair attempt failed in
   start_sep (its probe script stopped at the first 255), not a stuck container as I said then. Both now ignore the
   status and check the printed names; only a timeout counts as stuck. Fresh ramdisk now reads ready (sep false).
+- 2026-11-30 (session 6): Repair attempt 3 (SEP started, Data mounted fine) stopped at the first app with exit 42,
+  original restored, nothing changed. Cause: before the first unlock (passcode), NEW files created inside
+  /mnt2/containers/Bundle/Application get a passcode-locked protection class → `cp: … Operation not permitted` on many
+  files; copying into /mnt2/root works. A rename on the same volume keeps a file's class. Fix: replace_apps_script copies
+  each 16.1 bundle to /mnt2/root/sevenup-app-staging, chowns 33:33, moves the old bundle to the backups, then MOVES the
+  new one into the container (old one restored if the move fails). Tested by hand with Tips into a test name inside its
+  container (cp/chown/mv all 0, files present), then removed.

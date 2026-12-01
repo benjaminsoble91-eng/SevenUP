@@ -541,11 +541,11 @@ class StagedAppsScriptTests(unittest.TestCase):
             (src / 'Tips.app/Tips').write_text('new')
             (container / 'Tips.app').mkdir(parents=True)
             (container / 'Tips.app/Tips').write_text('old')
-            result = self.run_script(replace_apps_script([(str(container), 'Tips.app')], str(src), str(backups)))
+            result = self.run_script(replace_apps_script([(str(container), 'Tips.app')], str(src), str(backups), str(root / 'staging')))
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('replaced Tips.app', result.stdout)
             self.assertEqual((container / 'Tips.app/Tips').read_text(), 'new')
             self.assertEqual((backups / 'ABCD-Tips.app/Tips').read_text(), 'old')
-            again = self.run_script(replace_apps_script([(str(container), 'Tips.app')], str(src), str(backups)))
+            again = self.run_script(replace_apps_script([(str(container), 'Tips.app')], str(src), str(backups), str(root / 'staging')))
             self.assertNotEqual(again.returncode, 0)                  # refuses to overwrite a backup
             self.assertEqual((container / 'Tips.app/Tips').read_text(), 'new')
