@@ -549,3 +549,15 @@ class StagedAppsScriptTests(unittest.TestCase):
             again = self.run_script(replace_apps_script([(str(container), 'Tips.app')], str(src), str(backups), str(root / 'staging')))
             self.assertNotEqual(again.returncode, 0)                  # refuses to overwrite a backup
             self.assertEqual((container / 'Tips.app/Tips').read_text(), 'new')
+
+
+class CliNameTests(unittest.TestCase):
+    def test_install_staged_apps_reaches_the_installer(self):
+        # A same-named local import inside main() once made this name unbound (UnboundLocalError).
+        from iphone7_port.cli import main
+        with tempfile.TemporaryDirectory() as temp, patch('iphone7_port.cli.Project') as project_cls, \
+             patch('iphone7_port.cli.require_confirmed'), patch('iphone7_port.cli.InstallSSH'), \
+             patch('iphone7_port.cli.installation_lock'), patch('iphone7_port.cli.forward'), \
+             patch('iphone7_port.cli.stage_system_apps') as staged:
+            main(['--project', temp, 'install', 'staged-apps'])
+            staged.assert_called_once()

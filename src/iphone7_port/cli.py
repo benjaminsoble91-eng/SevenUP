@@ -230,8 +230,8 @@ def main(argv=None):
             from .install import ramdisk_status
             print(_json.dumps(ramdisk_status(project, expect=args.expect)), flush=True)
         elif args.command == 'system-apps':
-            from .system_apps import stage_system_apps
-            stage_system_apps(project)
+            from .system_apps import stage_system_apps as stage_apps_for_update
+            stage_apps_for_update(project)
         elif args.command == 'console':
             from .phone_console import console
             console(project, port=args.port, fmt=args.format, interval=args.interval)
@@ -294,16 +294,38 @@ def main(argv=None):
                     with_ssh = answer not in ('n', 'no')
                 if args.step in ('all', 'patches') and with_ssh:
                     ssh.script('[ -x /usr/local/bin/dropbearkey ]\n')
-                if args.step in ('all', 'rootfs'):
+                # `install all` resumes: parts already recorded for the current installation are skipped (an
+                # interrupted run can simply be run again). Single-part steps still run as asked.
+                stages = project.read_state()['stages']
+                current = stages.get('install-rootfs', {}).get('installation_id')
+
+                def done(name):
+                    return args.step == 'all' and current is not None and stages.get(name, {}).get('installation_id') == current
+
+                if args.step == 'rootfs' or (args.step == 'all' and current is None):
                     install_rootfs(project, ssh, media)
+                elif args.step == 'all':
+                    from .install import verify_target
+                    verify_target(project, ssh)          # the recorded 16.1 volume is still the one on the phone
+                    say('System image already installed for this install; continuing.', 'success')
+                    stages = project.read_state()['stages']
                 if args.step in ('all', 'cryptex'):
-                    install_cryptex(project, ssh, media)
+                    if done('install-cryptex'):
+                        say('Cryptexes already installed; continuing.', 'success')
+                    else:
+                        install_cryptex(project, ssh, media)
                 if args.step == 'all':
-                    stage_system_apps(project, ssh)
+                    stage_system_apps(project, ssh)      # idempotent: copies only apps not staged yet
                 if args.step in ('all', 'patches'):
-                    install_patches(project, ssh, patches, with_ssh=with_ssh)
+                    if done('install-patches'):
+                        say('Rootfs patches already installed; continuing.', 'success')
+                    else:
+                        install_patches(project, ssh, patches, with_ssh=with_ssh)
                 if args.step in ('all', 'preboot'):
-                    install_preboot(project, ssh)
+                    if done('install-preboot'):
+                        say('Preboot already prepared; continuing.', 'success')
+                    else:
+                        install_preboot(project, ssh)
             say('Requested installation stage completed. The iPhone remains in SSHRD; full-iOS boot preparation is a separate stage.', 'success')
         return 0
     except PortError as exc:

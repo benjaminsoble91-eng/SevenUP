@@ -2337,3 +2337,8 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-12-01 (session 6): Re-run hit "Port 2222 is already in use": the stopped run's `iproxy 2222 22` was left behind.
   forward() now clears a leftover `iproxy <port> 22` of our own (pgrep exact) before refusing; anything else on the
   port is still left alone.
+- 2026-12-01 (session 6): Clean test, Install stopped after the Cryptexes with "engine stopped (exit 1)": UnboundLocalError
+  in cli.main: the `system-apps` branch did `from .system_apps import stage_system_apps`, which made the name local to
+  main() and broke install's own call. Renamed (stage_apps_for_update); regression test added. `install all` now
+  resumes: skips the system image (after verify_target), Cryptexes, patches and Preboot when already recorded for the
+  current installation; app staging is idempotent. Tests 254.
