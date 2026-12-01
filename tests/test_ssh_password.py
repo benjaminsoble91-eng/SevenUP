@@ -40,12 +40,14 @@ class PasswordTests(unittest.TestCase):
                 return Mock(stdout='ok')
             p.run = Mock(side_effect=run)
             with patch('iphone7_port.device.sys.stdin.isatty', return_value=True), \
+                 patch('iphone7_port.device.time.sleep'), \
                  patch('iphone7_port.device.getpass.getpass', return_value='new-private-password') as ask:
                 self.assertEqual(SSH(p, 2222).run('true'), 'ok')
                 InstallSSH(p, 2222).script('echo done')
                 SSH(p, 2222).transfer('/tmp/source', 'root@127.0.0.1:/mnt8/source')
             ask.assert_called_once()
-            self.assertEqual([password for _, password in attempts], ['alpine'] + ['new-private-password'] * 3)
+            # the same password is retried 3 times quietly (transient refusals) before asking
+            self.assertEqual([password for _, password in attempts], ['alpine'] * 4 + ['new-private-password'] * 3)
             self.assertNotIn('new-private-password', str([arguments for arguments, _ in attempts]))
             self.assertFalse(hasattr(p, 'local'))
             self.assertFalse((p.root / 'local.json').exists())

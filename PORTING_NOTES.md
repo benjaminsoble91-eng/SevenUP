@@ -2329,3 +2329,8 @@ Not built yet; nothing about NT7 has run on the phone.
   (runs on the 16.1 ramdisk, asks with DELETE STOCK SYSTEM DISK1S1). On phones where the install already fits it records
   `state: not-needed` and moves on instead of erroring. The System placeholder step after Finalize already handles
   both cases.
+- 2026-12-01 (session 6): Clean test, Install: root.dmg upload + apfs_invert finished (14:46Z), then one ssh login was
+  refused ("Permission denied (publickey,password)") and the engine sat at its getpass prompt, which the app can't
+  answer (looked like a hang). Logins worked again seconds later. Stopped that run (rootfs inverted, marker/record not
+  written). SSH.execute now retries a refused login 3 times quietly (3 s apart) before asking for a password. Re-running
+  Install offers to delete the half-finished disk1s8 and redo it.

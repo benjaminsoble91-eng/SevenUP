@@ -84,7 +84,8 @@ class SSH:
 
     def execute(self, arguments, *, env_extra=None, **kwargs):
         """Retry rejected authentication, never ordinary remote/file errors."""
-        while True:
+        quiet_retries = 3     # the ramdisk's SSH server sometimes refuses one login right after heavy work (seen after
+        while True:           # apfs_invert): retry with the same password before asking (the app can't answer a prompt)
             try:
                 return self.project.run(arguments, env=self.environment(env_extra), private=True, **kwargs)
             except PortError:
@@ -95,6 +96,11 @@ class SSH:
                     output, re.IGNORECASE)
                 if not rejected:
                     raise
+                if quiet_retries > 0:
+                    quiet_retries -= 1
+                    say('The phone refused an SSH login; trying again.', 'warning')
+                    time.sleep(3)
+                    continue
                 require(sys.stdin.isatty(), 'SSH authentication failed. Rerun in an interactive terminal to enter the password.')
                 say('SSH authentication failed. Enter the current root password to retry.', 'warning')
                 password = getpass.getpass('Root SSH password (hidden; Ctrl-C cancels): ')
