@@ -2342,3 +2342,7 @@ Not built yet; nothing about NT7 has run on the phone.
   main() and broke install's own call. Renamed (stage_apps_for_update); regression test added. `install all` now
   resumes: skips the system image (after verify_target), Cryptexes, patches and Preboot when already recorded for the
   current installation; app staging is idempotent. Tests 254.
+- 2026-12-01 (session 6): Clean test, Install → staging apps: `cp` into /mnt2/staged_system_apps failed with
+  "Operation not permitted" even with NO passcode (the ramdisk never unlocks the keybag, so new files in that folder
+  get a locked class). stage_apps_script now copies each app to /mnt2/root/sevenup-staged-apps, chowns 501:20, and
+  moves it into staged_system_apps, replacing any half-copied entry.

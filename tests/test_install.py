@@ -527,10 +527,10 @@ class StagedAppsScriptTests(unittest.TestCase):
                 (src / app / 'bin').write_text(app)
             dst.mkdir()
             (dst / 'Stocks.app').mkdir()
-            result = self.run_script(stage_apps_script(['Stocks.app', 'Tips.app'], str(src), str(dst)))
+            result = self.run_script(stage_apps_script(['Stocks.app', 'Tips.app'], str(src), str(dst), str(root / 'scratch')))
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((dst / 'Tips.app/bin').read_text(), 'Tips.app')
-            self.assertFalse((dst / 'Stocks.app/bin').exists())      # existing entry left alone
+            self.assertEqual((dst / 'Stocks.app/bin').read_text(), 'Stocks.app')   # half-copied entry replaced
 
     def test_replace_keeps_backup_and_swaps_bundle(self):
         from iphone7_port.install import replace_apps_script

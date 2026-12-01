@@ -649,15 +649,22 @@ def rootfs_staged_apps(ssh) -> list[str]:
     return sorted(names)
 
 
-def stage_apps_script(apps, source=ROOTFS_STAGED, destination=DATA_STAGED):
+def stage_apps_script(apps, source=ROOTFS_STAGED, destination=DATA_STAGED, staging=None):
+    """Copy each 16.1 app into a scratch folder under /mnt2/root (new files there are readable from the ramdisk), then
+    move it into Data's staged_system_apps: new files created directly in that folder from the ramdisk are
+    protection-locked (EPERM), and a rename keeps a file's class. Replaces whatever is there (e.g. a half-copied app)."""
+    staging = staging or (DATA_MOUNT + '/root/sevenup-staged-apps')
     quoted = ' '.join(shlex.quote(app) for app in apps)
     return f'''[ -d {destination} ] && [ ! -L {destination} ] || {{ echo 'Data has no staged_system_apps folder.' >&2; exit 30; }}
+mkdir -p {staging}
 for app in {quoted}; do
     [ -d {source}/"$app" ] && [ ! -L {source}/"$app" ] || {{ echo "missing source $app" >&2; exit 31; }}
-    if [ -e {destination}/"$app" ] || [ -L {destination}/"$app" ]; then continue; fi
-    /bin/cp -a {source}/"$app" {destination}/"$app"
+    /bin/rm -rf {staging}/"$app"
+    /bin/cp -a {source}/"$app" {staging}/"$app" || {{ echo "copy failed for $app" >&2; exit 32; }}
+    /usr/sbin/chown -R 501:20 {staging}/"$app"
+    /bin/rm -rf {destination}/"$app"
+    /bin/mv {staging}/"$app" {destination}/"$app" || {{ echo "move failed for $app" >&2; exit 33; }}
 done
-/usr/sbin/chown -R 501:20 {destination}
 sync
 '''
 
