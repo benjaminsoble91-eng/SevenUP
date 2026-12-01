@@ -562,7 +562,8 @@ def start_sep(project, ssh):
     if sep_booted(ssh):
         return
     preboot_hash = project.stage('capture')['preboot_hash']
-    names = ssh.script('for s in 3 6; do /System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk1s$s; echo; done').split()
+    # apfs.util -p prints the volume name and always exits 255, so ignore its status and read the names.
+    names = ssh.script('for s in 3 6; do /System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk1s$s || true; echo; done').split()
     require(names[:2] == ['xART', 'Preboot'], f'Unexpected volumes at disk1s3/disk1s6: {names[:2]}; not starting the SEP.')
     image = f'/mnt6/{preboot_hash}/usr/standalone/firmware/sep-firmware.img4'
     say('Starting the Secure Enclave in the ramdisk (needed to open the encrypted Data volume).')
@@ -602,10 +603,13 @@ def ramdisk_status(project, port=2225) -> dict:
                 return {'state': 'not-ramdisk', 'detail': 'The phone is running normal iOS, not the ramdisk.'}
             if probe != project.profile['target']['version']:
                 return {'state': 'not-ramdisk', 'detail': f'This is the iOS {probe} ramdisk, not the {project.profile["target"]["version"]} one.'}
+            # apfs.util -p always exits 255; only a timeout (no answer) means the container is stuck.
             try:
-                ssh.run('/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk1s6', timeout=12)
+                name = ssh.run('/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk1s6 || true', timeout=12).strip()
             except PortError:
-                return {'state': 'stuck', 'detail': 'The ramdisk\'s storage is stuck (an earlier attempt froze it). Boot the ramdisk again from DFU.'}
+                return {'state': 'stuck', 'detail': 'The ramdisk\'s storage is not answering (an earlier attempt may have frozen it). Boot the ramdisk again from DFU.'}
+            if name != 'Preboot':
+                return {'state': 'stuck', 'detail': f'Unexpected answer from the storage check ({name!r}). Boot the ramdisk again from DFU.'}
             mounted = mounts(ssh.run('/sbin/mount', timeout=12))
             return {'state': 'ready', 'detail': 'Ramdisk is up and responsive.', 'sep': sep_booted(ssh),
                     'data': (DATA_DEVICE, DATA_MOUNT) in mounted}

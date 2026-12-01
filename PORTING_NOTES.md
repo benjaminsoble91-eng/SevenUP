@@ -2271,3 +2271,7 @@ Not built yet; nothing about NT7 has run on the phone.
   `apfs.util -p /dev/disk1s6` fails (what the hung Data mount caused). App: the Apple apps card polls it every 5 s
   (skipped while a command runs) and shows a banner (green "Repair ready", or what's missing); the Repair button is
   disabled until ready. Verified: the stuck ramdisk read "stuck", DFU reads "no-phone".
+- 2026-11-30 (session 6): Correction: `apfs.util -p` prints the volume name and ALWAYS exits 255. That made
+  `ramdisk-status` report "stuck" on a fresh ramdisk, and it is also why the second repair attempt failed in
+  start_sep (its probe script stopped at the first 255), not a stuck container as I said then. Both now ignore the
+  status and check the printed names; only a timeout counts as stuck. Fresh ramdisk now reads ready (sep false).
