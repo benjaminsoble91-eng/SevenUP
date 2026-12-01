@@ -72,12 +72,12 @@ class TrollStoreTests(unittest.TestCase):
             p, ssh = self.project(temp), Mock()
             executable = BASE + '/' + UUID + '/Tips.app/Tips'
             ssh.run.return_value = '/dev/disk1s2 on /mnt2 (apfs, local)\n'
-            ssh.script.side_effect = [executable + '\n', '', '']
+            ssh.script.side_effect = [executable + '\n', '', '', '']
             source = Path(temp) / 'PersistenceHelper_Embedded'
             with patch('iphone7_port.trollstore.verify_ramdisk'), patch('iphone7_port.trollstore.download_helper', return_value=source):
                 self.assertTrue(install_trollstore(p, ssh))
             destination = ssh.transfer.call_args.args[1]
-            self.assertTrue(destination.startswith('root@127.0.0.1:' + str(Path(executable).parent)))
+            self.assertTrue(destination.startswith('root@127.0.0.1:/mnt2/root/sevenup-app-staging/'))
             script = ssh.script.call_args.args[0]
             self.assertNotIn('ldid', script)
             self.assertNotIn('mount_filesystems', script)
@@ -88,7 +88,7 @@ class TrollStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
             self.project(temp)
             with patch('iphone7_port.cli.require_confirmed'), patch('iphone7_port.cli.InstallSSH'), \
-                 patch('iphone7_port.cli.forward', return_value=nullcontext()), patch('iphone7_port.cli.install_trollstore', return_value=False) as install, \
+                 patch('iphone7_port.cli.forward', return_value=nullcontext()), patch('iphone7_port.cli.install_trollstore', return_value=True) as install, \
                  patch('iphone7_port.cli.verify_media') as media:
                 self.assertEqual(main(['--project', temp, 'install', 'trollstore']), 0)
                 install.assert_called_once()
@@ -128,7 +128,7 @@ class HostAppTests(unittest.TestCase):
             p, ssh = TrollStoreTests.project(self, temp), Mock()
             executable = BASE + '/' + UUID + '/Stocks.app/Stocks'
             ssh.run.return_value = '/dev/disk1s2 on /mnt2 (apfs, local)\n'
-            ssh.script.side_effect = [executable + '\n', '', '']
+            ssh.script.side_effect = [executable + '\n', '', '', '']
             with patch('iphone7_port.trollstore.verify_ramdisk'), patch('iphone7_port.trollstore.download_helper',
                                                                       return_value=Path(temp) / 'helper'):
                 self.assertTrue(install_trollstore(p, ssh, 'Stocks'))

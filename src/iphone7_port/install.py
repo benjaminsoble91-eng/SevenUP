@@ -699,6 +699,11 @@ def replace_system_apps(project, ssh):
         container, app = path.rsplit('/', 1)
         if app in apps and re.fullmatch(re.escape(DATA_BUNDLES) + r'/[0-9A-Fa-f-]{36}', container):
             pairs.append((container, app))
+    helper = project.read_state()['stages'].get('install-trollstore', {}).get('executable', '')
+    if helper:
+        # Keep the TrollStore helper's host app as it is: replacing it would remove the helper.
+        pairs = [(c, a) for c, a in pairs if not helper.startswith(f'{c}/{a}/')]
+        say(f'Skipping the app that hosts the TrollStore helper ({helper.rsplit("/", 2)[-2]}).')
     require(pairs, 'No installed Apple apps with a 16.1 build were found on Data.')
     say(f'Plan: replace {len(pairs)} Apple apps with their 16.1 builds in place ({", ".join(a[:-4] for _, a in pairs)}). '
         f'Each original is kept in {APP_BACKUPS}. App data is not touched.', 'warning')

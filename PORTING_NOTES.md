@@ -2282,3 +2282,9 @@ Not built yet; nothing about NT7 has run on the phone.
   each 16.1 bundle to /mnt2/root/sevenup-app-staging, chowns 33:33, moves the old bundle to the backups, then MOVES the
   new one into the container (old one restored if the move fails). Tested by hand with Tips into a test name inside its
   container (cp/chown/mv all 0, files present), then removed.
+- 2026-11-30 (session 6): TrollStore switch kept flipping off: `install trollstore` returned exit 0 when it installed
+  nothing ("Data is not mounted" / app not found / not the ramdisk), so the app re-read state, saw no
+  install-trollstore and reset the switch with no error. Fixes: exit 3 when nothing was installed (the app shows the
+  reason); it now starts the SEP and mounts Data itself (mount_data); the helper is uploaded to
+  /mnt2/root/sevenup-app-staging and moved into the bundle (passcode-locked containers, as with the app repair). The
+  Apple-app repair skips the app hosting the TrollStore helper. Tests 253.

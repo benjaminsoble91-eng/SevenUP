@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .console import say
 from .core import require
-from .install import mounts, verify_ramdisk
+from .install import APP_STAGING, mount_data, mounts, verify_ramdisk
 
 URL = 'https://github.com/opa334/TrollStore/releases/download/2.1.1/PersistenceHelper_Embedded'
 BASE = '/mnt2/containers/Bundle/Application'
@@ -103,11 +103,9 @@ def install_trollstore(project, ssh, app=DEFAULT_HOST):
     bundle, _ = HOST_APPS[app]
     verify_ramdisk(project, ssh)
     rows = mounts(ssh.run('/sbin/mount'))
-    require(not any(path == '/mnt2' and device not in ('/dev/disk1s2', '/dev/disk0s1s2')
-                    for device, path in rows), '/mnt2 is occupied by another filesystem.')
     if not any(path == '/mnt2' and device in ('/dev/disk1s2', '/dev/disk0s1s2') for device, path in rows):
-        say('Data is not mounted at /mnt2. Mount it in SSHRD, then rerun install trollstore. No files were changed.', 'warning')
-        return False
+        # Starts the SEP first (Data can't open without it), then mounts Data on /mnt2.
+        mount_data(ssh, project)
     say(f'Searching {BASE}/*/{bundle} for {app}.')
     paths = [line.strip() for line in ssh.script(host_search_script(app)).splitlines() if line.strip()]
     if not paths:
@@ -123,8 +121,11 @@ def install_trollstore(project, ssh, app=DEFAULT_HOST):
 fi
 ''')
     helper = download_helper(project)
-    staged = str(Path(executable).parent / ('.iphone7-ios16-helper-' + uuid.uuid4().hex))
-    say(f'Uploading the embedded persistence helper into the {app} bundle.')
+    # Upload outside the app containers, then move it in: before the first unlock (passcode), new files created inside
+    # the containers are passcode-locked and can't be written from the ramdisk; a rename keeps the file's class.
+    ssh.script(f'mkdir -p {APP_STAGING}')
+    staged = f'{APP_STAGING}/.iphone7-ios16-helper-' + uuid.uuid4().hex
+    say(f'Uploading the embedded persistence helper for {app}.')
     ssh.transfer(helper, 'root@127.0.0.1:' + shlex.quote(staged))
     ssh.script(replacement_script(executable, staged), label=f'ssh: keep the original {app} executable as .bak; install embedded persistence helper')
     project.record('install-trollstore', {'version': '2.1.1', 'source': URL, 'app': app, 'executable': executable,

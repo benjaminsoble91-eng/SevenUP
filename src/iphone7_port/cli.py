@@ -245,8 +245,8 @@ def main(argv=None):
             if args.step == 'trollstore':
                 ssh = InstallSSH(project, args.port)
                 with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
-                    install_trollstore(project, ssh, args.host_app)
-                return 0
+                    installed = install_trollstore(project, ssh, args.host_app)
+                return 0 if installed else 3      # nothing installed: tell the app so the switch doesn't flip silently
             if args.step in ('staged-apps', 'replace-apple-apps'):
                 ssh = InstallSSH(project, args.port)
                 with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
