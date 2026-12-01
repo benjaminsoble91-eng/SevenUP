@@ -2288,3 +2288,8 @@ Not built yet; nothing about NT7 has run on the phone.
   reason); it now starts the SEP and mounts Data itself (mount_data); the helper is uploaded to
   /mnt2/root/sevenup-app-staging and moved into the bundle (passcode-locked containers, as with the app repair). The
   Apple-app repair skips the app hosting the TrollStore helper. Tests 253.
+- 2026-11-30 (session 6): **TrollStore works on the 16.1 port.** After `install replace-apple-apps` (26 apps replaced,
+  01:27Z) and the fixed `install trollstore` helper, the user installed TrollStore and then **Dopamine** (iOS 15.0–18.7.1
+  arm64), which opens on the phone (screenshot 20:40). Dopamine's "Restart SpringBoard"/"Reboot Userspace" are greyed
+  until it has jailbroken. Jailbreak not yet attempted (unknown on this hybrid kernel; a failure most likely panics,
+  recover with DFU + boot).
