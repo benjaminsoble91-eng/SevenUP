@@ -2293,3 +2293,5 @@ Not built yet; nothing about NT7 has run on the phone.
   arm64), which opens on the phone (screenshot 20:40). Dopamine's "Restart SpringBoard"/"Reboot Userspace" are greyed
   until it has jailbroken. Jailbreak not yet attempted (unknown on this hybrid kernel; a failure most likely panics,
   recover with DFU + boot).
+- 2026-11-30 (session 6): **Apple-app repair confirmed:** after the ramdisk repair and a full boot, Stocks and Calendar
+  open (user). Dopamine: tapping Jailbreak does nothing visible (no error, no progress); not investigated yet.
