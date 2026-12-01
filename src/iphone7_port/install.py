@@ -295,7 +295,12 @@ def reclaim_stock_system(project, ssh, media):
         stock = info['volumes'][1]
         require(set(info['volumes']) == set(range(1, 8)), 'Reclaim needs exactly the seven stock volumes (no disk1s8 yet).')
         need, free = install_space_needed(media), container_free_bytes(ssh)
-        require(free < need, f'The install already fits ({free / gib:.2f} GiB free, {need / gib:.2f} GiB needed). Nothing was changed.')
+        if free >= need:
+            # Bigger phones: there's room already. Record it so the setup list moves on.
+            say(f'The install already fits ({free / gib:.2f} GiB free, {need / gib:.2f} GiB needed). Nothing to do.', 'success')
+            project.record('reclaim-stock-system', {'ecid': project.stage('device')['identity']['ECID'],
+                                                    'container_uuid': info['uuid'], 'state': 'not-needed'})
+            return free
         say(f'APFS container free space: {free / gib:.2f} GiB; the install needs about {need / gib:.2f} GiB.', 'info')
         say(f"DELETE: {stock['device']}  name={stock['name']}  role={stock['role']} (System)  UUID={stock['uuid']}", 'warning')
         confirm_action('Permanently delete the stock iOS 15 System volume disk1s1 to make room for iOS 16.1. Data, Preboot '

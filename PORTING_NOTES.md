@@ -2324,3 +2324,8 @@ Not built yet; nothing about NT7 has run on the phone.
   sevenup-statfs` FileNotFoundError: the engine calls ldid by name and an app started from Finder has a minimal PATH
   without /opt/homebrew/bin. run.sh now appends /opt/homebrew/bin and /usr/local/bin to PATH (appended, so python3
   still resolves as before).
+- 2026-12-01 (session 6): Clean test: "Install" stopped on space (7.01 GiB free, ~9.42 GiB needed; 16 GB phone), as
+  expected. The app's step list now has "Make room (16 GB phones)" = `install reclaim-stock-system` before Install
+  (runs on the 16.1 ramdisk, asks with DELETE STOCK SYSTEM DISK1S1). On phones where the install already fits it records
+  `state: not-needed` and moves on instead of erroring. The System placeholder step after Finalize already handles
+  both cases.
