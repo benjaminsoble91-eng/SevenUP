@@ -2334,3 +2334,6 @@ Not built yet; nothing about NT7 has run on the phone.
   answer (looked like a hang). Logins worked again seconds later. Stopped that run (rootfs inverted, marker/record not
   written). SSH.execute now retries a refused login 3 times quietly (3 s apart) before asking for a password. Re-running
   Install offers to delete the half-finished disk1s8 and redo it.
+- 2026-12-01 (session 6): Re-run hit "Port 2222 is already in use": the stopped run's `iproxy 2222 22` was left behind.
+  forward() now clears a leftover `iproxy <port> 22` of our own (pgrep exact) before refusing; anything else on the
+  port is still left alone.

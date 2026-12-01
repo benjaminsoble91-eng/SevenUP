@@ -506,6 +506,20 @@ def forward(project: Project, port: int, *, use_existing=False):
             occupied = True
     except OSError:
         occupied = False
+    if occupied and not use_existing:
+        # A leftover of our own (an engine run that was stopped can leave its `iproxy <port> 22` behind): clear it.
+        # Anything else on the port is left alone.
+        own = subprocess.run(['pgrep', '-f', f'iproxy {port} 22$'], capture_output=True, text=True).stdout.split()
+        if own:
+            subprocess.run(['kill', *own], capture_output=True)
+            time.sleep(1)
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+                    occupied = True
+            except OSError:
+                occupied = False
+            if not occupied:
+                say(f'Cleared a leftover USB forward on port {port}.', 'warning')
     if occupied:
         require(use_existing, f"Port {port} is already in use. Keep its owner untouched; choose another port or explicitly use --existing-forward.")
         yield
