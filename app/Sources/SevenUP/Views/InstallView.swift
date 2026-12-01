@@ -2,6 +2,7 @@ import SwiftUI
 
 struct InstallView: View {
     @EnvironmentObject var model: AppModel
+    @State private var confirmReset = false
 
     private var counted: [InstallStep] { model.steps.filter { !$0.repeatable } }
     var doneCount: Int { counted.filter { $0.state == .done }.count }
@@ -30,7 +31,19 @@ struct InstallView: View {
                     }
                     ProgressView(value: Double(doneCount), total: Double(max(counted.count, 1))).tint(Theme.accent)
                         .animation(.easeInOut(duration: 0.3), value: doneCount)
+                    HStack {
+                        Spacer()
+                        Button("Start over (after a restore)…") { confirmReset = true }
+                            .buttonStyle(.link).font(.caption)
+                            .disabled(model.busy)
+                    }
                 }
+            }
+            .confirmationDialog("Start the setup over?", isPresented: $confirmReset) {
+                Button("Start over") { model.resetPhoneSteps() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Use this after restoring the iPhone to iOS 15.8.8. The app forgets this phone's setup progress (a copy is saved) and keeps the firmware and kernel work. Nothing on the phone changes.")
             }
 
             Card(padding: 0) {

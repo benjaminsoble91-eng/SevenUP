@@ -2352,3 +2352,8 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-12-01 (session 6): Clean test: Install and Finalize done. System placeholder failed at `umount /mnt7` (xART is held
   by the SEP started earlier in this ramdisk session for the Data steps). unmount_container gains `keep`; the
   placeholder step keeps /mnt7 mounted when the SEP is booted (adding a volume works on a live container).
+- 2026-12-01 (session 6): "Start over" for repeat clean tests: engine `reset-phone-steps` (src/iphone7_port/reset.py)
+  saves state.json as state.before-reset-<time>.json and clears the phone stages (capture, confirmation, install,
+  fixes, boots, phone-specific builds), keeping Mac-only work. App: Install → "Start over (after a restore)…" with a
+  confirmation. Restore command: `~/Developer/idevicerestore-src/install/bin/idevicerestore -e -y
+  ~/SevenUP/inputs/ipsw/iPhone_5.5_15.8.8_19H422_Restore.ipsw` (phone in DFU). Tests 255.

@@ -355,6 +355,12 @@ final class AppModel: ObservableObject {
         boot()
     }
 
+    /// After a restore: forget this phone's setup progress (engine keeps a backup), then reload the step list.
+    func resetPhoneSteps() {
+        steps = InstallStep.pipeline
+        runMaintenance("reset-phone-steps", title: "Start over")
+    }
+
     func runMaintenance(_ command: String, title: String) {
         perform { [self] in
             append("\(title)…", .info)
