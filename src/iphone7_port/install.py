@@ -577,7 +577,7 @@ def start_sep(project, ssh):
     image = f'/mnt6/{preboot_hash}/usr/standalone/firmware/sep-firmware.img4'
     say('Starting the Secure Enclave in the ramdisk (needed to open the encrypted Data volume).')
     ssh.script(f'''mkdir -p /mnt6 /mnt7
-/sbin/mount | /usr/bin/grep -q " on /mnt6 " || /sbin/mount_apfs -o ro /dev/disk1s6 /mnt6
+/sbin/mount | /usr/bin/grep -q " on /mnt6 " || /sbin/mount_apfs /dev/disk1s6 /mnt6
 /sbin/mount | /usr/bin/grep -q " on /mnt7 " || /sbin/mount_apfs /dev/disk1s3 /mnt7
 [ -f {shlex.quote(image)} ]
 /usr/libexec/seputil --gigalocker-init >/dev/null 2>&1 || true
@@ -739,7 +739,12 @@ def install_preboot(project, ssh):
     capture = project.stage('capture')
     boot_hash = capture['preboot_hash']
     require(re.fullmatch(PREBOOT_HASH_RE, boot_hash) is not None, 'Invalid captured device boot hash.')
-    rows = mounts(ssh.run('/sbin/mount'))
+    table = ssh.run('/sbin/mount')
+    if any(line.startswith('/dev/disk1s6 on /mnt6 ') and 'read-only' in line for line in table.splitlines()):
+        # Mounted read-only earlier (e.g. to start the SEP); this step writes to Preboot, so remount it.
+        ssh.run('/sbin/umount /mnt6')
+        table = ssh.run('/sbin/mount')
+    rows = mounts(table)
     require(not any(path == '/mnt6' and device != '/dev/disk1s6' for device, path in rows), '/mnt6 is occupied by another filesystem.')
     if ('/dev/disk1s6', '/mnt6') not in rows:
         require(not any(device == '/dev/disk1s6' for device, _ in rows), 'Preboot is already mounted elsewhere.')

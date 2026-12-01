@@ -2346,3 +2346,6 @@ Not built yet; nothing about NT7 has run on the phone.
   "Operation not permitted" even with NO passcode (the ramdisk never unlocks the keybag, so new files in that folder
   get a locked class). stage_apps_script now copies each app to /mnt2/root/sevenup-staged-apps, chowns 501:20, and
   moves it into staged_system_apps, replacing any half-copied entry.
+- 2026-12-01 (session 6): Clean test, Install → Preboot: "mkdir: /mnt6/Cryptexes: Read-only file system": start_sep had
+  mounted Preboot read-only on /mnt6, and install_preboot reused that mount. start_sep now mounts it read-write (the
+  normal /mnt6 use); install_preboot unmounts and remounts if it finds /mnt6 read-only. Apps staged fine this run.
