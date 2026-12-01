@@ -2306,3 +2306,7 @@ Not built yet; nothing about NT7 has run on the phone.
   prepare-stock-sshrd, bootstrap-donor).
 - 2026-11-30 (session 6): App: Install is first in the sidebar, and the app opens on Install until every setup step is
   done (then on Boot); SEVENUP_SECTION still overrides. (User feedback during the clean test.)
+- 2026-11-30 (session 6): Clean test, step "Capture device files" failed: "Refusing to overwrite collected file
+  …/devices/0x28ccd1e6e9c/stock/preboot-apticket.der" (left from the pre-restore capture; a restore gives new tickets).
+  Fix (device.collect): if a stock capture folder exists but no `capture` stage is recorded, rename it to
+  `stock.previous-<timestamp>` and capture fresh; re-running a recorded capture still reuses as before.

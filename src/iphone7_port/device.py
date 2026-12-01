@@ -9,6 +9,7 @@ import re
 import shlex
 import subprocess
 import tempfile
+import time
 import sys
 from pathlib import Path
 from xml.parsers.expat import ExpatError
@@ -218,6 +219,12 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
     source = select_sep(candidates, active, preboot_hash)
     identity = project.stage("device")["identity"]
     folder = project.work / "devices" / identity["ECID"] / "stock"
+    if folder.exists() and "capture" not in project.read_state().get("stages", {}):
+        # Files from an earlier install of this phone (e.g. before a restore): its tickets are no longer valid.
+        # Keep them, but out of the way, and capture fresh instead of refusing to overwrite.
+        archived = folder.with_name("stock.previous-" + time.strftime("%Y%m%d-%H%M%S"))
+        folder.rename(archived)
+        say(f"Moved files from an earlier capture of this phone to {archived.name}; capturing fresh.", "warning")
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     sep = folder / "sep-firmware.img4"
     if not sep.exists():
