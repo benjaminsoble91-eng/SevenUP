@@ -2349,3 +2349,6 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-12-01 (session 6): Clean test, Install → Preboot: "mkdir: /mnt6/Cryptexes: Read-only file system": start_sep had
   mounted Preboot read-only on /mnt6, and install_preboot reused that mount. start_sep now mounts it read-write (the
   normal /mnt6 use); install_preboot unmounts and remounts if it finds /mnt6 read-only. Apps staged fine this run.
+- 2026-12-01 (session 6): Clean test: Install and Finalize done. System placeholder failed at `umount /mnt7` (xART is held
+  by the SEP started earlier in this ramdisk session for the Data steps). unmount_container gains `keep`; the
+  placeholder step keeps /mnt7 mounted when the SEP is booted (adding a volume works on a live container).

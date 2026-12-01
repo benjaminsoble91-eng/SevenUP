@@ -191,13 +191,15 @@ def verify_ramdisk(project, ssh, check_layout=True):
     return info
 
 
-def unmount_container(ssh):
-    rows = container_mounts(ssh.run('/sbin/mount'))
+def unmount_container(ssh, keep=()):
+    """Unmount every container volume except the mount points in `keep` (e.g. xART while the SEP holds it)."""
+    rows = [row for row in container_mounts(ssh.run('/sbin/mount')) if row[1] not in keep]
     require(all(path != '/' for _, path in rows), 'Refusing to unmount a live system root.')
     for _, path in sorted(rows, key=lambda row: len(Path(row[1]).parts), reverse=True):
         say(f'Unmounting container volume: {path}')
         ssh.run('/sbin/umount ' + shlex.quote(path))
-    require(not container_mounts(ssh.run('/sbin/mount')), 'An APFS container volume is still mounted; stopping before invert.')
+    require(not [row for row in container_mounts(ssh.run('/sbin/mount')) if row[1] not in keep],
+            'An APFS container volume is still mounted; stopping before invert.')
 
 
 def mount_target(ssh):
@@ -404,7 +406,9 @@ def system_role_placeholder(project, ssh):
                        'disk1s2-disk1s8 (including Data, xART, Preboot and the installed 16.1 system) are not touched; '
                        'deleting this one empty volume undoes it.', 'CREATE SYSTEM PLACEHOLDER')
         require(inspect(ssh) == info, 'APFS layout changed during confirmation. Run the command again.')
-        unmount_container(ssh)
+        # Adding a volume works on a live container; xART stays mounted if the SEP (started for Data) holds it.
+        held = ('/mnt7',) if sep_booted(ssh) else ()
+        unmount_container(ssh, keep=held)
         # Role letters are lowercase in this newfs_apfs (decoded 2026-11-30): s=0x1 System, r=0x4 Recovery (Xystem),
         # d=0x40 Data, b=0x10 Preboot, x=0x100 xART. Uppercase S is 0x1c0 (refused: "not supported in container").
         ssh.run(f'/sbin/newfs_apfs -A -o role={SYSTEM_ROLE_LETTER} -v {SYSTEM_PLACEHOLDER} /dev/disk0s1', timeout=180)
@@ -419,7 +423,7 @@ def system_role_placeholder(project, ssh):
         if slot not in SYSTEM_PLACEHOLDER_SLOTS or not is_system_placeholder(volume):
             say(f"The new volume came out wrong ({volume['device']}, name {volume['name']}, role {volume['role']}); "
                 'deleting it again (it is empty and was created just now).', 'error')
-            unmount_container(ssh)
+            unmount_container(ssh, keep=held)
             ssh.run(tool + ' ' + shlex.quote(volume['device']), timeout=180)
             require(inspect(ssh) == info, 'Layout differs after removing the wrong volume; stopping.')
             require(False, 'The System-role placeholder could not be created as expected; the layout is back to before.')
