@@ -2258,3 +2258,11 @@ Not built yet; nothing about NT7 has run on the phone.
   update method tucked in a disclosure; after a repair, the replaced apps as chips with date). The old row in
   "Installed system fixes" was removed. Backend gains `appRepair(target:)`; AppModel `bootTarget(id:)` and a refresh
   after maintenance commands.
+- 2026-11-30 (session 6): `install replace-apple-apps` first run (from the app): the Data mount (`mount_apfs
+  /dev/disk1s2 /mnt2`) hung until the 180 s timeout. Cause: the 16.1 SSHRD boot doesn't start the SEP (no
+  AppleSEPManager in ioreg), and the encrypted Data volume can't mount without it. The hung mount then held the
+  container: even `apfs.util -p /dev/disk1s6` blocked (ssh dropped), so that ramdisk session was unusable; nothing on
+  the phone changed. Fix: `start_sep()` (install.py) runs before any Data mount: Preboot ro on /mnt6, xART READ-WRITE
+  on /mnt7, `seputil --gigalocker-init`, `seputil --load /mnt6/<capture preboot_hash>/usr/standalone/firmware/
+  sep-firmware.img4`, then waits for sep-booted (the recipe from docs/sep-research.md §7). Next: fresh DFU → ramdisk →
+  Repair.

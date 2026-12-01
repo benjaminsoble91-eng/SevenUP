@@ -6,6 +6,7 @@ import plistlib
 import re
 import shlex
 import tempfile
+import time
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -550,7 +551,39 @@ DATA_BUNDLES = DATA_MOUNT + '/containers/Bundle/Application'
 APP_BACKUPS = DATA_MOUNT + '/root/sevenup-app-backups'
 
 
-def mount_data(ssh):
+def sep_booted(ssh) -> bool:
+    return 'Yes' in ssh.run('/usr/sbin/ioreg -r -l -w0 -c AppleSEPManager | /usr/bin/grep sep-booted || true')
+
+
+def start_sep(project, ssh):
+    """The SSHRD doesn't start the SEP, and Data (encrypted) can't mount without it: mount_apfs just waits. Start it the
+    way docs/sep-research.md §7 found works: Preboot read-only on /mnt6, xART READ-WRITE on /mnt7 (the SEP must write
+    its locker there or AppleSEPManager panics), gigalocker-init, then load the phone's own sep-firmware.img4."""
+    if sep_booted(ssh):
+        return
+    preboot_hash = project.stage('capture')['preboot_hash']
+    names = ssh.script('for s in 3 6; do /System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk1s$s; echo; done').split()
+    require(names[:2] == ['xART', 'Preboot'], f'Unexpected volumes at disk1s3/disk1s6: {names[:2]}; not starting the SEP.')
+    image = f'/mnt6/{preboot_hash}/usr/standalone/firmware/sep-firmware.img4'
+    say('Starting the Secure Enclave in the ramdisk (needed to open the encrypted Data volume).')
+    ssh.script(f'''mkdir -p /mnt6 /mnt7
+/sbin/mount | /usr/bin/grep -q " on /mnt6 " || /sbin/mount_apfs -o ro /dev/disk1s6 /mnt6
+/sbin/mount | /usr/bin/grep -q " on /mnt7 " || /sbin/mount_apfs /dev/disk1s3 /mnt7
+[ -f {shlex.quote(image)} ]
+/usr/libexec/seputil --gigalocker-init >/dev/null 2>&1 || true
+/usr/libexec/seputil --load {shlex.quote(image)} >/dev/null 2>&1 || true
+''', timeout=120, label='ssh: start the SEP (xART rw, seputil --load)')
+    for _ in range(20):
+        if sep_booted(ssh):
+            say('Secure Enclave is up.', 'success')
+            return
+        time.sleep(1)
+    raise PortError('The Secure Enclave did not start in the ramdisk, so Data cannot be opened. Nothing was changed.')
+
+
+def mount_data(ssh, project=None):
+    if project is not None:
+        start_sep(project, ssh)
     rows = mounts(ssh.run('/sbin/mount'))
     require(not any(path == DATA_MOUNT and device != DATA_DEVICE for device, path in rows), f'{DATA_MOUNT} is occupied by another filesystem.')
     if (DATA_DEVICE, DATA_MOUNT) not in rows:
@@ -581,7 +614,7 @@ sync
 def stage_system_apps(project, ssh):
     """Copy the 16.1 removable apps into Data's staging folder for the first 16.1 boot to install. Idempotent."""
     stage = verify_target(project, ssh)
-    mount_data(ssh)
+    mount_data(ssh, project)
     apps = rootfs_staged_apps(ssh)
     say(f'Staging {len(apps)} iOS 16.1 Apple apps on Data for the first boot to install.')
     ssh.script(stage_apps_script(apps), timeout=1800, label='ssh: copy the 16.1 staged system apps to Data')
@@ -612,7 +645,7 @@ def replace_system_apps(project, ssh):
     """One-time repair from the 16.1 SSHRD for a phone whose first 16.1 boot happened without staged apps: replace each
     installed iOS 15 bundle in place (same container, so app data stays) with the 16.1 build. Backups in /mnt2/root."""
     verify_target(project, ssh)
-    mount_data(ssh)
+    mount_data(ssh, project)
     apps = set(rootfs_staged_apps(ssh))
     found = [line.strip() for line in ssh.run(f'/bin/ls -d {DATA_BUNDLES}/*/*.app').splitlines() if line.strip()]
     pairs = []
