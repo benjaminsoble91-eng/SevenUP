@@ -15,7 +15,8 @@ struct SevenUPApp: App {
 }
 
 enum AppSection: String, CaseIterable, Identifiable {
-    case boot = "Boot", dfu = "DFU guide", install = "Install", extras = "Extras", research = "Research", console = "Console", log = "Log"
+    // Install first: a new user sets up before Boot does anything.
+    case install = "Install", boot = "Boot", dfu = "DFU guide", extras = "Extras", research = "Research", console = "Console", log = "Log"
     var id: String { rawValue }
 
     var symbol: String {
@@ -34,8 +35,9 @@ enum AppSection: String, CaseIterable, Identifiable {
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     // SEVENUP_SECTION=install (etc.) opens a screen directly: used for screenshots during development.
+    // Otherwise it opens on Install until setup is complete, then on Boot.
     @State private var section: AppSection? = ProcessInfo.processInfo.environment["SEVENUP_SECTION"]
-        .flatMap { name in AppSection.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } } ?? .boot
+        .flatMap { name in AppSection.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } }
 
     var body: some View {
         NavigationSplitView {
@@ -47,7 +49,7 @@ struct RootView: View {
             .safeAreaInset(edge: .bottom) { SidebarFooter() }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
-            switch section ?? .boot {
+            switch section ?? (model.nextStep == nil ? .boot : .install) {
             case .boot: BootView(openDFUGuide: { section = .dfu }, openConsole: { section = .console })
             case .dfu: DFUGuideView()
             case .install: InstallView()
@@ -56,6 +58,9 @@ struct RootView: View {
             case .console: ConsoleView()
             case .log: LogView()
             }
+        }
+        .onChange(of: model.progressLoaded) { _, loaded in
+            if loaded && section == nil { section = model.nextStep == nil ? .boot : .install }
         }
         .sheet(item: Binding(get: { model.prompt }, set: { if $0 == nil && model.prompt != nil { model.answer(nil) } })) { prompt in
             PromptSheet(prompt: prompt)

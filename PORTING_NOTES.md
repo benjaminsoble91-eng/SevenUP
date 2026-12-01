@@ -2304,3 +2304,5 @@ Not built yet; nothing about NT7 has run on the phone.
   23 phone-specific stages cleared (device, capture, confirmation, reclaim, install-*, system patches, apps, boots,
   build-ios16*). Kept the Mac-only, device-independent ones (resources, kernel inputs/chain/kernel, install-media,
   prepare-stock-sshrd, bootstrap-donor).
+- 2026-11-30 (session 6): App: Install is first in the sidebar, and the app opens on Install until every setup step is
+  done (then on Boot); SEVENUP_SECTION still overrides. (User feedback during the clean test.)

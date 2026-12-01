@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
     @Published var appRepair = AppRepairStatus()
+    /// Set once the engine's recorded progress has been read (the app then picks Install or Boot to open on).
+    @Published var progressLoaded = false
     @Published var ramdisk = RamdiskReadiness()
 
     /// Ask the engine whether a ramdisk repair can run (skipped while another command is running).
@@ -183,6 +185,7 @@ final class AppModel: ObservableObject {
         }
         let installed = await backend.installedExtras(target: target)
         for index in extras.indices { extras[index].enabled = installed.contains(extras[index].id) }
+        progressLoaded = true
     }
 
     func select(_ target: PortTarget) {
