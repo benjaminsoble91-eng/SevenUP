@@ -345,7 +345,8 @@ class InstallTests(unittest.TestCase):
             {'path': 'usr/libexec/watchdogd', 'mode': 0o755, 'sha256': 'a'*64},
             {'path': 'System/Library/DriverExtensions/test.dext/program', 'mode': 0o755, 'sha256': 'b'*64}]}}}
         script = patch_script(record, 'without-ssh', '/mnt8/.stage')
-        self.assertLess(script.index('test.dext/program.bak ]'), script.index('cp '))
+        # Resumable: an existing .bak (from a crashed attempt) is kept, never overwritten by the move.
+        self.assertIn('if [ ! -e /mnt8/usr/libexec/watchdogd.bak ]', script)
         self.assertNotIn('helper', script)
         self.assertNotIn('sha256', script)
         self.assertIn('/mnt8/usr/libexec/watchdogd.bak', script)
@@ -378,6 +379,11 @@ class InstallTests(unittest.TestCase):
             script = patch_script(record, 'without-ssh', str(stage)).replace('/mnt8', str(root))
             result = subprocess.run(['/bin/sh', '-eu'], input=script, text=True, capture_output=True, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((root / rows[0]['path']).read_bytes(), b'candidate')
+            self.assertEqual((root / (rows[0]['path'] + '.bak')).read_bytes(), b'original')
+            # Running it again (as after a crash) keeps the original backup and the patched file.
+            again = subprocess.run(['/bin/sh', '-eu'], input=script, text=True, capture_output=True, env=env)
+            self.assertEqual(again.returncode, 0, again.stderr)
             self.assertEqual((root / rows[0]['path']).read_bytes(), b'candidate')
             self.assertEqual((root / (rows[0]['path'] + '.bak')).read_bytes(), b'original')
             backup = root / ('usr/local/share/iphone7-ios16-backups/' + rows[1]['path'] + '.bak')

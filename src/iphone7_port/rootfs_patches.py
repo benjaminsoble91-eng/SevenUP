@@ -159,23 +159,26 @@ def patch_script(record, variant, staging):
         parents = [str(parent) for parent in PurePosixPath(target).parents if str(parent).startswith(TARGET)]
         for parent in parents + [str(parent) for parent in PurePosixPath(backup).parents if str(parent).startswith(TARGET)]:
             checks.append('[ ! -L ' + shlex.quote(parent) + ' ]')
-        checks += [f'[ ! -e {shlex.quote(backup)} ] && [ ! -L {shlex.quote(backup)} ]',
-                   f'[ ! -d {shlex.quote(target)} ]']
+        checks += [f'[ ! -d {shlex.quote(target)} ]']
+        # Resumable: if a crashed earlier attempt already moved the original to .bak, keep that backup (it is the
+        # real original) and copy the patched file over again; otherwise back the original up first.
+        t, b = shlex.quote(target), shlex.quote(backup)
         actions += [f'mkdir -p {shlex.quote(str(PurePosixPath(target).parent))}',
                     f'mkdir -p {shlex.quote(str(PurePosixPath(backup).parent))}',
-                    f'if [ -e {shlex.quote(target)} ] || [ -L {shlex.quote(target)} ]; then mv {shlex.quote(target)} {shlex.quote(backup)}; fi',
+                    f'if [ ! -e {b} ] && [ ! -L {b} ]; then if [ -e {t} ] || [ -L {t} ]; then mv {t} {b}; fi; fi',
                     f'cp {shlex.quote(source)} {shlex.quote(target)}',
                     f'chown -h 0:0 {shlex.quote(target)}', f'chmod {row["mode"]:o} {shlex.quote(target)}']
     a2 = TARGET + '/usr/sbin/fairplayd.A2'
-    checks += [f'[ ! -L {TARGET}/usr/sbin ]', f'[ ! -e {a2}.bak ] && [ ! -L {a2}.bak ]', f'[ ! -d {a2} ]']
-    actions += [f'if [ -e {a2} ] || [ -L {a2} ]; then mv {a2} {a2}.bak; fi',
-                f'ln -s fairplayd.H2 {a2}', f'chown -h 0:0 {a2}']
+    checks += [f'[ ! -L {TARGET}/usr/sbin ]', f'[ ! -d {a2} ]']
+    actions += [f'if [ ! -e {a2}.bak ] && [ ! -L {a2}.bak ]; then if [ -e {a2} ] || [ -L {a2} ]; then mv {a2} {a2}.bak; fi; fi',
+                f'rm -f {a2}', f'ln -s fairplayd.H2 {a2}', f'chown -h 0:0 {a2}']
     if variant == 'with-ssh':
         keys = TARGET + '/usr/local/etc/ssh1'
         checks += [f'[ ! -L {TARGET}/usr/local/etc ]', f'[ ! -L {keys} ]',
-                   f'[ ! -e {keys}/dropbear_ecdsa_host_key ] && [ ! -L {keys}/dropbear_ecdsa_host_key ]',
+                   f'[ ! -L {keys}/dropbear_ecdsa_host_key ]',
                    '[ -x /usr/local/bin/dropbearkey ]']
-        actions += [f'mkdir -p {keys}', f'/usr/local/bin/dropbearkey -t ecdsa -f {keys}/dropbear_ecdsa_host_key >/dev/null',
+        actions += [f'mkdir -p {keys}',
+                    f'[ -f {keys}/dropbear_ecdsa_host_key ] || /usr/local/bin/dropbearkey -t ecdsa -f {keys}/dropbear_ecdsa_host_key >/dev/null',
                     f'chown 0:0 {keys}/dropbear_ecdsa_host_key', f'chmod 600 {keys}/dropbear_ecdsa_host_key']
     return '\n'.join(checks + actions + ['sync', 'echo ROOTFS_PATCHES_INSTALLED']) + '\n'
 
@@ -188,7 +191,8 @@ def install_patches(project, ssh, record, with_ssh=True):
     item = record['variants'][variant]
     base = TARGET + '/.iphone7-ios16-patches'
     remote_archive = base + '/payload.tar.gz'
-    ssh.script(f'[ ! -e {base} ] && [ ! -L {base} ]\nmkdir -m 700 {base}\n')
+    # A crashed earlier attempt can leave its temporary folder behind; it only ever holds our own upload.
+    ssh.script(f'[ ! -L {base} ]\nrm -rf {base}\nmkdir -m 700 {base}\n')
     ssh.upload(project.work / 'install-patches' / item['filename'], remote_archive)
     ssh.script(f'mkdir {base}/payload\ntar -zxpf {remote_archive} -C {base}/payload\n', timeout=1200)
     ssh.script(patch_script(record, variant, base + '/payload'), timeout=1800,

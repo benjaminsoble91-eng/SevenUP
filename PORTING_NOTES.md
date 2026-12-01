@@ -2357,3 +2357,9 @@ Not built yet; nothing about NT7 has run on the phone.
   fixes, boots, phone-specific builds), keeping Mac-only work. App: Install → "Start over (after a restore)…" with a
   confirmation. Restore command: `~/Developer/idevicerestore-src/install/bin/idevicerestore -e -y
   ~/SevenUP/inputs/ipsw/iPhone_5.5_15.8.8_19H422_Restore.ipsw` (phone in DFU). Tests 255.
+- 2026-12-01 (session 6): Second clean run (after a restore + Start over): rootfs, Cryptexes and apps staged fine. The
+  patches step lost its SSH connection while installing the 633 files (17:01:48Z, exit 255; ramdisk then reset
+  connections and was re-booted by the app). Retries then failed on `mkdir /mnt8/.iphone7-ios16-patches: File
+  exists`. The patch step is now resumable: the leftover temp folder is removed first; per file, an existing .bak
+  (the real original, moved by the crashed attempt) is kept and the patched file copied again; fairplayd.A2 link and
+  the dropbear host key are redone only if missing. Test runs the script twice. Cause of the drop not known yet.
