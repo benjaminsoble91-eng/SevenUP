@@ -2320,3 +2320,7 @@ Not built yet; nothing about NT7 has run on the phone.
   the app asks `ramdisk-status --expect stock|target` (new flag; stock = any non-target version on a ramdisk root);
   if it isn't up, it waits for DFU (DFU steps on screen), runs the boot step, waits for SSH, then runs the step.
   "busy" (the Apple-apps card's poll holding port 2225) is retried, not treated as down.
+- 2026-12-01 (session 6): Clean test: Capture OK. "Build installer ramdisk" from the app failed: `ldid -S …
+  sevenup-statfs` FileNotFoundError: the engine calls ldid by name and an app started from Finder has a minimal PATH
+  without /opt/homebrew/bin. run.sh now appends /opt/homebrew/bin and /usr/local/bin to PATH (appended, so python3
+  still resolves as before).
